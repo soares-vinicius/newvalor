@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { exigirPapel } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
 import { listarMarcas } from "@/marcas/marcas";
-import { NavegacaoDaEquipe } from "../navegacao";
+import { NavegacaoDaEquipe } from "@/app/navegacao";
 import { AcoesDaMarca, FormularioDeMarca } from "./formulario";
 import estilos from "./marcas.module.css";
 

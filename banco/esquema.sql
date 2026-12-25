@@ -13,7 +13,8 @@ CREATE TYPE situacao_empresa     AS ENUM ('ativa', 'suspensa');
 CREATE TYPE papel_usuario        AS ENUM ('colaborador', 'rh', 'admin', 'parceiro');
 CREATE TYPE situacao_marca       AS ENUM ('ativa', 'inativa');
 CREATE TYPE situacao_colaborador AS ENUM ('convidado', 'ativo', 'desligado');
-CREATE TYPE situacao_oferta      AS ENUM ('rascunho', 'publicada', 'encerrada');
+-- O Parceiro envia (em_analise); a equipe publica ou devolve. Só a publicada aparece e gera cupom.
+CREATE TYPE situacao_oferta      AS ENUM ('em_analise', 'devolvida', 'publicada', 'pausada', 'encerrada');
 CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
 
 CREATE TABLE empresa (
@@ -87,7 +88,10 @@ CREATE TABLE oferta (
   limite_total       int NOT NULL CHECK (limite_total > 0),
   limite_por_pessoa  int NOT NULL CHECK (limite_por_pessoa > 0),
   emitidos           int NOT NULL DEFAULT 0,
-  situacao           situacao_oferta NOT NULL DEFAULT 'rascunho',
+  situacao           situacao_oferta NOT NULL DEFAULT 'em_analise',
+  motivo_devolucao   text,
+  envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
+  CHECK ((situacao = 'devolvida') = (motivo_devolucao IS NOT NULL)),
   CHECK (fim > inicio),
   CHECK (emitidos BETWEEN 0 AND limite_total),
   UNIQUE (id, marca_id)
@@ -153,7 +157,8 @@ CREATE TABLE registro_auditoria (
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
                 'colaborador.importacao', 'colaborador.desligado',
-                'oferta.publicada', 'oferta.encerrada', 'cupom.gerado', 'cupom.usado')),
+                'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
+                'cupom.gerado', 'cupom.usado')),
   alvo_id     uuid,
   quantidade  int CHECK (quantidade >= 0)  -- pessoas em uma importação
 );
@@ -199,17 +204,20 @@ CREATE POLICY app_adesao ON adesao_mensal FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 CREATE POLICY app_auditoria ON registro_auditoria FOR INSERT TO vantae_app
   WITH CHECK (empresa_id = ctx_empresa());
--- Catálogo: igual para todas as empresas, mas só de marca ativa. A subconsulta passa pela política de marca.
+-- Catálogo: igual para todas as empresas, mas só de marca ativa e com promoção aprovada.
+-- As subconsultas passam pelas políticas de marca e de oferta.
 CREATE POLICY app_marca ON marca FOR SELECT TO vantae_app USING (situacao = 'ativa');
 CREATE POLICY app_loja ON loja FOR SELECT TO vantae_app
   USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
 CREATE POLICY app_oferta ON oferta TO vantae_app
-  USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+  USING (situacao = 'publicada' AND EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
 CREATE POLICY app_oferta_loja ON oferta_loja FOR SELECT TO vantae_app
-  USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+  USING (EXISTS (SELECT 1 FROM oferta o WHERE o.id = oferta_id));
 -- O Parceiro só alcança a própria marca. Não tem permissão em empresa, usuário, colaborador nem cupom.
 CREATE POLICY parceiro_marca ON marca FOR SELECT TO vantae_parceiro USING (id = ctx_marca());
 CREATE POLICY parceiro_loja ON loja TO vantae_parceiro USING (marca_id = ctx_marca());
+CREATE POLICY parceiro_oferta ON oferta TO vantae_parceiro USING (marca_id = ctx_marca());
+CREATE POLICY parceiro_oferta_loja ON oferta_loja TO vantae_parceiro USING (marca_id = ctx_marca());
 CREATE POLICY parceiro_auditoria ON registro_auditoria FOR INSERT TO vantae_parceiro WITH CHECK (empresa_id IS NULL);
 CREATE POLICY loja_loja        ON loja        FOR SELECT TO vantae_loja USING (true);
 CREATE POLICY loja_oferta      ON oferta      FOR SELECT TO vantae_loja USING (true);
@@ -237,6 +245,12 @@ GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 GRANT SELECT ON marca TO vantae_parceiro;
 GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codigo_hash), UPDATE (codigo_hash)
   ON loja TO vantae_parceiro;
+-- A situação fica fora do INSERT: promoção nova sempre entra em análise.
+GRANT SELECT,
+      INSERT (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa),
+      UPDATE (titulo, categoria, desconto_percent, fim, limite_total, limite_por_pessoa, situacao, motivo_devolucao, envio)
+  ON oferta TO vantae_parceiro;
+GRANT SELECT, INSERT, DELETE ON oferta_loja TO vantae_parceiro;
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
 GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em) ON cupom TO vantae_loja;
@@ -331,16 +345,28 @@ CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
   EXECUTE FUNCTION encerrar_acesso_do_desligado();
 
--- Publicar e encerrar oferta ficam registrados por qualquer caminho que altere a tabela.
+-- O Parceiro não aprova a própria promoção nem muda uma que já foi aprovada: só pausa e retoma.
+CREATE FUNCTION conferir_mudanca_do_parceiro() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF (OLD.situacao, NEW.situacao) NOT IN (('devolvida', 'em_analise'), ('publicada', 'pausada'), ('pausada', 'publicada'))
+     OR (OLD.situacao <> 'devolvida' AND to_jsonb(NEW) - 'situacao' <> to_jsonb(OLD) - 'situacao') THEN
+    RAISE EXCEPTION 'mudanca_nao_permitida' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER oferta_do_parceiro BEFORE UPDATE ON oferta
+  FOR EACH ROW WHEN (current_user = 'vantae_parceiro') EXECUTE FUNCTION conferir_mudanca_do_parceiro();
+
+-- Toda mudança de situação da oferta fica registrada, por qualquer caminho que altere a tabela.
 CREATE FUNCTION auditar_oferta() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES (ctx_ator(), 'oferta.' || NEW.situacao, NEW.id);
   RETURN NEW;
 END $$;
 CREATE TRIGGER oferta_criada AFTER INSERT ON oferta
-  FOR EACH ROW WHEN (NEW.situacao <> 'rascunho') EXECUTE FUNCTION auditar_oferta();
+  FOR EACH ROW EXECUTE FUNCTION auditar_oferta();
 CREATE TRIGGER oferta_mudou AFTER UPDATE OF situacao ON oferta
-  FOR EACH ROW WHEN (NEW.situacao <> OLD.situacao AND NEW.situacao <> 'rascunho') EXECUTE FUNCTION auditar_oferta();
+  FOR EACH ROW WHEN (NEW.situacao <> OLD.situacao) EXECUTE FUNCTION auditar_oferta();
 
 -- Entrada por código: 5 tentativas erradas bloqueiam por 15 minutos, mesmo pedindo outro código.
 CREATE TABLE tentativa_entrada (

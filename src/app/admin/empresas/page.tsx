@@ -3,7 +3,7 @@ import { exigirPapel } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
 import { formatarCnpj } from "@/empresas/cnpj";
 import { listarEmpresas } from "@/empresas/listar-empresas";
-import { NavegacaoDaEquipe } from "../navegacao";
+import { NavegacaoDaEquipe } from "@/app/navegacao";
 import estilos from "./empresas.module.css";
 import { BotaoDeConvite, FormularioDeEmpresa } from "./formulario";
 

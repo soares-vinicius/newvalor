@@ -85,7 +85,7 @@ it("o Parceiro vê só a própria marca e não alcança empresas, pessoas nem cu
   const { rows } = await dono.query<{ tabela: string }>(
     "SELECT relname AS tabela FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'",
   );
-  const outras = rows.map(({ tabela }) => tabela).filter((tabela) => !["marca", "loja"].includes(tabela));
+  const outras = rows.map(({ tabela }) => tabela).filter((tabela) => !["marca", "loja", "oferta", "oferta_loja"].includes(tabela));
   expect(outras).toEqual(expect.arrayContaining(["empresa", "usuario", "colaborador", "cupom", "registro_auditoria"]));
   for (const tabela of outras) await expect(linhas(`SELECT 1 FROM ${tabela}`), tabela).rejects.toMatchObject({ code: "42501" });
 });

@@ -1,0 +1,47 @@
+.situacao {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.motivo {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--erro);
+  white-space: pre-line;
+}
+
+.lojas {
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.lojas legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.lojas label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  margin: 0;
+  font-weight: 400;
+}
+
+.lojas input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--destaque);
+}
+
+.voltar {
+  margin-top: 1.5rem;
+}
+
+.voltar a,
+.corrigir {
+  color: var(--destaque);
+}
