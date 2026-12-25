@@ -83,7 +83,7 @@ Cada sprint termina com algo que dá para mostrar. Os critérios de aceite, as d
 | 4 | 15 a 26 fev | Cupom gerado e usado na loja | 16 |
 | 5 | 1 a 12 mar | RH vê o resultado e a demonstração vai ao ar | 20 |
 
-A sprint 3 é menor por causa do Carnaval. A sprint 5 está no limite: se atrasar, a consulta por MCP e o relatório para baixar saem primeiro.
+A sprint 3 é menor por causa do Carnaval. A sprint 5 está no limite e pode crescer até 6 pontos, por causa do fechamento mensal (VT-16) e da autorização do MCP (VT-18). Se não couber, a consulta por MCP e o relatório para baixar saem primeiro.
 
 | ID | História | Sprint | Pontos |
 | --- | --- | --- | --- |
