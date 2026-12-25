@@ -1,6 +1,6 @@
 # Vantaê
 
-Clube de descontos e cupons que o RH oferece aos colaboradores. O nome é provisório.
+Clube de descontos e cupons que o RH oferece aos colaboradores.
 
 Projeto de portfólio em desenvolvimento e gestão de projetos. A demonstração usará marcas, empresas e pessoas fictícias.
 

@@ -1,6 +1,6 @@
 # Vantaê: UML e arquitetura
 
-Vantaê é o nome provisório. Marcas e empresas dos exemplos são fictícias.
+Marcas e empresas dos exemplos são fictícias.
 
 | Diagrama | Responde |
 |---|---|
