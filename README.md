@@ -1,0 +1,33 @@
+# Vantaê
+
+Clube de descontos e cupons que o RH oferece aos colaboradores. O nome é provisório.
+
+Projeto de portfólio em desenvolvimento e gestão de projetos. A demonstração usará marcas, empresas e pessoas fictícias.
+
+**Situação:** planejamento. Ainda não há código do produto.
+
+## Por onde começar
+
+1. Leia o [escopo do MVP e a gestão ágil](docs/canvas-mvp-backlog.md).
+2. Veja as histórias nas issues, organizadas por sprint em milestones.
+3. Comece pela VT-01 e siga as regras do [CLAUDE.md](CLAUDE.md).
+
+## Documentos
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Plano de negócios](docs/plano-de-negocios.md) | Mercado, receita, projeção, fases e riscos |
+| [Canvas, MVP e backlog](docs/canvas-mvp-backlog.md) | Termo de abertura, escopo, sprints e responsabilidades |
+| [Primeiros passos com IA](docs/primeiros-passos-com-ia.md) | Regras e prompts para agentes |
+| [Backlog](docs/backlog.csv) | 21 histórias para importar em outra ferramenta |
+| [Modelo financeiro](docs/modelo-financeiro.py) | Cálculo dos cenários; rode com `python3` |
+
+## Sprints
+
+| Sprint | Datas em 2027 | Meta |
+| --- | --- | --- |
+| 1 | 4 a 15 jan | Entrar com segurança, com dados isolados por empresa |
+| 2 | 18 a 29 jan | RH libera e bloqueia pessoas |
+| 3 | 1 a 12 fev | Pessoa encontra uma oferta |
+| 4 | 15 a 26 fev | Cupom gerado e usado na loja |
+| 5 | 1 a 12 mar | RH vê o resultado e a demonstração vai ao ar |
