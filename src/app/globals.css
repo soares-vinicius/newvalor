@@ -1,0 +1,25 @@
+:root {
+  --fundo: #fbfaf7;
+  --texto: #1d2a26;
+  --texto-suave: #4d5c57;
+  --destaque: #0b6b50;
+  --linha: #d9ddd6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}

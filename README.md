@@ -4,13 +4,41 @@ Clube de descontos e cupons que o RH oferece aos colaboradores. O nome é provis
 
 Projeto de portfólio em desenvolvimento e gestão de projetos. A demonstração usará marcas, empresas e pessoas fictícias.
 
-**Situação:** planejamento. Ainda não há código do produto.
+**Situação:** em construção. A base do projeto existe; as funções do clube entram história por história.
+
+## Rodar o projeto
+
+Você precisa do [Node.js](https://nodejs.org) 22.13 ou mais novo.
+
+```bash
+git clone https://github.com/soares-vinicius/newvalor.git
+cd newvalor
+npm ci
+npm run dev
+```
+
+Abra http://localhost:3000. A página inicial ainda não usa banco de dados.
+
+## Testar
+
+Na primeira vez, baixe o navegador dos testes com `npx playwright install chromium`.
+
+| Comando | Confere |
+| --- | --- |
+| `npm run verificar` | Tudo o que está abaixo, menos o banco |
+| `npm run lint` | Padrões do código |
+| `npm run tipos` | Tipos do TypeScript |
+| `npm test` | Regras, com Vitest |
+| `npm run test:tela` | Telas em 390 px, com Playwright; rode `npm run build` antes |
+| `npm run test:banco` | Regras do banco; exige Postgres 16 descartável, com `PGHOST` e `PGUSER` definidos |
+
+O GitHub roda todos eles em cada pull request. O nome do produto fica em `src/config/produto.ts`.
 
 ## Por onde começar
 
 1. Leia o [escopo do MVP e a gestão ágil](docs/canvas-mvp-backlog.md).
 2. Veja as histórias nas issues, organizadas por sprint em milestones.
-3. Comece pela VT-01 e siga as regras do [CLAUDE.md](CLAUDE.md).
+3. Pegue a próxima história aberta e siga as regras do [CLAUDE.md](CLAUDE.md).
 
 ## Documentos
 
