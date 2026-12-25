@@ -1,0 +1,36 @@
+import type pg from "pg";
+
+export const AURORA = {
+  empresa: "aaaaaaaa-0000-4000-8000-000000000001",
+  colaborador: "aaaaaaaa-0000-4000-8000-000000000002",
+};
+export const BRISA = {
+  empresa: "bbbbbbbb-0000-4000-8000-000000000001",
+  colaborador: "bbbbbbbb-0000-4000-8000-000000000002",
+};
+const MARCA = "cccccccc-0000-4000-8000-000000000001";
+const OFERTA = "dddddddd-0000-4000-8000-000000000001";
+
+/** Duas empresas fictícias, com uma linha em cada tabela que guarda dado de empresa. */
+export async function criarDados(dono: pg.Client) {
+  await dono.query(`
+    INSERT INTO marca (id, nome) VALUES ('${MARCA}', 'Mercado Exemplo');
+    INSERT INTO oferta (id, marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao)
+      VALUES ('${OFERTA}', '${MARCA}', '10% na compra', 'mercado', 10, now() - interval '1 day', now() + interval '30 days', 100, 1, 'publicada');
+  `);
+  for (const [nome, dados] of [["Aurora", AURORA], ["Brisa", BRISA]] as const) {
+    const { empresa, colaborador } = dados;
+    const dominio = `${nome.toLowerCase()}.example`;
+    await dono.query(`
+      INSERT INTO empresa (id, nome) VALUES ('${empresa}', 'Empresa ${nome}');
+      INSERT INTO usuario (email, papel, empresa_id) VALUES ('rh@${dominio}', 'rh', '${empresa}');
+      INSERT INTO colaborador (id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em)
+        VALUES ('${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now());
+      INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
+        VALUES ('${empresa}', '${colaborador}', '${OFERTA}', 'TESTE${nome}', now() + interval '1 day');
+      INSERT INTO relatorio_mensal VALUES ('${empresa}', '2026-12-01', 'mercado', 12, 20, 50000);
+      INSERT INTO adesao_mensal VALUES ('${empresa}', '2026-12-01', 120, 63);
+      INSERT INTO registro_auditoria (empresa_id, ator, acao) VALUES ('${empresa}', 'sistema', 'teste');
+    `);
+  }
+}

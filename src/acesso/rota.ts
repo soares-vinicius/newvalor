@@ -1,0 +1,33 @@
+import { NextResponse, type NextRequest } from "next/server";
+import type { PoolClient } from "pg";
+import { comContexto } from "@/banco/conexao";
+import type { Contexto, Papel } from "./contexto";
+import { obterSessao } from "./sessao";
+
+type Pedido<Parametros> = {
+  banco: PoolClient;
+  contexto: Contexto;
+  parametros: Parametros;
+  pedido: NextRequest;
+};
+
+const recusar = (status: number, erro: string) => NextResponse.json({ erro }, { status });
+
+/**
+ * Toda rota passa por aqui: confere a sessão e o papel e só entrega o banco já preso à empresa.
+ * Devolver null vira 404, igual para "não existe" e "é de outra empresa".
+ */
+export function rota<Parametros>(
+  papeis: readonly Papel[],
+  responder: (pedido: Pedido<Parametros>) => Promise<object | null>,
+) {
+  return async (pedido: NextRequest, { params }: { params: Promise<Parametros> }) => {
+    const contexto = await obterSessao(pedido);
+    if (!contexto) return recusar(401, "Entre para continuar.");
+    if (!papeis.includes(contexto.papel)) return recusar(403, "Você não tem acesso a esta área.");
+
+    const parametros = await params;
+    const dados = await comContexto(contexto, (banco) => responder({ banco, contexto, parametros, pedido }));
+    return dados ? NextResponse.json(dados) : recusar(404, "Não encontramos o que você pediu.");
+  };
+}

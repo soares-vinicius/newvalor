@@ -35,20 +35,22 @@ jobs:
     name: Regras do banco
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       PGHOST: localhost
+      PGPORT: 5433
       PGUSER: postgres
+      PGPASSWORD: local
+      BANCO_URL_TESTE: postgres://postgres:local@localhost:5433/postgres
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Mesmos passos do README.
+      - run: cp .env.example .env.local
+      - run: docker compose up -d --wait
+      - run: npm run banco:preparar
       - run: npm run test:banco
+      - run: npm run test:isolamento

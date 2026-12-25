@@ -8,16 +8,19 @@ Projeto de portfólio em desenvolvimento e gestão de projetos. A demonstração
 
 ## Rodar o projeto
 
-Você precisa do [Node.js](https://nodejs.org) 22.13 ou mais novo.
+Você precisa do [Node.js](https://nodejs.org) 22.13 ou mais novo e do [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```bash
 git clone https://github.com/soares-vinicius/newvalor.git
 cd newvalor
 npm ci
+cp .env.example .env.local
+docker compose up -d --wait
+npm run banco:preparar
 npm run dev
 ```
 
-Abra http://localhost:3000. A página inicial ainda não usa banco de dados.
+Abra http://localhost:3000. Para recomeçar com o banco vazio, rode `docker compose down -v` e repita os três últimos comandos.
 
 ## Testar
 
@@ -30,7 +33,17 @@ Na primeira vez, baixe o navegador dos testes com `npx playwright install chromi
 | `npm run tipos` | Tipos do TypeScript |
 | `npm test` | Regras, com Vitest |
 | `npm run test:tela` | Telas em 390 px, com Playwright; rode `npm run build` antes |
-| `npm run test:banco` | Regras do banco; exige Postgres 16 descartável, com `PGHOST` e `PGUSER` definidos |
+| `npm run test:banco` | Regras do banco |
+| `npm run test:isolamento` | Uma empresa não lê dado de outra, no banco e em toda rota |
+
+Os dois últimos usam o Postgres descartável do `compose.yaml`. Antes, defina:
+
+```bash
+export PGHOST=localhost PGPORT=5433 PGUSER=postgres PGPASSWORD=local
+export BANCO_URL_TESTE=postgres://postgres:local@localhost:5433/postgres
+```
+
+Rota nova precisa usar `rota()` e ganhar um caso em `testes/banco/isolamento.test.ts`; sem isso, o teste falha.
 
 O GitHub roda todos eles em cada pull request. O nome do produto fica em `src/config/produto.ts`.
 
