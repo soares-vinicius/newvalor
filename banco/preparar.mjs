@@ -37,14 +37,31 @@ export async function prepararBanco(urlDono, senhas) {
   }
 }
 
+/** Empresa e pessoas fictícias, para entrar no site em ambiente local.
+ * @param {string} urlDono */
+async function gravarExemplo(urlDono) {
+  const dono = new pg.Client({ connectionString: urlDono });
+  await dono.connect();
+  try {
+    await dono.query(await readFile(new URL("./exemplo.sql", import.meta.url), "utf8"));
+  } finally {
+    await dono.end();
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { BANCO_URL_DONO, BANCO_URL_APP } = process.env;
-  if (!BANCO_URL_DONO || !BANCO_URL_APP) {
-    console.error("Defina BANCO_URL_DONO e BANCO_URL_APP em .env.local. Copie de .env.example.");
+  const { BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA } = process.env;
+  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA) {
+    console.error("Defina BANCO_URL_DONO, BANCO_URL_APP e BANCO_URL_ENTRADA em .env.local. Copie de .env.example.");
     process.exit(1);
   }
   try {
-    await prepararBanco(BANCO_URL_DONO, { vantae_app: decodeURIComponent(new URL(BANCO_URL_APP).password) });
+    const senhaDe = (/** @type {string} */ url) => decodeURIComponent(new URL(url).password);
+    await prepararBanco(BANCO_URL_DONO, {
+      vantae_app: senhaDe(BANCO_URL_APP),
+      vantae_entrada: senhaDe(BANCO_URL_ENTRADA),
+    });
+    if (process.argv.includes("--exemplo")) await gravarExemplo(BANCO_URL_DONO);
     console.log("Banco pronto.");
   } catch (erro) {
     const codigo = /** @type {{ code?: string }} */ (erro).code;

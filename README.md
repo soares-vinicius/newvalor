@@ -20,7 +20,9 @@ npm run banco:preparar
 npm run dev
 ```
 
-Abra http://localhost:3000. Para recomeçar com o banco vazio, rode `docker compose down -v` e repita os três últimos comandos.
+Abra http://localhost:3000 e entre com `ana@aurora.example` (colaboradora) ou `rh@aurora.example` (RH), pessoas fictícias. O código de entrada fica na última linha de `.emails/caixa.jsonl`, porque ainda não há serviço de e-mail.
+
+Para recomeçar com o banco vazio, rode `docker compose down -v` e repita os três últimos comandos.
 
 ## Testar
 
@@ -32,7 +34,7 @@ Na primeira vez, baixe o navegador dos testes com `npx playwright install chromi
 | `npm run lint` | Padrões do código |
 | `npm run tipos` | Tipos do TypeScript |
 | `npm test` | Regras, com Vitest |
-| `npm run test:tela` | Telas em 390 px, com Playwright; rode `npm run build` antes |
+| `npm run test:tela` | Telas em 390 px, com Playwright; exige o banco preparado e `npm run build` antes |
 | `npm run test:banco` | Regras do banco |
 | `npm run test:isolamento` | Uma empresa não lê dado de outra, no banco e em toda rota |
 

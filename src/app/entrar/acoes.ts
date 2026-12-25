@@ -1,0 +1,40 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { obterAutenticacao } from "@/entrada/autenticacao";
+import { entrarComCodigo, pedirCodigo, type Resultado } from "@/entrada/entrar";
+
+export type Estado = { etapa: "email" | "codigo"; email: string; erro?: string; aviso?: string };
+
+const ERROS: Record<Exclude<Resultado, "ok">, string> = {
+  email_invalido: "Confira o e-mail. Exemplo: nome@empresa.com.br",
+  codigo_invalido: "O código não confere ou já venceu. Confira os 6 números ou peça outro.",
+  bloqueado: "Foram muitas tentativas. Espere 15 minutos e tente de novo.",
+};
+
+const campo = (dados: FormData, nome: string) => {
+  const valor = dados.get(nome);
+  return typeof valor === "string" ? valor : "";
+};
+
+export async function avancar(anterior: Estado, dados: FormData): Promise<Estado> {
+  const email = campo(dados, "email");
+  const acao = campo(dados, "acao");
+  if (acao === "trocar-email") return { etapa: "email", email };
+
+  if (acao === "entrar") {
+    const { resultado } = await entrarComCodigo(email, campo(dados, "codigo"), await headers());
+    if (resultado === "ok") redirect("/clube");
+    return { etapa: "codigo", email, erro: ERROS[resultado] };
+  }
+
+  const resultado = await pedirCodigo(email, await headers());
+  if (resultado !== "ok") return { etapa: anterior.etapa, email, erro: ERROS[resultado] };
+  return { etapa: "codigo", email, aviso: acao === "reenviar" ? "Pedido feito. Use sempre o código mais recente." : undefined };
+}
+
+export async function sair(): Promise<void> {
+  await obterAutenticacao().api.signOut({ headers: await headers() });
+  redirect("/entrar");
+}

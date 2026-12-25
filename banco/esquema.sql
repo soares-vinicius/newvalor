@@ -25,10 +25,16 @@ CREATE TABLE usuario (
   email       text NOT NULL,
   papel       papel_usuario NOT NULL,
   empresa_id  uuid REFERENCES empresa,
+  -- As quatro colunas abaixo são exigidas pela biblioteca de entrada. O nome fica vazio: não é coletado.
+  nome              text NOT NULL DEFAULT '',
+  email_verificado  boolean NOT NULL DEFAULT true,  -- só o código recebido por e-mail deixa entrar
+  criado_em         timestamptz NOT NULL DEFAULT now(),
+  atualizado_em     timestamptz NOT NULL DEFAULT now(),
+  CHECK (email = lower(email)),
   CHECK ((papel = 'admin') = (empresa_id IS NULL)),
   UNIQUE (id, empresa_id)
 );
-CREATE UNIQUE INDEX usuario_email ON usuario (lower(email));
+CREATE UNIQUE INDEX usuario_email ON usuario (email);
 
 CREATE TABLE colaborador (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -302,3 +308,51 @@ LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
 
 REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) TO vantae_entrada;
+
+-- Tabelas da biblioteca de entrada (Better Auth). Só o papel da entrada as acessa.
+CREATE TABLE sessao (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  usuario_id     uuid NOT NULL REFERENCES usuario ON DELETE CASCADE,
+  token          text NOT NULL UNIQUE,
+  expira_em      timestamptz NOT NULL,
+  ip             text,  -- fica vazio: não é coletado
+  navegador      text,  -- fica vazio: não é coletado
+  criado_em      timestamptz NOT NULL DEFAULT now(),
+  atualizado_em  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX sessao_usuario ON sessao (usuario_id);
+
+CREATE TABLE verificacao (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  identificador  text NOT NULL,  -- resumo do e-mail
+  valor          text NOT NULL,  -- HMAC do código e número de erros
+  expira_em      timestamptz NOT NULL,
+  criado_em      timestamptz NOT NULL DEFAULT now(),
+  atualizado_em  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX verificacao_identificador ON verificacao (identificador);
+
+-- Contas de login externo. A biblioteca consulta ao sair; fica vazia, porque só há entrada por código.
+CREATE TABLE conta (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  usuario_id  uuid NOT NULL REFERENCES usuario ON DELETE CASCADE
+);
+
+CREATE POLICY entrada_usuario ON usuario FOR SELECT TO vantae_entrada USING (true);
+GRANT SELECT ON usuario, conta TO vantae_entrada;
+GRANT SELECT, INSERT, UPDATE, DELETE ON sessao, verificacao TO vantae_entrada;
+
+-- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
+CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.papel, u.empresa_id, c.id
+    FROM usuario u
+    LEFT JOIN empresa e ON e.id = u.empresa_id
+    LEFT JOIN colaborador c ON c.usuario_id = u.id AND c.situacao <> 'desligado'
+   WHERE u.id = p_usuario
+     AND (u.papel = 'admin' OR e.situacao = 'ativa')
+     AND (u.papel <> 'colaborador' OR c.id IS NOT NULL)
+$$;
+REVOKE EXECUTE ON FUNCTION contexto_do_usuario(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION contexto_do_usuario(uuid) TO vantae_entrada;

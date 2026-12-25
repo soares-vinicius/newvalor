@@ -4,14 +4,8 @@
   padding: 2rem 1.25rem;
 }
 
-.nome {
-  margin-bottom: 2.5rem;
-  color: var(--destaque);
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
 .pagina h1 {
+  margin: 2.5rem 0 1.5rem;
   font-size: clamp(1.75rem, 7vw, 2.5rem);
   line-height: 1.15;
   text-wrap: balance;

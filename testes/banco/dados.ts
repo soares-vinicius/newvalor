@@ -24,8 +24,10 @@ export async function criarDados(dono: pg.Client) {
     await dono.query(`
       INSERT INTO empresa (id, nome) VALUES ('${empresa}', 'Empresa ${nome}');
       INSERT INTO usuario (email, papel, empresa_id) VALUES ('rh@${dominio}', 'rh', '${empresa}');
-      INSERT INTO colaborador (id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em)
-        VALUES ('${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now());
+      INSERT INTO usuario (id, email, papel, empresa_id)
+        VALUES ('${colaborador}', 'pessoa@${dominio}', 'colaborador', '${empresa}');
+      INSERT INTO colaborador (id, usuario_id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em)
+        VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now());
       INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
         VALUES ('${empresa}', '${colaborador}', '${OFERTA}', 'TESTE${nome}', now() + interval '1 day');
       INSERT INTO relatorio_mensal VALUES ('${empresa}', '2026-12-01', 'mercado', 12, 20, 50000);
