@@ -2,14 +2,14 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { registrarImportacao } from "../../src/auditoria/registrar";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
-import { apagarDados, AURORA, criarDados, MARCA, OFERTA, PESSOA_AURORA, RH_AURORA } from "./dados";
+import { ADMIN, apagarDados, AURORA, criarDados, MARCA, OFERTA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const LOJA = "cccccccc-0000-4000-8000-000000000002";
-const ADMIN = "eeeeeeee-0000-4000-8000-000000000001";
 const dono = new pg.Client({ connectionString: inject("urlDono") });
 
 beforeAll(async () => {
   process.env.BANCO_URL_APP = inject("urlApp");
+  process.env.BANCO_URL_ADMIN = inject("urlAdmin");
   await dono.connect();
 });
 
@@ -31,18 +31,11 @@ afterAll(async () => {
 const registros = async () =>
   (await dono.query("SELECT empresa_id, ator, acao, alvo_id, quantidade FROM registro_auditoria ORDER BY id")).rows;
 
-/** A loja e o administrador ainda não têm conexão própria na aplicação. */
-async function comoPapel(papel: "loja" | "admin", sql: string) {
-  const conexao = new pg.Client({ connectionString: inject(papel === "loja" ? "urlLoja" : "urlAdmin") });
+/** A loja ainda não tem conexão própria na aplicação. */
+async function comoLoja(sql: string) {
+  const conexao = new pg.Client({ connectionString: inject("urlLoja") });
   await conexao.connect();
-  try {
-    if (papel === "admin") {
-      await conexao.query("SELECT set_config('app.papel', 'admin', false), set_config('app.usuario_id', $1, false)", [ADMIN]);
-    }
-    await conexao.query(sql);
-  } finally {
-    await conexao.end();
-  }
+  await conexao.query(sql).finally(() => conexao.end());
 }
 
 it("importação: quem fez e quantas pessoas, sem dados de ninguém", async () => {
@@ -62,13 +55,13 @@ it("bloqueio: qual pessoa do RH desligou quem", async () => {
 });
 
 it("oferta: publicar e encerrar ficam registrados; editar o título, não", async () => {
-  const mudar = (campos: string) => comoPapel("admin", `UPDATE oferta SET ${campos} WHERE id = '${OFERTA}'`);
+  const mudar = (campos: string) => comContexto(ADMIN, (banco) => banco.query(`UPDATE oferta SET ${campos} WHERE id = '${OFERTA}'`));
   await mudar("situacao = 'encerrada'");
   await mudar("titulo = 'Outro título'");
   await mudar("situacao = 'publicada'");
   expect(await registros()).toEqual([
-    expect.objectContaining({ ator: `admin:${ADMIN}`, acao: "oferta.encerrada", alvo_id: OFERTA }),
-    expect.objectContaining({ ator: `admin:${ADMIN}`, acao: "oferta.publicada", alvo_id: OFERTA }),
+    expect.objectContaining({ ator: `admin:${ADMIN.usuarioId}`, acao: "oferta.encerrada", alvo_id: OFERTA }),
+    expect.objectContaining({ ator: `admin:${ADMIN.usuarioId}`, acao: "oferta.publicada", alvo_id: OFERTA }),
   ]);
 });
 
@@ -78,7 +71,7 @@ it("cupom: geração pela pessoa e uso pela loja", async () => {
     banco.query<{ id: string; codigo: string }>("SELECT id, codigo FROM gerar_cupom($1)", [OFERTA]),
   );
   const cupom = rows[0]!;
-  await comoPapel("loja", `SELECT usar_cupom('${cupom.codigo}', '${LOJA}', 10000)`);
+  await comoLoja(`SELECT usar_cupom('${cupom.codigo}', '${LOJA}', 10000)`);
   expect(await registros()).toEqual([
     expect.objectContaining({ ator: `colaborador:${AURORA.colaborador}`, acao: "cupom.gerado", alvo_id: cupom.id }),
     expect.objectContaining({ ator: `loja:${LOJA}`, acao: "cupom.usado", alvo_id: cupom.id }),

@@ -23,7 +23,7 @@ M=cccccccc-0000-0000-0000-000000000001; L=cccccccc-0000-0000-0000-000000000002
 L2=cccccccc-0000-0000-0000-000000000003
 O=dddddddd-0000-0000-0000-000000000001; O2=dddddddd-0000-0000-0000-000000000002
 q <<SQL
-INSERT INTO empresa (id, nome) VALUES ('$A','Empresa Aurora'), ('$B','Empresa Brisa');
+INSERT INTO empresa (id, nome, cnpj) VALUES ('$A','Empresa Aurora','TESTEAURORA100'), ('$B','Empresa Brisa','TESTEBRISA0100');
 INSERT INTO colaborador (id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em) VALUES
  ('$PA','$A','ana@aurora.example','\x01','ativo',now()), ('$PB','$B','bia@brisa.example','\x02','ativo',now());
 INSERT INTO colaborador (empresa_id, email, cpf_hmac, situacao, termos_aceitos_em)

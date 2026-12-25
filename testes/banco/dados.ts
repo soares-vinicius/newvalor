@@ -1,5 +1,5 @@
 import type pg from "pg";
-import type { Contexto } from "../../src/acesso/contexto";
+import type { ContextoAdmin, ContextoDeEmpresa } from "../../src/acesso/contexto";
 
 export const AURORA = {
   empresa: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -25,7 +25,8 @@ export async function criarDados(dono: pg.Client) {
     const { empresa, colaborador, rh } = dados;
     const dominio = `${nome.toLowerCase()}.example`;
     await dono.query(`
-      INSERT INTO empresa (id, nome) VALUES ('${empresa}', 'Empresa ${nome}');
+      INSERT INTO empresa (id, nome, cnpj)
+        VALUES ('${empresa}', 'Empresa ${nome}', '${`TESTE${nome}`.toUpperCase().padEnd(12, "0")}00');
       INSERT INTO usuario (id, email, papel, empresa_id) VALUES ('${rh}', 'rh@${dominio}', 'rh', '${empresa}');
       INSERT INTO usuario (id, email, papel, empresa_id)
         VALUES ('${colaborador}', 'pessoa@${dominio}', 'colaborador', '${empresa}');
@@ -47,10 +48,11 @@ export async function apagarDados(dono: pg.Client) {
   );
 }
 
-export const RH_AURORA: Contexto = { papel: "rh", usuarioId: AURORA.rh, empresaId: AURORA.empresa };
-export const PESSOA_AURORA: Contexto = {
+export const RH_AURORA: ContextoDeEmpresa = { papel: "rh", usuarioId: AURORA.rh, empresaId: AURORA.empresa };
+export const PESSOA_AURORA: ContextoDeEmpresa = {
   papel: "colaborador",
   usuarioId: AURORA.colaborador,
   empresaId: AURORA.empresa,
   colaboradorId: AURORA.colaborador,
 };
+export const ADMIN: ContextoAdmin = { papel: "admin", usuarioId: "eeeeeeee-0000-4000-8000-000000000001" };

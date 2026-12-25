@@ -4,27 +4,9 @@
   padding: 1.5rem 1.25rem;
 }
 
-.pagina header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 2.5rem;
-}
-
 .pagina h1 {
   margin-bottom: 0.75rem;
   font-size: 1.75rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
-}
-
-.sair {
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--borda-campo);
-  border-radius: 0.5rem;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
 }

@@ -1,17 +1,20 @@
 import pg, { type PoolClient } from "pg";
-import type { Contexto } from "@/acesso/contexto";
+import type { Contexto, Papel } from "@/acesso/contexto";
+import { variavel } from "@/config/ambiente";
 
-let conexoes: pg.Pool | undefined;
+const conexoes = new Map<string, pg.Pool>();
 
-function obterConexoes(): pg.Pool {
-  if (!conexoes) {
-    const connectionString = process.env.BANCO_URL_APP;
-    if (!connectionString) throw new Error("Defina BANCO_URL_APP. Veja o README.");
-    conexoes = new pg.Pool({ connectionString, max: Number(process.env.BANCO_CONEXOES ?? 5) });
+/** A administração entra no banco com outro papel; as empresas nunca usam a conexão dela. */
+function obterConexoes(papel: Papel): pg.Pool {
+  const nome = papel === "admin" ? "BANCO_URL_ADMIN" : "BANCO_URL_APP";
+  let grupo = conexoes.get(nome);
+  if (!grupo) {
+    grupo = new pg.Pool({ connectionString: variavel(nome), max: Number(process.env.BANCO_CONEXOES ?? 5) });
     // Sem isto, uma conexão ociosa que cai derruba o servidor.
-    conexoes.on("error", (erro) => console.error("Conexão ociosa com o banco caiu:", erro.message));
+    grupo.on("error", (erro) => console.error("Conexão ociosa com o banco caiu:", erro.message));
+    conexoes.set(nome, grupo);
   }
-  return conexoes;
+  return grupo;
 }
 
 /**
@@ -22,7 +25,7 @@ export async function comContexto<T>(
   contexto: Contexto,
   executar: (banco: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const banco = await obterConexoes().connect();
+  const banco = await obterConexoes(contexto.papel).connect();
   let falhaAoDesfazer: Error | undefined;
   try {
     await banco.query("BEGIN");
@@ -33,7 +36,7 @@ export async function comContexto<T>(
               set_config('app.usuario_id', $4, true)`,
       [
         contexto.papel,
-        contexto.empresaId,
+        contexto.papel === "admin" ? "" : contexto.empresaId,
         contexto.papel === "colaborador" ? contexto.colaboradorId : "",
         contexto.usuarioId,
       ],
@@ -51,6 +54,6 @@ export async function comContexto<T>(
 }
 
 export async function encerrarBanco(): Promise<void> {
-  await conexoes?.end();
-  conexoes = undefined;
+  await Promise.all([...conexoes.values()].map((grupo) => grupo.end()));
+  conexoes.clear();
 }

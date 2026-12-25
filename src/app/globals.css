@@ -57,3 +57,69 @@ p {
   opacity: 0.7;
   cursor: wait;
 }
+
+.formulario {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.formulario h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.formulario strong {
+  overflow-wrap: anywhere;
+}
+
+.formulario label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.formulario input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--borda-campo);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.formulario input[aria-invalid="true"] {
+  border-color: var(--erro);
+}
+
+.erro {
+  color: var(--erro);
+}
+
+.botao-de-texto {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--destaque);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mensagem {
+  display: grid;
+  gap: 1rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.mensagem a {
+  color: var(--destaque);
+}
+
+.formulario input + .erro {
+  margin-top: 0.5rem;
+}

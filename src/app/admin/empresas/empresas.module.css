@@ -1,0 +1,43 @@
+.pagina {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pagina h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.pagina h2 {
+  margin-top: 2.5rem;
+  font-size: 1.25rem;
+}
+
+.lista {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.lista h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.lista p {
+  color: var(--texto-suave);
+}
+
+.convite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
