@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" viewBox="0 0 760 616" role="img" aria-label="Cada pessoa faz só o que é do seu papel" font-size="13">
+<rect width="100%" height="100%" fill="#fff"/>
+<defs>
+<marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#7b8496">
+</path>
+</marker>
+<marker id="seta-mcp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M0 0L10 5L0 10z" fill="#1f6fd6">
+</path>
+</marker>
+</defs>
+<text x="24" y="30" text-anchor="start" font-size="15" font-weight="600" fill="#1f2430">Cada pessoa faz só o que é do seu papel</text>
+<g>
+<rect x="150" y="52" width="460" height="490" fill="none" stroke="#7b8496" stroke-width="1.25">
+</rect>
+<text x="380" y="76" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">Vantaê · MVP</text>
+</g>
+<g>
+<path d="M80 268L162 120" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M80 268L162 194" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M80 268L162 268" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M80 268L162 342" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M80 268L162 416" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+</g>
+<g>
+<path d="M80 490L162 490" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+</g>
+<g>
+<path d="M668 231L598 120" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M668 231L598 194" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M668 231L598 268" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M668 231L598 342" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+</g>
+<g>
+<path d="M668 453L598 416" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+<path d="M668 453L598 490" fill="none" stroke="#7b8496" stroke-width="1.25">
+</path>
+</g>
+<g>
+<ellipse cx="262" cy="120" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="262" y="117" text-anchor="middle" font-size="13" fill="#1f2430">Entrar com código</text>
+<text x="262" y="133" text-anchor="middle" font-size="13" fill="#1f2430">por e-mail</text>
+</g>
+<g>
+<ellipse cx="262" cy="194" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="262" y="191" text-anchor="middle" font-size="13" fill="#1f2430">Ativar conta e</text>
+<text x="262" y="207" text-anchor="middle" font-size="13" fill="#1f2430">aceitar termos</text>
+</g>
+<g>
+<ellipse cx="262" cy="268" rx="100" ry="28" fill="#1f6fd6" fill-opacity="0.12" stroke="#1f6fd6" stroke-width="2">
+</ellipse>
+<text x="262" y="272" text-anchor="middle" font-size="13" fill="#1f2430">Buscar oferta</text>
+</g>
+<g>
+<ellipse cx="262" cy="342" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="262" y="346" text-anchor="middle" font-size="13" fill="#1f2430">Gerar cupom</text>
+</g>
+<g>
+<ellipse cx="262" cy="416" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="262" y="413" text-anchor="middle" font-size="13" fill="#1f2430">Ver histórico</text>
+<text x="262" y="429" text-anchor="middle" font-size="13" fill="#1f2430">e economia</text>
+</g>
+<g>
+<ellipse cx="262" cy="490" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="262" y="494" text-anchor="middle" font-size="13" fill="#1f2430">Validar cupom</text>
+</g>
+<g>
+<ellipse cx="498" cy="120" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="498" y="117" text-anchor="middle" font-size="13" fill="#1f2430">Importar</text>
+<text x="498" y="133" text-anchor="middle" font-size="13" fill="#1f2430">colaboradores</text>
+</g>
+<g>
+<ellipse cx="498" cy="194" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="498" y="198" text-anchor="middle" font-size="13" fill="#1f2430">Bloquear desligado</text>
+</g>
+<g>
+<ellipse cx="498" cy="268" rx="100" ry="28" fill="#1f6fd6" fill-opacity="0.12" stroke="#1f6fd6" stroke-width="2">
+</ellipse>
+<text x="498" y="272" text-anchor="middle" font-size="13" fill="#1f2430">Ver painel agregado</text>
+</g>
+<g>
+<ellipse cx="498" cy="342" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="498" y="339" text-anchor="middle" font-size="13" fill="#1f2430">Baixar relatório</text>
+<text x="498" y="355" text-anchor="middle" font-size="13" fill="#1f2430">mensal</text>
+</g>
+<g>
+<ellipse cx="498" cy="416" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="498" y="420" text-anchor="middle" font-size="13" fill="#1f2430">Cadastrar empresa</text>
+</g>
+<g>
+<ellipse cx="498" cy="490" rx="100" ry="28" fill="none" stroke="#7b8496" stroke-width="1.25">
+</ellipse>
+<text x="498" y="487" text-anchor="middle" font-size="13" fill="#1f2430">Cadastrar marca,</text>
+<text x="498" y="503" text-anchor="middle" font-size="13" fill="#1f2430">loja e oferta</text>
+</g>
+<g>
+<circle cx="56" cy="238" r="9" fill="none" stroke="#1f2430" stroke-width="1.5">
+</circle>
+<path d="M56 247V272M41 256H71M56 272L44 290M56 272L68 290" fill="none" stroke="#1f2430" stroke-width="1.5">
+</path>
+<text x="56" y="308" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">Colaborador</text>
+</g>
+<g>
+<circle cx="56" cy="460" r="9" fill="none" stroke="#1f2430" stroke-width="1.5">
+</circle>
+<path d="M56 469V494M41 478H71M56 494L44 512M56 494L68 512" fill="none" stroke="#1f2430" stroke-width="1.5">
+</path>
+<text x="56" y="530" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">Atendente</text>
+<text x="56" y="545" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">da loja</text>
+</g>
+<g>
+<circle cx="692" cy="201" r="9" fill="none" stroke="#1f2430" stroke-width="1.5">
+</circle>
+<path d="M692 210V235M677 219H707M692 235L680 253M692 235L704 253" fill="none" stroke="#1f2430" stroke-width="1.5">
+</path>
+<text x="692" y="271" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">RH</text>
+</g>
+<g>
+<circle cx="692" cy="423" r="9" fill="none" stroke="#1f2430" stroke-width="1.5">
+</circle>
+<path d="M692 432V457M677 441H707M692 457L680 475M692 457L704 475" fill="none" stroke="#1f2430" stroke-width="1.5">
+</path>
+<text x="692" y="493" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2430">Administrador</text>
+</g>
+<g>
+<ellipse cx="168" cy="566" rx="16" ry="8" fill="#1f6fd6" fill-opacity="0.12" stroke="#1f6fd6" stroke-width="2">
+</ellipse>
+<text x="194" y="570" text-anchor="start" font-size="11.5" fill="#5a6275">Também pelo assistente de IA, via MCP, em nome da pessoa</text>
+<text x="150" y="594" text-anchor="start" font-size="11.5" fill="#5a6275">RH e Administrador também entram com código por e-mail.</text>
+</g>
+</svg>

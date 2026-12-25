@@ -1,0 +1,273 @@
+-- Vantaê: esquema inicial do MVP (Postgres 16 ou superior).
+-- Valores em centavos, datas em UTC. Ver docs/arquitetura/README.md.
+
+-- Papéis de conexão. Nenhum é dono das tabelas nem ignora RLS.
+-- Em produção, cada um recebe LOGIN e senha própria fora deste arquivo.
+CREATE ROLE vantae_app   NOLOGIN NOBYPASSRLS;  -- site e MCP, sempre dentro de uma empresa
+CREATE ROLE vantae_loja  NOLOGIN NOBYPASSRLS;  -- só valida cupom
+CREATE ROLE vantae_admin NOLOGIN NOBYPASSRLS;  -- equipe interna e rotina do relatório
+
+CREATE TYPE situacao_empresa     AS ENUM ('ativa', 'suspensa');
+CREATE TYPE papel_usuario        AS ENUM ('colaborador', 'rh', 'admin');
+CREATE TYPE situacao_colaborador AS ENUM ('convidado', 'ativo', 'desligado');
+CREATE TYPE situacao_oferta      AS ENUM ('rascunho', 'publicada', 'encerrada');
+CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
+
+CREATE TABLE empresa (
+  id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome      text NOT NULL,
+  situacao  situacao_empresa NOT NULL DEFAULT 'ativa'
+);
+
+CREATE TABLE usuario (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email       text NOT NULL,
+  papel       papel_usuario NOT NULL,
+  empresa_id  uuid REFERENCES empresa,
+  CHECK ((papel = 'admin') = (empresa_id IS NULL)),
+  UNIQUE (id, empresa_id)
+);
+CREATE UNIQUE INDEX usuario_email ON usuario (lower(email));
+
+CREATE TABLE colaborador (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  empresa_id         uuid NOT NULL REFERENCES empresa,
+  usuario_id         uuid UNIQUE,
+  email              text NOT NULL,
+  cpf_hmac           bytea NOT NULL,  -- HMAC com chave fora do banco; hash simples de CPF é reversível
+  situacao           situacao_colaborador NOT NULL DEFAULT 'convidado',
+  termos_aceitos_em  timestamptz,
+  UNIQUE (empresa_id, cpf_hmac),      -- importar a mesma lista duas vezes não duplica ninguém
+  UNIQUE (id, empresa_id),
+  FOREIGN KEY (usuario_id, empresa_id) REFERENCES usuario (id, empresa_id),
+  CHECK (situacao <> 'ativo' OR termos_aceitos_em IS NOT NULL)
+);
+
+CREATE TABLE marca (
+  id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome  text NOT NULL
+);
+
+CREATE TABLE loja (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  marca_id     uuid NOT NULL REFERENCES marca,
+  nome         text NOT NULL,
+  cidade       text NOT NULL,
+  codigo_hash  text NOT NULL,          -- código do atendente, nunca em texto puro
+  UNIQUE (id, marca_id)
+);
+
+CREATE TABLE oferta (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  marca_id           uuid NOT NULL REFERENCES marca,
+  titulo             text NOT NULL,
+  categoria          text NOT NULL,
+  desconto_percent   int NOT NULL CHECK (desconto_percent BETWEEN 1 AND 100),
+  inicio             timestamptz NOT NULL,
+  fim                timestamptz NOT NULL,
+  limite_total       int NOT NULL CHECK (limite_total > 0),
+  limite_por_pessoa  int NOT NULL CHECK (limite_por_pessoa > 0),
+  emitidos           int NOT NULL DEFAULT 0,
+  situacao           situacao_oferta NOT NULL DEFAULT 'rascunho',
+  CHECK (fim > inicio),
+  CHECK (emitidos BETWEEN 0 AND limite_total),
+  UNIQUE (id, marca_id)
+);
+
+-- Em quais lojas a oferta vale. A cidade da oferta vem daqui.
+CREATE TABLE oferta_loja (
+  oferta_id  uuid NOT NULL,
+  loja_id    uuid NOT NULL,
+  marca_id   uuid NOT NULL,
+  PRIMARY KEY (oferta_id, loja_id),
+  FOREIGN KEY (oferta_id, marca_id) REFERENCES oferta (id, marca_id),
+  FOREIGN KEY (loja_id, marca_id)   REFERENCES loja (id, marca_id)
+);
+
+CREATE TABLE cupom (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  empresa_id         uuid NOT NULL,
+  colaborador_id     uuid NOT NULL,
+  oferta_id          uuid NOT NULL REFERENCES oferta,
+  codigo             text NOT NULL UNIQUE,
+  situacao           situacao_cupom NOT NULL DEFAULT 'gerado',
+  gerado_em          timestamptz NOT NULL DEFAULT now(),
+  expira_em          timestamptz NOT NULL,
+  usado_em           timestamptz,
+  loja_id            uuid,
+  economia_centavos  int CHECK (economia_centavos >= 0),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id),
+  FOREIGN KEY (oferta_id, loja_id) REFERENCES oferta_loja (oferta_id, loja_id),
+  CHECK ((situacao = 'usado')
+         = (usado_em IS NOT NULL AND loja_id IS NOT NULL AND economia_centavos IS NOT NULL))
+);
+-- Dois cliques simultâneos geram um só cupom em aberto.
+CREATE UNIQUE INDEX cupom_um_aberto ON cupom (oferta_id, colaborador_id) WHERE situacao = 'gerado';
+
+-- Uso e economia que o RH enxerga. O banco recusa grupo com menos de 10 pessoas.
+CREATE TABLE relatorio_mensal (
+  empresa_id         uuid NOT NULL REFERENCES empresa,
+  mes                date NOT NULL CHECK (extract(day FROM mes) = 1),
+  categoria          text NOT NULL,
+  pessoas            int NOT NULL CHECK (pessoas >= 10),
+  cupons_usados      int NOT NULL,
+  economia_centavos  bigint NOT NULL,
+  PRIMARY KEY (empresa_id, mes, categoria)
+);
+
+-- Adesão no fechamento do mês: quem tinha direito e quem ativou a conta.
+CREATE TABLE adesao_mensal (
+  empresa_id  uuid NOT NULL REFERENCES empresa,
+  mes         date NOT NULL CHECK (extract(day FROM mes) = 1),
+  elegiveis   int NOT NULL CHECK (elegiveis >= 10),
+  ativos      int NOT NULL CHECK (ativos BETWEEN 0 AND elegiveis),
+  PRIMARY KEY (empresa_id, mes)
+);
+
+CREATE TABLE registro_auditoria (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ocorrido_em timestamptz NOT NULL DEFAULT now(),
+  empresa_id  uuid,
+  ator        text NOT NULL,   -- papel e id interno; nunca e-mail ou CPF
+  acao        text NOT NULL,
+  alvo_id     uuid
+);
+
+-- Contexto da requisição, definido por transação com set_config(..., true).
+-- Sem contexto, as funções devolvem NULL e nenhuma linha aparece.
+CREATE FUNCTION ctx_empresa() RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT nullif(current_setting('app.empresa_id', true), '')::uuid $$;
+CREATE FUNCTION ctx_colaborador() RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT nullif(current_setting('app.colaborador_id', true), '')::uuid $$;
+CREATE FUNCTION ctx_papel() RETURNS text LANGUAGE sql STABLE AS
+  $$ SELECT current_setting('app.papel', true) $$;
+
+ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE registro_auditoria ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY app_empresa ON empresa FOR SELECT TO vantae_app USING (id = ctx_empresa());
+CREATE POLICY app_usuario ON usuario FOR SELECT TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
+CREATE POLICY app_colaborador ON colaborador TO vantae_app
+  USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR id = ctx_colaborador()));
+-- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
+CREATE POLICY app_cupom ON cupom TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_relatorio ON relatorio_mensal FOR SELECT TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
+CREATE POLICY app_adesao ON adesao_mensal FOR SELECT TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
+CREATE POLICY app_auditoria ON registro_auditoria FOR INSERT TO vantae_app
+  WITH CHECK (empresa_id = ctx_empresa());
+CREATE POLICY loja_cupom ON cupom TO vantae_loja USING (true);
+CREATE POLICY loja_auditoria ON registro_auditoria FOR INSERT TO vantae_loja WITH CHECK (true);
+CREATE POLICY admin_empresa     ON empresa            TO vantae_admin USING (true);
+CREATE POLICY admin_usuario     ON usuario            TO vantae_admin USING (true);
+CREATE POLICY admin_colaborador ON colaborador        TO vantae_admin USING (true);
+CREATE POLICY admin_cupom       ON cupom              TO vantae_admin USING (true);
+CREATE POLICY admin_relatorio   ON relatorio_mensal   TO vantae_admin USING (true);
+CREATE POLICY admin_adesao      ON adesao_mensal      TO vantae_admin USING (true);
+CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
+
+GRANT SELECT ON empresa, usuario, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
+GRANT UPDATE (emitidos) ON oferta TO vantae_app;
+GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
+GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja;
+
+GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
+GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em) ON cupom TO vantae_loja;
+GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
+
+GRANT SELECT, INSERT, UPDATE ON empresa, usuario, marca, loja, oferta, oferta_loja TO vantae_admin;
+GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
+GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal TO vantae_admin;
+GRANT INSERT ON registro_auditoria TO vantae_admin;
+
+-- Regras que precisam de uma única transação. Rodam com as permissões de quem chama.
+
+CREATE FUNCTION gerar_cupom(p_oferta uuid) RETURNS cupom LANGUAGE plpgsql AS $$
+DECLARE
+  o oferta; c cupom; quem uuid := ctx_colaborador();
+BEGIN
+  -- Trava a oferta: pedidos simultâneos da mesma oferta passam um por vez.
+  SELECT * INTO o FROM oferta WHERE id = p_oferta FOR UPDATE;
+  IF NOT FOUND OR o.situacao <> 'publicada' OR now() NOT BETWEEN o.inicio AND o.fim THEN
+    RAISE EXCEPTION 'oferta_indisponivel';
+  END IF;
+  -- Trava a pessoa: um desligamento simultâneo espera ou vence, nunca se perde.
+  PERFORM 1 FROM colaborador WHERE id = quem AND situacao = 'ativo' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'colaborador_sem_acesso'; END IF;
+
+  UPDATE cupom SET situacao = 'vencido'
+   WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'gerado' AND expira_em <= now();
+  SELECT * INTO c FROM cupom
+   WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'gerado';
+  IF FOUND THEN RETURN c; END IF;  -- clique repetido devolve o mesmo cupom
+
+  IF (SELECT count(*) FROM cupom
+       WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'usado') >= o.limite_por_pessoa THEN
+    RAISE EXCEPTION 'limite_por_pessoa';
+  END IF;
+  IF o.emitidos >= o.limite_total THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
+
+  UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
+  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
+  VALUES (ctx_empresa(), quem, p_oferta,
+          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),
+          least(o.fim, now() + interval '24 hours'))
+  RETURNING * INTO c;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (c.empresa_id, 'colaborador:' || quem, 'cupom.gerado', c.id);
+  RETURN c;
+END $$;
+
+-- A aplicação confere antes o código do atendente e limita as tentativas.
+CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
+RETURNS int LANGUAGE plpgsql AS $$
+DECLARE
+  v_id uuid; v_empresa uuid; v_economia int; v_motivo text;
+BEGIN
+  IF p_compra_centavos IS NULL OR p_compra_centavos <= 0 THEN RAISE EXCEPTION 'valor_invalido'; END IF;
+  -- Um só UPDATE condicional: quem chegar em segundo não encontra a linha.
+  UPDATE cupom c
+     SET situacao = 'usado', usado_em = now(), loja_id = p_loja,
+         economia_centavos = (p_compra_centavos::bigint * o.desconto_percent / 100)::int
+    FROM oferta o
+   WHERE c.codigo = p_codigo AND o.id = c.oferta_id
+     AND c.situacao = 'gerado' AND c.expira_em > now()
+     AND EXISTS (SELECT 1 FROM oferta_loja ol WHERE ol.oferta_id = o.id AND ol.loja_id = p_loja)
+  RETURNING c.id, c.empresa_id, (p_compra_centavos::bigint * o.desconto_percent / 100)::int
+       INTO v_id, v_empresa, v_economia;
+  IF NOT FOUND THEN
+    -- Só explica a recusa; a decisão já foi tomada no UPDATE acima.
+    SELECT CASE
+             WHEN situacao <> 'gerado' THEN 'cupom_' || situacao
+             WHEN expira_em <= now()   THEN 'cupom_vencido'
+             ELSE 'loja_nao_participa'
+           END INTO v_motivo FROM cupom WHERE codigo = p_codigo;
+    RAISE EXCEPTION '%', coalesce(v_motivo, 'cupom_inexistente');
+  END IF;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_empresa, 'loja:' || p_loja, 'cupom.usado', v_id);
+  RETURN v_economia;
+END $$;
+
+-- Desligar bloqueia a pessoa e cancela os cupons em aberto na mesma transação.
+-- O RH não enxerga cupom, então o cancelamento roda num gatilho com o dono da tabela.
+CREATE FUNCTION cancelar_cupons_do_desligado() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (NEW.empresa_id, coalesce(ctx_papel(), 'sistema'), 'colaborador.desligado', NEW.id);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
+  FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
+  EXECUTE FUNCTION cancelar_cupons_do_desligado();
