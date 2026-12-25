@@ -22,7 +22,7 @@ test("a pessoa entra e sai usando só o teclado", async ({ page }) => {
 
   await page.getByLabel("Código").fill(await codigoNovo("ana@aurora.example", jaHavia));
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Você entrou pela Empresa Aurora" })).toBeVisible();
+  await expect(page.getByText("Você entrou pela Empresa Aurora")).toBeVisible();
   await semRolagemLateral(page);
 
   await page.goto("/entrar");

@@ -39,7 +39,7 @@ test("o administrador cadastra uma empresa, e o RH convidado consegue entrar", a
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
   await entrar(page, emailDoRh);
-  await expect(page.getByRole("heading", { name: "Você entrou pela Empresa Jacarandá" })).toBeVisible();
+  await expect(page.getByText("Você entrou pela Empresa Jacarandá")).toBeVisible();
 });
 
 test("o RH não abre a área da administração", async ({ page }) => {

@@ -7,35 +7,56 @@ import { obterSessao } from "@/acesso/sessao";
 import { Cabecalho } from "@/app/cabecalho";
 import { comContexto } from "@/banco/conexao";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
+import { buscarOfertas } from "@/ofertas/buscar";
+import { Catalogo, POR_PAGINA } from "./catalogo";
 import estilos from "./clube.module.css";
 
-export const metadata: Metadata = { title: "Clube" };
+export const metadata: Metadata = { title: "Promoções" };
 
-export default async function PaginaDoClube() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function PaginaDoClube({ searchParams }: Props) {
   const contexto = await obterSessao(await headers());
   if (!contexto) redirect("/entrar");
   if (contexto.papel === "admin") redirect("/admin/empresas");
   if (contexto.papel === "parceiro") redirect("/parceiro");
   exigirTermos(contexto);
-  const empresa = await comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId));
+  const { categoria, cidade, pagina: paginaPedida } = await searchParams;
+  const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
+  const [empresa, catalogo] = await Promise.all([
+    comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
+    buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade) }, {
+      limite: POR_PAGINA,
+      deslocamento: (pagina - 1) * POR_PAGINA,
+    }),
+  ]);
 
   return (
     <main className={estilos.pagina}>
       <Cabecalho />
-      <h1>Você entrou pela {empresa?.nome}</h1>
+      <h1>Promoções</h1>
+      <p>Você entrou pela {empresa?.nome}.</p>
       {contexto.papel === "rh" && (
-        <p className={estilos.atalho}>
-          <Link href="/rh/colaboradores" className="botao">
-            Colaboradores
-          </Link>
-        </p>
+        <>
+          <p>Estas são as promoções que os funcionários veem. Só eles geram cupons.</p>
+          <p className={estilos.atalho}>
+            <Link href="/rh/colaboradores" className="botao botao-secundario">
+              Colaboradores
+            </Link>
+          </p>
+        </>
       )}
+      <Catalogo dados={catalogo} pagina={pagina} />
       {contexto.papel === "colaborador" && (
         <p className={estilos.atalho}>
           <Link href="/termos">Como usamos seus dados</Link>
         </p>
       )}
-      <p>As ofertas ainda não estão disponíveis. Esta parte está em construção.</p>
     </main>
   );
+}
+
+/** Parâmetro repetido no endereço chega como lista e é ignorado. */
+function texto(valor: string | string[] | undefined): string | undefined {
+  return typeof valor === "string" ? valor : undefined;
 }

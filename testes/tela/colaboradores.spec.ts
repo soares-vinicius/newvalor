@@ -44,7 +44,7 @@ test("o RH confere, importa, reenvia sem duplicar, e a pessoa importada entra", 
   await page.goto("/clube");
   await expect(page).toHaveURL(/\/termos$/);
   await page.getByRole("button", { name: "Aceitar e ativar minha conta" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Você entrou pela" })).toBeVisible();
+  await expect(page.getByText("Você entrou pela")).toBeVisible();
   await page.getByRole("link", { name: "Como usamos seus dados" }).click();
   await expect(page.getByText("Você aceitou a versão de")).toBeVisible();
   await expect(page.getByRole("button", { name: "Aceitar e ativar minha conta" })).toHaveCount(0);
