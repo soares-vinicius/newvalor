@@ -30,8 +30,8 @@ export async function criarDados(dono: pg.Client) {
       INSERT INTO usuario (id, email, papel, empresa_id) VALUES ('${rh}', 'rh@${dominio}', 'rh', '${empresa}');
       INSERT INTO usuario (id, email, papel, empresa_id)
         VALUES ('${colaborador}', 'pessoa@${dominio}', 'colaborador', '${empresa}');
-      INSERT INTO colaborador (id, usuario_id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em)
-        VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now());
+      INSERT INTO colaborador (id, usuario_id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
+        VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now(), 'teste');
       INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
         VALUES ('${empresa}', '${colaborador}', '${OFERTA}', 'TESTE${nome}', now() + interval '1 day');
       INSERT INTO relatorio_mensal VALUES ('${empresa}', '2026-12-01', 'mercado', 12, 20, 50000);
@@ -54,5 +54,6 @@ export const PESSOA_AURORA: ContextoDeEmpresa = {
   usuarioId: AURORA.colaborador,
   empresaId: AURORA.empresa,
   colaboradorId: AURORA.colaborador,
+  termosAceitos: true,
 };
 export const ADMIN: ContextoAdmin = { papel: "admin", usuarioId: "eeeeeeee-0000-4000-8000-000000000001" };

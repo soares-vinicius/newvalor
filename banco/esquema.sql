@@ -46,10 +46,12 @@ CREATE TABLE colaborador (
   cpf_hmac           bytea NOT NULL,  -- HMAC com chave fora do banco; hash simples de CPF é reversível
   situacao           situacao_colaborador NOT NULL DEFAULT 'convidado',
   termos_aceitos_em  timestamptz,
+  termos_versao      text,            -- qual texto a pessoa leu; ver src/termos/texto.ts
   UNIQUE (empresa_id, cpf_hmac),      -- importar a mesma lista duas vezes não duplica ninguém
   UNIQUE (id, empresa_id),
   FOREIGN KEY (usuario_id, empresa_id) REFERENCES usuario (id, empresa_id),
-  CHECK (situacao <> 'ativo' OR termos_aceitos_em IS NOT NULL)
+  CHECK (situacao <> 'ativo' OR termos_aceitos_em IS NOT NULL),
+  CHECK ((termos_aceitos_em IS NULL) = (termos_versao IS NULL))
 );
 
 CREATE TABLE marca (
@@ -367,9 +369,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sessao, verificacao TO vantae_entrada;
 
 -- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
 CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
-RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_aceitos boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT u.papel, u.empresa_id, c.id
+  SELECT u.papel, u.empresa_id, c.id, c.situacao = 'ativo'
     FROM usuario u
     LEFT JOIN empresa e ON e.id = u.empresa_id
     LEFT JOIN colaborador c ON c.usuario_id = u.id AND c.situacao <> 'desligado'

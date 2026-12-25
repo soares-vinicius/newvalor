@@ -24,10 +24,10 @@ L2=cccccccc-0000-0000-0000-000000000003
 O=dddddddd-0000-0000-0000-000000000001; O2=dddddddd-0000-0000-0000-000000000002
 q <<SQL
 INSERT INTO empresa (id, nome, cnpj) VALUES ('$A','Empresa Aurora','TESTEAURORA100'), ('$B','Empresa Brisa','TESTEBRISA0100');
-INSERT INTO colaborador (id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em) VALUES
- ('$PA','$A','ana@aurora.example','\x01','ativo',now()), ('$PB','$B','bia@brisa.example','\x02','ativo',now());
-INSERT INTO colaborador (empresa_id, email, cpf_hmac, situacao, termos_aceitos_em)
- SELECT '$B', 'p'||n||'@brisa.example', decode(lpad(to_hex(n),8,'0'),'hex'), 'ativo', now() FROM generate_series(1000,1019) n;
+INSERT INTO colaborador (id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao) VALUES
+ ('$PA','$A','ana@aurora.example','\x01','ativo',now(),'teste'), ('$PB','$B','bia@brisa.example','\x02','ativo',now(),'teste');
+INSERT INTO colaborador (empresa_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
+ SELECT '$B', 'p'||n||'@brisa.example', decode(lpad(to_hex(n),8,'0'),'hex'), 'ativo', now(), 'teste' FROM generate_series(1000,1019) n;
 INSERT INTO marca VALUES ('$M','Mercado Exemplo');
 INSERT INTO loja VALUES ('$L','$M','Centro','Cidade Exemplo','x'), ('$L2','$M','Norte','Cidade Exemplo','x');
 INSERT INTO oferta (id, marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao) VALUES

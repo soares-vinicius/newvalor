@@ -1,0 +1,47 @@
+import { NOME_PRODUTO } from "@/config/produto";
+
+/** Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite. */
+export const VERSAO_DOS_TERMOS = "2026-12-25";
+
+// Cada frase descreve o que o sistema faz hoje. Se o sistema mudar, o texto muda junto.
+export const TERMOS = [
+  {
+    titulo: "O que guardamos",
+    itens: [
+      "Seu e-mail, enviado pela sua empresa.",
+      "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número do CPF não fica guardado.",
+      "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
+      "Quando você entrou e o que fez de importante na conta, como aceitar estes termos ou gerar um cupom.",
+    ],
+  },
+  {
+    titulo: "Para que usamos",
+    itens: [
+      "Confirmar que você faz parte da empresa.",
+      "Gerar seus cupons e impedir que alguém use o mesmo cupom duas vezes.",
+      "Somar o uso de todos e mostrar à empresa o resultado do benefício.",
+    ],
+  },
+  {
+    titulo: "O que sua empresa vê",
+    itens: [
+      "Totais do grupo, e só quando há pelo menos 10 pessoas.",
+      "Ela não vê quais ofertas você abriu, quais cupons gerou nem onde comprou.",
+    ],
+  },
+  {
+    titulo: "O que a loja vê",
+    itens: ["O código do cupom e se ele ainda vale. Seu e-mail e seu CPF não aparecem."],
+  },
+  {
+    titulo: "Se você não aceitar",
+    itens: [
+      "Você não gera cupons. Nada mais muda, e sua empresa não recebe um aviso.",
+      "Você pode voltar e aceitar quando quiser.",
+    ],
+  },
+  {
+    titulo: "Se você sair da empresa",
+    itens: [`Seu acesso ao ${NOME_PRODUTO} termina, e os cupons não usados são cancelados.`],
+  },
+] as const;

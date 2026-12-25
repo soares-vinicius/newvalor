@@ -9,5 +9,5 @@ WITH e AS (
     FROM e, (VALUES ('rh@aurora.example', 'rh'), ('ana@aurora.example', 'colaborador')) AS v (email, papel)
   RETURNING id, email, papel, empresa_id
 )
-INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
-SELECT empresa_id, id, email, '\x01' FROM u WHERE papel = 'colaborador';
+INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
+SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-25' FROM u WHERE papel = 'colaborador';

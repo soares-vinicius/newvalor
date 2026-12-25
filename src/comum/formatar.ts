@@ -12,7 +12,18 @@ export function formatarCentavos(centavos: number): string {
   return moeda.format(centavos / 100);
 }
 
+const dataEHora = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+});
+
 /** Recebe a data em UTC e mostra o dia no horário de São Paulo. */
 export function formatarData(quando: Date): string {
   return dataCurta.format(quando);
+}
+
+/** Dia e hora no horário de São Paulo. */
+export function formatarDataEHora(quando: Date): string {
+  return dataEHora.format(quando);
 }

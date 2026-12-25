@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { exigirTermos } from "@/acesso/exigir";
 import { obterSessao } from "@/acesso/sessao";
 import { Cabecalho } from "@/app/cabecalho";
 import { comContexto } from "@/banco/conexao";
@@ -14,6 +15,7 @@ export default async function PaginaDoClube() {
   const contexto = await obterSessao(await headers());
   if (!contexto) redirect("/entrar");
   if (contexto.papel === "admin") redirect("/admin/empresas");
+  exigirTermos(contexto);
   const empresa = await comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId));
 
   return (
@@ -25,6 +27,11 @@ export default async function PaginaDoClube() {
           <Link href="/rh/colaboradores" className="botao">
             Colaboradores
           </Link>
+        </p>
+      )}
+      {contexto.papel === "colaborador" && (
+        <p className={estilos.atalho}>
+          <Link href="/termos">Como usamos seus dados</Link>
         </p>
       )}
       <p>As ofertas ainda não estão disponíveis. Esta parte está em construção.</p>
