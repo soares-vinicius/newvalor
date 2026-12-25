@@ -17,6 +17,8 @@ CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancela
 CREATE TABLE empresa (
   id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   nome      text NOT NULL,
+  -- Sem pontuação. Aceita letras nas 12 primeiras posições, como a Receita emite desde julho de 2026.
+  cnpj      text NOT NULL UNIQUE CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'),
   situacao  situacao_empresa NOT NULL DEFAULT 'ativa'
 );
 
@@ -138,6 +140,7 @@ CREATE TABLE registro_auditoria (
   -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
   ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
+                'empresa.cadastrada',
                 'colaborador.importacao', 'colaborador.desligado',
                 'oferta.publicada', 'oferta.encerrada', 'cupom.gerado', 'cupom.usado')),
   alvo_id     uuid,

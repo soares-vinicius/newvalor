@@ -1,6 +1,8 @@
 -- Dados fictícios para o ambiente local. O domínio .example nunca recebe e-mail.
+INSERT INTO usuario (email, papel) VALUES ('admin@vantae.example', 'admin');
+
 WITH e AS (
-  INSERT INTO empresa (nome) VALUES ('Empresa Aurora') RETURNING id
+  INSERT INTO empresa (nome, cnpj) VALUES ('Empresa Aurora', '11222333000181') RETURNING id
 ), u AS (
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT v.email, v.papel::papel_usuario, e.id

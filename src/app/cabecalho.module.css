@@ -1,0 +1,17 @@
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+}
+
+.sair {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--borda-campo);
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

@@ -1,22 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
-
-async function ultimoCodigo(email: string): Promise<string> {
-  let codigo = "";
-  await expect(async () => {
-    const linhas = (await readFile(".emails/caixa.jsonl", "utf8")).trim().split("\n");
-    const mensagens = linhas.map((linha) => JSON.parse(linha) as { para: string; assunto: string });
-    codigo = mensagens.filter(({ para }) => para === email).at(-1)?.assunto.match(/\d{6}/)?.[0] ?? "";
-    expect(codigo).not.toBe("");
-  }).toPass({ timeout: 5000 });
-  return codigo;
-}
-
-async function semRolagemLateral(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-}
+import { expect, test } from "@playwright/test";
+import { codigoNovo, mensagensPara, semRolagemLateral } from "./apoio";
 
 test("a pessoa entra e sai usando só o teclado", async ({ page }) => {
+  const jaHavia = (await mensagensPara("ana@aurora.example")).length;
   await page.goto("/entrar");
   await semRolagemLateral(page);
   await page.keyboard.press("Tab"); // nome do produto
@@ -34,7 +20,7 @@ test("a pessoa entra e sai usando só o teclado", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("O código não confere");
   await expect(page.getByLabel("Código")).toBeFocused();
 
-  await page.getByLabel("Código").fill(await ultimoCodigo("ana@aurora.example"));
+  await page.getByLabel("Código").fill(await codigoNovo("ana@aurora.example", jaHavia));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Você entrou pela Empresa Aurora" })).toBeVisible();
   await semRolagemLateral(page);

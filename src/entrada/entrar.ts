@@ -1,10 +1,8 @@
 import { APIError } from "better-auth/api";
+import { normalizarEmail } from "@/comum/email";
 import { conexoesDaEntrada, hmac, obterAutenticacao } from "./autenticacao";
 
 export type Resultado = "ok" | "email_invalido" | "codigo_invalido" | "bloqueado";
-
-const normalizar = (email: string) => email.trim().toLowerCase();
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function reservar(uso: "codigo-errado" | "codigo-pedido", email: string): Promise<boolean> {
   const { rows } = await conexoesDaEntrada().query<{ pode: boolean }>("SELECT reservar_tentativa($1) AS pode", [
@@ -15,8 +13,8 @@ async function reservar(uso: "codigo-errado" | "codigo-pedido", email: string): 
 
 /** Responde igual para e-mail que existe e que não existe. */
 export async function pedirCodigo(emailDigitado: string, cabecalhos: Headers): Promise<Resultado> {
-  const email = normalizar(emailDigitado);
-  if (email.length > 254 || !EMAIL.test(email)) return "email_invalido";
+  const email = normalizarEmail(emailDigitado);
+  if (!email) return "email_invalido";
   // Mesmo limite dos erros: evita encher a caixa de entrada de alguém.
   if (!(await reservar("codigo-pedido", email))) return "bloqueado";
   await obterAutenticacao().api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: cabecalhos });
@@ -28,7 +26,8 @@ export async function entrarComCodigo(
   codigoDigitado: string,
   cabecalhos: Headers,
 ): Promise<{ resultado: Resultado; cookies: string[] }> {
-  const email = normalizar(emailDigitado);
+  const email = normalizarEmail(emailDigitado);
+  if (!email) return { resultado: "email_invalido", cookies: [] };
   const codigo = codigoDigitado.replace(/\s/g, "");
   if (!/^\d{6}$/.test(codigo)) return { resultado: "codigo_invalido", cookies: [] };
   if (!(await reservar("codigo-errado", email))) return { resultado: "bloqueado", cookies: [] };

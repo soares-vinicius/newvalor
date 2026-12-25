@@ -20,7 +20,7 @@ export function FormularioDeEntrada() {
   const descricao = mensagem ? "ajuda mensagem" : "ajuda";
 
   return (
-    <form action={enviar} className={estilos.formulario} noValidate>
+    <form action={enviar} className="formulario" noValidate>
       <h1>{noCodigo ? "Digite o código" : "Entrar no clube"}</h1>
       {noCodigo ? (
         <>
@@ -60,7 +60,7 @@ export function FormularioDeEntrada() {
           />
         </>
       )}
-      <p id="mensagem" role="status" className={estado.erro ? estilos.erro : estilos.aviso}>
+      <p id="mensagem" role="status" className={estado.erro && "erro"}>
         {mensagem}
       </p>
       <button name="acao" value={noCodigo ? "entrar" : "pedir"} disabled={enviando} className="botao">
@@ -68,10 +68,10 @@ export function FormularioDeEntrada() {
       </button>
       {noCodigo && (
         <div className={estilos.outras}>
-          <button name="acao" value="reenviar" disabled={enviando}>
+          <button className="botao-de-texto" name="acao" value="reenviar" disabled={enviando}>
             Pedir outro código
           </button>
-          <button name="acao" value="trocar-email" disabled={enviando}>
+          <button className="botao-de-texto" name="acao" value="trocar-email" disabled={enviando}>
             Trocar o e-mail
           </button>
         </div>

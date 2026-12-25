@@ -28,7 +28,7 @@ beforeAll(async () => {
   process.env.ENTRADA_SEGREDO = "segredo-usado-somente-nos-testes-0000";
   process.env.EMAIL_PASTA_LOCAL = pasta;
   await dono.connect();
-  empresa = (await dono.query("INSERT INTO empresa (nome) VALUES ('Empresa Cedro') RETURNING id")).rows[0].id;
+  empresa = (await dono.query("INSERT INTO empresa (nome, cnpj) VALUES ('Empresa Cedro', 'TESTECEDRO0100') RETURNING id")).rows[0].id;
 });
 
 afterAll(async () => {
