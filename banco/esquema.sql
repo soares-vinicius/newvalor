@@ -276,19 +276,20 @@ BEGIN
   RETURN v_economia;
 END $$;
 
--- Desligar bloqueia a pessoa e cancela os cupons em aberto na mesma transação.
--- O RH não enxerga cupom, então o cancelamento roda num gatilho com o dono da tabela.
-CREATE FUNCTION cancelar_cupons_do_desligado() RETURNS trigger
+-- Desligar bloqueia a pessoa, cancela os cupons em aberto e apaga as sessões na mesma transação.
+-- O RH não enxerga cupom nem sessão, então isso roda num gatilho com o dono das tabelas.
+CREATE FUNCTION encerrar_acesso_do_desligado() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
+  DELETE FROM sessao WHERE usuario_id = NEW.usuario_id;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.desligado', NEW.id);
   RETURN NEW;
 END $$;
 CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
-  EXECUTE FUNCTION cancelar_cupons_do_desligado();
+  EXECUTE FUNCTION encerrar_acesso_do_desligado();
 
 -- Publicar e encerrar oferta ficam registrados por qualquer caminho que altere a tabela.
 CREATE FUNCTION auditar_oferta() RETURNS trigger LANGUAGE plpgsql AS $$

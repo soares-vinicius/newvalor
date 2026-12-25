@@ -11,6 +11,7 @@ test("o RH confere, importa, reenvia sem duplicar, e a pessoa importada entra", 
     buffer: Buffer.from(`email;cpf;setor\n${email};${cpfDeTeste(marca % 1e9)};Loja\nsem-arroba;123;Loja\n`),
   };
   await entrar(page, "rh@aurora.example");
+  await page.getByRole("link", { name: "Colaboradores" }).click();
   await page.getByRole("link", { name: "Importar colaboradores" }).click();
 
   await page.getByRole("button", { name: "Conferir arquivo" }).click();
@@ -37,14 +38,14 @@ test("o RH confere, importa, reenvia sem duplicar, e a pessoa importada entra", 
   await expect(page).toHaveURL(/\/entrar$/);
   await entrar(page, email);
   await expect(page.getByRole("heading", { name: "Você entrou pela" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Importar colaboradores" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Colaboradores" })).toHaveCount(0);
   expect((await page.goto("/rh/colaboradores"))?.status()).toBe(404);
 });
 
 test("5.000 linhas são conferidas sem travar a tela", async ({ page }) => {
   const linhas = Array.from({ length: 5000 }, (_, i) => `p${i}@aurora.example;${cpfDeTeste(500_000_000 + i)}`);
   await entrar(page, "rh@aurora.example");
-  await page.goto("/rh/colaboradores");
+  await page.goto("/rh/colaboradores/importar");
   await page.getByLabel("Arquivo CSV").setInputFiles({
     name: "cinco-mil.csv",
     mimeType: "text/csv",
@@ -66,4 +67,48 @@ test("5.000 linhas são conferidas sem travar a tela", async ({ page }) => {
   await page.getByRole("button", { name: "Conferir arquivo" }).click();
   await expect(page.getByRole("button", { name: "Importar 5.000 pessoas" })).toBeVisible({ timeout: 10_000 });
   expect(await page.evaluate(() => (window as unknown as { maiorPausa: number }).maiorPausa)).toBeLessThan(1000);
+});
+
+test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela cai", async ({ page, browser }) => {
+  const marca = Date.now();
+  const email = `caio-${marca}@aurora.example`;
+  await entrar(page, "rh@aurora.example");
+  await page.goto("/rh/colaboradores/importar");
+  await page.getByLabel("Arquivo CSV").setInputFiles({
+    name: "caio.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(`email;cpf\n${email};${cpfDeTeste((marca + 7) % 1e9)}`),
+  });
+  await page.getByRole("button", { name: "Conferir arquivo" }).click();
+  await page.getByRole("button", { name: "Importar 1 pessoa" }).click();
+  await expect(page.getByRole("heading", { name: "Importação concluída" })).toBeVisible();
+
+  const outroAparelho = await browser.newContext();
+  const telaDoCaio = await outroAparelho.newPage();
+  await entrar(telaDoCaio, email);
+
+  await page.getByRole("link", { name: "Ver colaboradores" }).click();
+  await page.getByLabel("Buscar por e-mail").fill(email);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("1 pessoa encontrada.")).toBeVisible();
+  expect(page.url()).not.toContain("caio");
+
+  const abrir = page.getByRole("button", { name: `Desligar ${email}` });
+  await abrir.click();
+  await expect(page.getByRole("button", { name: "Manter acesso" })).toBeFocused();
+  await semRolagemLateral(page);
+  await page.keyboard.press("Escape");
+  await expect(abrir).toBeFocused();
+  await telaDoCaio.reload();
+  await expect(telaDoCaio).toHaveURL(/\/clube$/);
+
+  await abrir.click();
+  await page.getByRole("button", { name: "Desligar e bloquear" }).click();
+  await expect(page.getByText(`${email} não tem mais acesso.`)).toBeFocused();
+  await expect(page.getByText("Desligada", { exact: true })).toBeVisible();
+  await expect(abrir).toHaveCount(0);
+
+  await telaDoCaio.reload();
+  await expect(telaDoCaio).toHaveURL(/\/entrar$/);
+  await outroAparelho.close();
 });

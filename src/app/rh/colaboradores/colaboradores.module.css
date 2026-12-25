@@ -11,44 +11,67 @@
   line-height: 1.2;
 }
 
-.pagina > a {
+.pagina > a:not([class]) {
   color: var(--destaque);
 }
 
-.resultado {
+.busca {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+
+.aviso {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  border-top: 1px solid var(--linha);
+  overflow-wrap: anywhere;
+}
+
+.lista li > :last-child {
+  flex-shrink: 0;
+}
+
+.situacao {
+  color: var(--texto-suave);
+}
+
+.janela {
+  width: min(26rem, calc(100% - 2.5rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.janela[open] {
   display: grid;
   gap: 1rem;
 }
 
-.resultado h3 {
-  margin: 0;
+.janela::backdrop {
+  background: rgb(0 0 0 / 50%);
 }
 
-.arquivo {
-  color: var(--texto-suave);
+.email {
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.totais {
-  margin: 0;
-}
-
-.totais div {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--linha);
-}
-
-.totais dd {
-  margin: 0;
-  font-weight: 700;
-}
-
-.erros {
-  max-height: 20rem;
-  margin: 0;
-  padding-left: 1.25rem;
-  overflow-y: auto;
+.perigo {
+  background: var(--erro);
 }

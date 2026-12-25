@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import type { ResultadoDaImportacao, Resumo } from "@/colaboradores/importar";
 import { TAMANHO_MAXIMO } from "@/colaboradores/limites";
 import { conferir, importar } from "./acoes";
-import estilos from "./colaboradores.module.css";
+import estilos from "./importar.module.css";
 
 const ERROS_NA_TELA = 100;
 
