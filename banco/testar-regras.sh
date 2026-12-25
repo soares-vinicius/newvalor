@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 BANCO="vantae_teste_$$"; TMP=$(mktemp -d); FALHAS=0
 limpar() {
   psql -qd postgres -c "DROP DATABASE IF EXISTS $BANCO WITH (FORCE)" >/dev/null
-  psql -qd postgres -c "DROP ROLE IF EXISTS vantae_app, vantae_loja, vantae_admin" >/dev/null
+  psql -qd postgres -c "DROP ROLE IF EXISTS vantae_app, vantae_loja, vantae_admin, vantae_entrada" >/dev/null
   rm -rf "$TMP"
 }
 if [ -n "$(psql -Atqd postgres -c "SELECT 1 FROM pg_roles WHERE rolname LIKE 'vantae\_%' LIMIT 1")" ]; then

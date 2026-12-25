@@ -6,6 +6,7 @@
 CREATE ROLE vantae_app   NOLOGIN NOBYPASSRLS;  -- site e MCP, sempre dentro de uma empresa
 CREATE ROLE vantae_loja  NOLOGIN NOBYPASSRLS;  -- só valida cupom
 CREATE ROLE vantae_admin NOLOGIN NOBYPASSRLS;  -- equipe interna e rotina do relatório
+CREATE ROLE vantae_entrada NOLOGIN NOBYPASSRLS; -- entrada por código, antes de saber a empresa
 
 CREATE TYPE situacao_empresa     AS ENUM ('ativa', 'suspensa');
 CREATE TYPE papel_usuario        AS ENUM ('colaborador', 'rh', 'admin');
@@ -271,3 +272,33 @@ END $$;
 CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
   EXECUTE FUNCTION cancelar_cupons_do_desligado();
+
+-- Entrada por código: 5 tentativas erradas bloqueiam por 15 minutos, mesmo pedindo outro código.
+CREATE TABLE tentativa_entrada (
+  chave          bytea PRIMARY KEY CHECK (octet_length(chave) = 32),  -- HMAC do e-mail digitado; nunca o e-mail
+  erros          int NOT NULL,
+  ultima_em      timestamptz NOT NULL,
+  bloqueado_ate  timestamptz
+);
+
+-- Conta a tentativa antes de conferir o código, para que palpites simultâneos não passem do limite.
+-- Quem acerta chama limpar_tentativas. Depois de 15 minutos sem errar, a contagem recomeça.
+CREATE FUNCTION reservar_tentativa(p_chave bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  INSERT INTO tentativa_entrada AS t (chave, erros, ultima_em) VALUES (p_chave, 1, now())
+  ON CONFLICT (chave) DO UPDATE
+     SET erros = CASE WHEN t.ultima_em <= now() - interval '15 minutes' THEN 1 ELSE t.erros + 1 END,
+         bloqueado_ate = CASE WHEN t.ultima_em > now() - interval '15 minutes' AND t.erros + 1 >= 5
+                              THEN now() + interval '15 minutes' END,
+         ultima_em = now()
+   WHERE t.bloqueado_ate IS NULL OR t.bloqueado_ate <= now();
+  RETURN FOUND;  -- bloqueado: o WHERE não deixa atualizar
+END $$;
+
+CREATE FUNCTION limpar_tentativas(p_chave bytea) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+  $$ DELETE FROM tentativa_entrada WHERE chave = p_chave $$;
+
+REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) TO vantae_entrada;

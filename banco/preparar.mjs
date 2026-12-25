@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import pg from "pg";
 
 /** Papéis criados por SQL. No Neon, os criados pelo painel ignoram o isolamento por linha. */
-export const PAPEIS = /** @type {const} */ (["vantae_app", "vantae_loja", "vantae_admin"]);
+export const PAPEIS = /** @type {const} */ (["vantae_app", "vantae_loja", "vantae_admin", "vantae_entrada"]);
 
 /** Troca usuário e senha de um endereço de conexão.
  * @param {string} url @param {string} papel @param {string} senha */

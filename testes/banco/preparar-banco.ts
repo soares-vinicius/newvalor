@@ -7,6 +7,7 @@ declare module "vitest" {
   export interface ProvidedContext {
     urlDono: string;
     urlApp: string;
+    urlEntrada: string;
   }
 }
 
@@ -44,6 +45,7 @@ export default async function preparar(projeto: TestProject) {
     await prepararBanco(urlDono, senhas);
     projeto.provide("urlDono", urlDono);
     projeto.provide("urlApp", urlDoPapel(urlDono, "vantae_app", senhas.vantae_app!));
+    projeto.provide("urlEntrada", urlDoPapel(urlDono, "vantae_entrada", senhas.vantae_entrada!));
   } catch (erro) {
     await limpar();
     throw erro;
