@@ -11,3 +11,6 @@ WITH e AS (
 )
 INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
 SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-25' FROM u WHERE papel = 'colaborador';
+
+WITH m AS (INSERT INTO marca (nome) VALUES ('Cantina Exemplo') RETURNING id)
+INSERT INTO usuario (email, papel, marca_id) SELECT 'parceiro@cantina.example', 'parceiro', id FROM m;

@@ -1,0 +1,54 @@
+.pagina {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+  overflow-wrap: anywhere;
+}
+
+.pagina h1 {
+  margin-bottom: 0.5rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.pagina h2 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+
+.lista {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.lista h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.confirmacao {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.codigo {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--destaque);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.valor {
+  font-family: ui-monospace, monospace;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
+import { Campos } from "@/app/campos";
 import { cadastrar, reenviar, type EstadoDoCadastro } from "./acoes";
 import estilos from "./empresas.module.css";
 
@@ -14,37 +15,10 @@ const CAMPOS = [
 
 export function FormularioDeEmpresa() {
   const [estado, enviar, enviando] = useActionState(cadastrar, INICIO);
-  const formulario = useRef<HTMLFormElement>(null);
-
-  // Depois de um erro, leva o foco ao primeiro campo que precisa de correção.
-  useEffect(() => {
-    formulario.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
-  }, [estado]);
 
   return (
-    <form ref={formulario} action={enviar} className="formulario" noValidate>
-      {CAMPOS.map(({ nome, rotulo, tipo }) => {
-        const erro = estado.erros[nome];
-        return (
-          <div key={nome}>
-            <label htmlFor={nome}>{rotulo}</label>
-            <input
-              id={nome}
-              name={nome}
-              type={tipo}
-              autoComplete="off"
-              defaultValue={estado.dados[nome]}
-              aria-invalid={!!erro}
-              aria-describedby={erro ? `erro-${nome}` : undefined}
-            />
-            {erro && (
-              <p id={`erro-${nome}`} className="erro">
-                {erro}
-              </p>
-            )}
-          </div>
-        );
-      })}
+    <form action={enviar} className="formulario" noValidate>
+      <Campos campos={CAMPOS} dados={estado.dados} erros={estado.erros} />
       <button className="botao" disabled={enviando}>
         {enviando ? "Aguarde…" : "Cadastrar e convidar"}
       </button>

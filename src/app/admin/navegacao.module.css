@@ -1,0 +1,18 @@
+.navegacao {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--linha);
+}
+
+.navegacao a {
+  padding: 0.75rem 0;
+  color: var(--texto-suave);
+  text-decoration: none;
+}
+
+.navegacao a[aria-current] {
+  border-bottom: 3px solid var(--destaque);
+  color: var(--texto);
+  font-weight: 600;
+}

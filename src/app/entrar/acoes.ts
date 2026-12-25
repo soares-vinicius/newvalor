@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { campo } from "@/comum/formulario";
 import { obterAutenticacao } from "@/entrada/autenticacao";
 import { entrarComCodigo, pedirCodigo, type Resultado } from "@/entrada/entrar";
 
@@ -11,11 +12,6 @@ const ERROS: Record<Exclude<Resultado, "ok">, string> = {
   email_invalido: "Confira o e-mail. Exemplo: nome@empresa.com.br",
   codigo_invalido: "O código não confere ou já venceu. Confira os 6 números ou peça outro.",
   bloqueado: "Foram muitas tentativas. Espere 15 minutos e tente de novo.",
-};
-
-const campo = (dados: FormData, nome: string) => {
-  const valor = dados.get(nome);
-  return typeof valor === "string" ? valor : "";
 };
 
 export async function avancar(anterior: Estado, dados: FormData): Promise<Estado> {

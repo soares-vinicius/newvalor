@@ -89,6 +89,7 @@ classDiagram
   class Marca {
     +UUID id
     +String nome
+    +SituacaoMarca situacao
   }
   class RegistroAuditoria {
     +DateTime ocorridoEm
@@ -98,6 +99,7 @@ classDiagram
   }
   Empresa "1" *-- "0..*" Colaborador
   Empresa "0..1" -- "0..*" Usuario
+  Marca "0..1" -- "0..*" Usuario : Parceiro
   Empresa "1" *-- "0..*" RelatorioMensal
   Empresa "1" *-- "0..*" AdesaoMensal
   Usuario "0..1" -- "0..1" Colaborador
@@ -111,6 +113,17 @@ classDiagram
 ```
 
 `cpfHmac` é o CPF transformado com uma chave que fica fora do banco. `OfertaLoja`, no banco, liga cada oferta às lojas onde ela vale; a cidade da oferta vem daí.
+
+## Perfis
+
+| Perfil | Papel no sistema | Conexão com o banco | O que alcança |
+|---|---|---|---|
+| Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca e as lojas dela |
+| Empresa (RH) | `rh` | `vantae_app` | Pessoas da própria empresa, números agregados e o catálogo |
+| Funcionário | `colaborador` | `vantae_app` | Os próprios dados e cupons, e o catálogo |
+| Equipe interna | `admin` | `vantae_admin` | Empresas, marcas e aprovação de promoções |
+
+Os diagramas em imagem são de antes do perfil do Parceiro e ainda não o mostram.
 
 ## Estados do cupom
 

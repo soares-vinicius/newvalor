@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { exigirPapel } from "@/acesso/exigir";
+import { campo } from "@/comum/formulario";
 import { cadastrarEmpresa, type CampoDaEmpresa, type DadosDaEmpresa } from "@/empresas/cadastrar-empresa";
 import { reenviarConvite } from "@/empresas/convite";
 
@@ -21,11 +22,6 @@ const TEXTOS: Record<CampoDaEmpresa, Record<"invalido" | "repetido", string>> = 
     invalido: "Confira o e-mail. Exemplo: nome@empresa.com.br",
     repetido: "Este e-mail já tem acesso. Use outro.",
   },
-};
-
-const campo = (dados: FormData, nome: string) => {
-  const valor = dados.get(nome);
-  return typeof valor === "string" ? valor : "";
 };
 
 export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Promise<EstadoDoCadastro> {

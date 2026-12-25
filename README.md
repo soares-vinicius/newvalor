@@ -20,7 +20,7 @@ npm run banco:preparar
 npm run dev
 ```
 
-Abra http://localhost:3000 e entre com `ana@aurora.example` (colaboradora), `rh@aurora.example` (RH) ou `admin@vantae.example` (equipe interna), pessoas fictícias. O código de entrada fica na última linha de `.emails/caixa.jsonl`, porque ainda não há serviço de e-mail.
+Abra http://localhost:3000 e entre com `ana@aurora.example` (colaboradora), `rh@aurora.example` (RH), `parceiro@cantina.example` (Parceiro) ou `admin@vantae.example` (equipe interna), pessoas fictícias. O código de entrada fica na última linha de `.emails/caixa.jsonl`, porque ainda não há serviço de e-mail.
 
 Para recomeçar com o banco vazio, rode `docker compose down -v` e repita os três últimos comandos.
 
