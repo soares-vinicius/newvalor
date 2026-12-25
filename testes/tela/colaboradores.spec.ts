@@ -124,3 +124,32 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   await expect(telaDoCaio).toHaveURL(/\/entrar$/);
   await outroAparelho.close();
 });
+
+test("o RH cadastra uma pessoa sem planilha, e ela consegue entrar", async ({ page }) => {
+  const marca = Date.now();
+  const email = `duda-${marca}@aurora.example`;
+  const cpf = cpfDeTeste((marca + 13) % 1e9);
+  await entrar(page, "rh@aurora.example");
+  await page.goto("/rh/colaboradores");
+  await page.getByRole("link", { name: "Cadastrar uma pessoa" }).click();
+  await expect(page.getByRole("heading", { name: "Cadastrar uma pessoa" })).toBeVisible();
+
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("CPF").fill("123");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("O CPF não é válido.")).toBeVisible();
+  await expect(page.getByLabel("CPF")).toBeFocused();
+  await expect(page.getByLabel("E-mail")).toHaveValue(email);
+
+  await page.getByLabel("CPF").fill(cpf);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`${email} já pode entrar`)).toBeVisible();
+  await expect(page.getByLabel("CPF")).toHaveValue("");
+  expect(page.url()).not.toContain(cpf);
+  await semRolagemLateral(page);
+
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  await entrar(page, email);
+  await expect(page.getByRole("heading", { name: "Como usamos seus dados" })).toBeVisible();
+});

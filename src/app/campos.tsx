@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export type Campo<Nome extends string> = { nome: Nome; rotulo: string; tipo?: "text" | "email" };
+export type Campo<Nome extends string> = { nome: Nome; rotulo: string; tipo?: "text" | "email"; teclado?: "numeric" };
 
 type Props<Nome extends string> = {
   campos: readonly Campo<Nome>[];
@@ -19,7 +19,7 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
 
   return (
     <div ref={grupo}>
-      {campos.map(({ nome, rotulo, tipo = "text" }) => {
+      {campos.map(({ nome, rotulo, tipo = "text", teclado }) => {
         const erro = erros[nome];
         return (
           <div key={nome}>
@@ -28,6 +28,7 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
               id={nome}
               name={nome}
               type={tipo}
+              inputMode={teclado}
               autoComplete="off"
               defaultValue={dados[nome]}
               aria-invalid={!!erro}

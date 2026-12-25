@@ -14,7 +14,10 @@ export default async function PaginaDeColaboradores() {
     <main className={estilos.pagina}>
       <Cabecalho />
       <h1>Colaboradores</h1>
-      <Link href="/rh/colaboradores/importar" className="botao">
+      <Link href="/rh/colaboradores/novo" className="botao">
+        Cadastrar uma pessoa
+      </Link>
+      <Link href="/rh/colaboradores/importar" className="botao botao-secundario">
         Importar colaboradores
       </Link>
       <ListaDePessoas inicial={lista} />
