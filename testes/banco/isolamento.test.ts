@@ -1,0 +1,163 @@
+import { globSync } from "node:fs";
+import { NextRequest } from "next/server";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
+import type { Contexto } from "../../src/acesso/contexto";
+import { encerrarBanco, comContexto } from "../../src/banco/conexao";
+import { AURORA, BRISA, criarDados } from "./dados";
+
+const sessao = vi.hoisted(() => ({ atual: null as Contexto | null }));
+vi.mock("../../src/acesso/sessao", () => ({ obterSessao: async () => sessao.atual }));
+
+const RH_AURORA: Contexto = { papel: "rh", empresaId: AURORA.empresa };
+const PESSOA_AURORA: Contexto = {
+  papel: "colaborador",
+  empresaId: AURORA.empresa,
+  colaboradorId: AURORA.colaborador,
+};
+
+const dono = new pg.Client({ connectionString: inject("urlDono") });
+
+/** Tabelas com dado de empresa, lidas do próprio banco: tabela nova entra sozinha no teste. */
+async function tabelasDeEmpresa(): Promise<string[]> {
+  const { rows } = await dono.query<{ tabela: string }>(`
+    SELECT c.relname AS tabela FROM pg_class c
+     WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+       AND (c.relname = 'empresa' OR EXISTS (
+         SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'empresa_id' AND NOT a.attisdropped))
+     ORDER BY 1`);
+  return rows.map(({ tabela }) => tabela);
+}
+
+beforeAll(async () => {
+  process.env.BANCO_URL_APP = inject("urlApp");
+  process.env.BANCO_CONEXOES = "1"; // força a reutilizar a mesma conexão entre empresas
+  await dono.connect();
+  await criarDados(dono);
+});
+
+afterAll(async () => {
+  await encerrarBanco();
+  await dono.end();
+});
+
+describe("papéis de conexão", () => {
+  it("não ignoram o isolamento por linha nem são donos de tabela", async () => {
+    const { rows } = await dono.query(`
+      SELECT rolname, rolsuper, rolbypassrls, rolcreaterole,
+             (SELECT count(*)::int FROM pg_class WHERE relowner = r.oid) AS tabelas,
+             (SELECT count(*)::int FROM pg_auth_members WHERE member = r.oid) AS grupos
+        FROM pg_roles r WHERE rolname IN ('vantae_admin', 'vantae_app', 'vantae_loja') ORDER BY 1`);
+    const semPoder = { rolsuper: false, rolbypassrls: false, rolcreaterole: false, tabelas: 0, grupos: 0 };
+    expect(rows).toEqual([
+      { rolname: "vantae_admin", ...semPoder },
+      { rolname: "vantae_app", ...semPoder },
+      { rolname: "vantae_loja", ...semPoder },
+    ]);
+  });
+
+  it("a aplicação entra como vantae_app", async () => {
+    const { rows } = await comContexto(RH_AURORA, (banco) => banco.query("SELECT session_user AS papel"));
+    expect(rows).toEqual([{ papel: "vantae_app" }]);
+  });
+});
+
+describe("isolamento no banco", () => {
+  it("toda tabela com dado de empresa tem isolamento por linha ligado", async () => {
+    const tabelas = await tabelasDeEmpresa();
+    expect(tabelas).toContain("colaborador");
+    const { rows } = await dono.query(
+      "SELECT relname FROM pg_class WHERE relname = ANY($1) AND relnamespace = 'public'::regnamespace AND NOT relrowsecurity",
+      [tabelas],
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it.each([RH_AURORA, PESSOA_AURORA])("$papel da Aurora não lê nenhuma linha da Brisa", async (contexto) => {
+    for (const tabela of await tabelasDeEmpresa()) {
+      const coluna = tabela === "empresa" ? "id" : "empresa_id";
+      const consulta = `SELECT count(*)::int AS linhas FROM ${tabela} WHERE ${coluna} = $1`;
+      const existe = await dono.query(consulta, [BRISA.empresa]);
+      expect(existe.rows[0].linhas, `falta dado de teste em ${tabela}`).toBeGreaterThan(0);
+
+      const linhas = await comContexto(contexto, (banco) => banco.query(consulta, [BRISA.empresa])).then(
+        ({ rows }) => rows[0].linhas,
+        (erro: { code?: string }) => {
+          if (erro.code === "42501") return 0; // sem permissão na tabela inteira
+          throw erro;
+        },
+      );
+      expect(linhas, tabela).toBe(0);
+    }
+  });
+
+  it("a empresa de um pedido não sobra para o próximo na mesma conexão", async () => {
+    const nomes = (contexto: Contexto) =>
+      comContexto(contexto, (banco) => banco.query("SELECT nome FROM empresa")).then(({ rows }) => rows);
+    expect(await nomes(RH_AURORA)).toEqual([{ nome: "Empresa Aurora" }]);
+    expect(await nomes({ papel: "rh", empresaId: BRISA.empresa })).toEqual([{ nome: "Empresa Brisa" }]);
+
+    const app = new pg.Client({ connectionString: inject("urlApp") });
+    await app.connect();
+    expect((await app.query("SELECT nome FROM empresa")).rows).toEqual([]);
+    await app.end();
+  });
+
+  it("um erro desfaz a gravação e devolve a conexão limpa", async () => {
+    await expect(
+      comContexto(RH_AURORA, async (banco) => {
+        await banco.query("UPDATE colaborador SET email = 'outro@aurora.example'");
+        throw new Error("falha de teste");
+      }),
+    ).rejects.toThrow("falha de teste");
+    const { rows } = await comContexto(RH_AURORA, (banco) => banco.query("SELECT email FROM colaborador"));
+    expect(rows).toEqual([{ email: "pessoa@aurora.example" }]);
+  });
+});
+
+/** Cada rota precisa de um caso aqui: o que é da Aurora e o que é da Brisa. */
+const ROTAS: Record<string, { proprio: Record<string, string>; alheio: Record<string, string> }> = {
+  "api/empresas/[empresaId]": {
+    proprio: { empresaId: AURORA.empresa },
+    alheio: { empresaId: BRISA.empresa },
+  },
+};
+
+describe("isolamento em toda rota", () => {
+  const rotas = globSync("src/app/**/route.ts").map((arquivo) =>
+    arquivo.replaceAll("\\", "/").replace("src/app/", "").replace("/route.ts", ""),
+  );
+
+  beforeEach(() => {
+    sessao.atual = null;
+  });
+
+  it("nenhuma rota fica sem teste de isolamento", () => {
+    expect(rotas.sort()).toEqual(Object.keys(ROTAS).sort());
+  });
+
+  describe.each(Object.entries(ROTAS))("%s", (rota, { proprio, alheio }) => {
+    async function pedir(parametros: Record<string, string>) {
+      const { GET } = await import(/* @vite-ignore */ `../../src/app/${rota}/route.ts`);
+      return (await GET(new NextRequest("http://localhost/"), {
+        params: Promise.resolve(parametros),
+      })) as Response;
+    }
+
+    it("recusa quem não entrou", async () => {
+      expect((await pedir(proprio)).status).toBe(401);
+    });
+
+    it("entrega o dado da própria empresa", async () => {
+      sessao.atual = RH_AURORA;
+      expect((await pedir(proprio)).status).toBe(200);
+    });
+
+    it.each([RH_AURORA, PESSOA_AURORA])("recusa $papel que pede dado de outra empresa", async (contexto) => {
+      sessao.atual = contexto;
+      const resposta = await pedir(alheio);
+      expect([403, 404]).toContain(resposta.status);
+      expect(await resposta.text()).not.toContain("Brisa");
+    });
+  });
+});
