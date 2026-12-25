@@ -1,8 +1,8 @@
-import type { PoolClient } from "pg";
 import type { ContextoRh } from "@/acesso/contexto";
 import { registrarImportacao } from "@/auditoria/registrar";
 import { comContexto } from "@/banco/conexao";
-import { protegerCpf } from "./cpf";
+import { normalizarEmail } from "@/comum/email";
+import { normalizarCpf, protegerCpf } from "./cpf";
 import { lerPlanilha, type LinhaComErro } from "./ler-planilha";
 
 export type Resumo = {
@@ -15,6 +15,7 @@ export type Resumo = {
 export type ResultadoDaImportacao = { ok: true; resumo: Resumo } | { ok: false; motivo: string };
 
 type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso";
+type Funcao = "conferir_colaboradores" | "importar_colaboradores";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
   desligada: "Esta pessoa foi desligada e continua sem acesso.",
@@ -30,43 +31,74 @@ export const conferirPlanilha = (contexto: ContextoRh, bytes: Uint8Array) =>
 export const importarPlanilha = (contexto: ContextoRh, bytes: Uint8Array) =>
   processar(contexto, bytes, "importar_colaboradores");
 
-async function processar(
-  contexto: ContextoRh,
-  bytes: Uint8Array,
-  funcao: "conferir_colaboradores" | "importar_colaboradores",
-): Promise<ResultadoDaImportacao> {
+async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao): Promise<ResultadoDaImportacao> {
   const planilha = lerPlanilha(bytes);
   if (!planilha.ok) return planilha;
   const { validas } = planilha;
+  const situacoes = await aplicar(contexto, validas, funcao);
+  if (!situacoes) {
+    return { ok: false, motivo: "A lista mudou durante a gravação, e nada foi salvo. Confira o arquivo de novo." };
+  }
 
-  const executar = async (banco: PoolClient) => {
-    const { rows } = await banco.query<{ posicao: number; situacao: Situacao }>(`SELECT * FROM ${funcao}($1, $2)`, [
-      validas.map(({ email }) => email),
-      validas.map(({ cpf }) => protegerCpf(cpf, contexto.empresaId)),
-    ]);
-    const contar = (situacao: Situacao) => rows.filter((linha) => linha.situacao === situacao).length;
-    const recusadas = rows.flatMap(({ posicao, situacao }) => {
-      const motivo = RECUSAS[situacao];
-      return motivo ? [{ linha: validas[posicao - 1]!.linha, motivo }] : [];
-    });
-    const resumo: Resumo = {
+  const contar = (situacao: Situacao) => situacoes.filter((atual) => atual === situacao).length;
+  const recusadas = situacoes.flatMap((situacao, i) => {
+    const motivo = RECUSAS[situacao];
+    return motivo ? [{ linha: validas[i]!.linha, motivo }] : [];
+  });
+  return {
+    ok: true,
+    resumo: {
       novas: contar("nova"),
       atualizadas: contar("atualizada"),
       semMudanca: contar("igual"),
       comErro: [...planilha.comErro, ...recusadas].sort((a, b) => a.linha - b.linha),
       colunasIgnoradas: planilha.colunasIgnoradas,
-    };
-    if (funcao === "importar_colaboradores") await registrarImportacao(banco, resumo.novas + resumo.atualizadas);
-    return { ok: true, resumo } as const;
+    },
   };
+}
 
+export type DadosDaPessoa = { email: string; cpf: string };
+export type ResultadoDaPessoa =
+  | { ok: true; situacao: "nova" | "atualizada" | "igual" }
+  | { ok: false; erros: Partial<Record<keyof DadosDaPessoa, string>> };
+
+/** Cadastra uma pessoa com as mesmas regras da planilha. */
+export async function cadastrarColaborador(contexto: ContextoRh, dados: DadosDaPessoa): Promise<ResultadoDaPessoa> {
+  const email = normalizarEmail(dados.email);
+  const cpf = normalizarCpf(dados.cpf);
+  if (!email || !cpf) {
+    return {
+      ok: false,
+      erros: {
+        ...(!email && { email: "Confira o e-mail. Exemplo: nome@empresa.com.br" }),
+        ...(!cpf && { cpf: "O CPF não é válido. Confira os 11 números." }),
+      },
+    };
+  }
+  const situacao = (await aplicar(contexto, [{ email, cpf }], "importar_colaboradores"))?.[0];
+  if (!situacao || situacao === "email_em_uso") return { ok: false, erros: { email: RECUSAS.email_em_uso } };
+  if (situacao === "desligada") return { ok: false, erros: { cpf: RECUSAS.desligada } };
+  return { ok: true, situacao };
+}
+
+/** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails, e nada foi salvo. */
+async function aplicar(contexto: ContextoRh, pessoas: DadosDaPessoa[], funcao: Funcao): Promise<Situacao[] | null> {
   try {
-    return await comContexto(contexto, executar);
+    return await comContexto(contexto, async (banco) => {
+      const { rows } = await banco.query<{ situacao: Situacao }>(`SELECT * FROM ${funcao}($1, $2) ORDER BY posicao`, [
+        pessoas.map(({ email }) => email),
+        pessoas.map(({ cpf }) => protegerCpf(cpf, contexto.empresaId)),
+      ]);
+      const situacoes = rows.map(({ situacao }) => situacao);
+      if (funcao === "importar_colaboradores") {
+        const gravadas = situacoes.filter((situacao) => situacao === "nova" || situacao === "atualizada");
+        await registrarImportacao(banco, gravadas.length);
+      }
+      return situacoes;
+    });
   } catch (erro) {
     // O erro original do banco traz o e-mail no detalhe; por isso não segue adiante.
-    if ((erro as { code?: string }).code === "23505") {
-      return { ok: false, motivo: "A lista mudou durante a gravação, e nada foi salvo. Confira o arquivo de novo." };
-    }
+    if ((erro as { code?: string }).code === "23505") return null;
     throw erro;
   }
 }

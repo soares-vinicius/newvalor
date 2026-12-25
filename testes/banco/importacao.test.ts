@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import type { ContextoRh } from "../../src/acesso/contexto";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
-import { conferirPlanilha, importarPlanilha } from "../../src/colaboradores/importar";
+import { cadastrarColaborador, conferirPlanilha, importarPlanilha } from "../../src/colaboradores/importar";
 import { cpfDeTeste } from "../apoio/cpf";
 import { apagarDados, AURORA, BRISA, criarDados, PESSOA_AURORA, RH_AURORA } from "./dados";
 
@@ -157,3 +157,31 @@ it("5.000 linhas são conferidas e gravadas em poucos segundos", async () => {
   console.info(`5.000 linhas, conferir + gravar + reenviar: ${Math.round(tempo)} ms`);
   expect(tempo).toBeLessThan(10_000);
 }, 20_000);
+
+it("cadastrar uma pessoa segue as regras da planilha e não duplica ninguém", async () => {
+  const [email, sequencia] = ANA;
+  const cpf = cpfDeTeste(sequencia);
+  const cadastrar = (dados: { email: string; cpf: string }) => cadastrarColaborador(RH, dados);
+  const respostas = await Promise.all([1, 2].map(() => cadastrar({ email: ` ${email.toUpperCase()} `, cpf })));
+  expect(respostas).toEqual(expect.arrayContaining([{ ok: true, situacao: "nova" }, { ok: true, situacao: "igual" }]));
+  expect(await importarPlanilha(RH, planilha(ANA))).toEqual(contagem(0, 0, 1));
+  expect(await cadastrar({ email: "ana.nova@aurora.example", cpf })).toEqual({ ok: true, situacao: "atualizada" });
+  expect(await pessoas()).toMatchObject([{ email: "ana.nova@aurora.example", acesso: "ana.nova@aurora.example" }]);
+});
+
+it("cadastrar uma pessoa explica a recusa no campo certo, sem repetir o CPF", async () => {
+  const cpf = cpfDeTeste(ANA[1]);
+  const recusas = [
+    await cadastrarColaborador(RH, { email: "x", cpf: "123" }),
+    await cadastrarColaborador(RH, { email: "pessoa@brisa.example", cpf }),
+  ];
+  expect(recusas).toEqual([
+    { ok: false, erros: { email: expect.stringContaining("Confira"), cpf: expect.stringContaining("não é válido") } },
+    { ok: false, erros: { email: expect.stringContaining("não pode ser usado") } },
+  ]);
+  await cadastrarColaborador(RH, { email: ANA[0], cpf });
+  await dono.query("UPDATE colaborador SET situacao = 'desligado' WHERE email = $1", [ANA[0]]);
+  const desligada = await cadastrarColaborador(RH, { email: ANA[0], cpf });
+  expect(desligada).toEqual({ ok: false, erros: { cpf: expect.stringContaining("desligada") } });
+  expect(JSON.stringify([...recusas, desligada])).not.toContain(cpf);
+});

@@ -68,7 +68,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
       </p>
 
       {lista.total === 0 && (
-        <p>{lista.busca ? "Ninguém com este e-mail. Confira o que digitou." : "Nenhum colaborador ainda. Comece importando a planilha."}</p>
+        <p>{lista.busca ? "Ninguém com este e-mail. Confira o que digitou." : "Nenhum colaborador ainda. Cadastre uma pessoa ou importe a planilha."}</p>
       )}
       <ul className={estilos.lista}>
         {lista.pessoas.map((pessoa) => (
