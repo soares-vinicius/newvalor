@@ -78,6 +78,7 @@ classDiagram
     +DateTime fim
     +int limiteTotal
     +int limitePorPessoa
+    +SituacaoOferta situacao
     +gerarCupom(colaborador)
   }
   class Loja {
@@ -118,12 +119,27 @@ classDiagram
 
 | Perfil | Papel no sistema | Conexão com o banco | O que alcança |
 |---|---|---|---|
-| Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca e as lojas dela |
+| Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca, com as lojas e promoções dela |
 | Empresa (RH) | `rh` | `vantae_app` | Pessoas da própria empresa, números agregados e o catálogo |
 | Funcionário | `colaborador` | `vantae_app` | Os próprios dados e cupons, e o catálogo |
 | Equipe interna | `admin` | `vantae_admin` | Empresas, marcas e aprovação de promoções |
 
 Os diagramas em imagem são de antes do perfil do Parceiro e ainda não o mostram.
+
+## Estados da promoção
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> EmAnalise : Parceiro envia
+  EmAnalise --> Publicada : equipe aprova
+  EmAnalise --> Devolvida : equipe devolve com motivo
+  Devolvida --> EmAnalise : Parceiro corrige
+  Publicada --> Pausada : Parceiro pausa
+  Pausada --> Publicada : Parceiro retoma
+```
+
+A aprovação pela equipe é uma regra provisória. Só a promoção publicada aparece e gera cupom. Depois de aprovada, o conteúdo não muda, porque há cupons gerados com aquele desconto: para mudar, o Parceiro pausa e cria outra. Cupom gerado antes da pausa continua valendo.
 
 ## Estados do cupom
 

@@ -84,7 +84,9 @@ p {
   font-weight: 600;
 }
 
-.formulario input {
+.formulario input:not([type="checkbox"]),
+.formulario select,
+.formulario textarea {
   width: 100%;
   min-height: 3rem;
   padding: 0.5rem 0.75rem;
@@ -95,7 +97,7 @@ p {
   font: inherit;
 }
 
-.formulario input[aria-invalid="true"] {
+.formulario :is(input, select, textarea)[aria-invalid="true"] {
   border-color: var(--erro);
 }
 
@@ -126,6 +128,6 @@ p {
   color: var(--destaque);
 }
 
-.formulario input + .erro {
+.formulario :is(input, select, textarea) + .erro {
   margin-top: 0.5rem;
 }
