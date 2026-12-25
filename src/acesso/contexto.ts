@@ -1,6 +1,8 @@
 /** Quem faz o pedido. Vem sempre da sessão, nunca de parâmetro enviado pela pessoa. */
+export type ContextoRh = { papel: "rh"; usuarioId: string; empresaId: string };
+
 export type ContextoDeEmpresa =
-  | { papel: "rh"; usuarioId: string; empresaId: string }
+  | ContextoRh
   | { papel: "colaborador"; usuarioId: string; empresaId: string; colaboradorId: string };
 
 /** Equipe interna. Não pertence a empresa nenhuma e usa outra conexão com o banco. */

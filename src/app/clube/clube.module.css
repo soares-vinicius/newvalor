@@ -10,3 +10,7 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+
+.pagina .atalho {
+  margin: 1.5rem 0;
+}

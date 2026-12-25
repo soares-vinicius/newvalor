@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { exigirAdmin } from "@/acesso/admin";
+import { exigirPapel } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
 import { formatarCnpj } from "@/empresas/cnpj";
 import { listarEmpresas } from "@/empresas/listar-empresas";
@@ -9,7 +9,7 @@ import { BotaoDeConvite, FormularioDeEmpresa } from "./formulario";
 export const metadata: Metadata = { title: "Empresas" };
 
 export default async function PaginaDeEmpresas() {
-  const empresas = await listarEmpresas(await exigirAdmin());
+  const empresas = await listarEmpresas(await exigirPapel("admin"));
   return (
     <main className={estilos.pagina}>
       <Cabecalho />

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { exigirAdmin } from "@/acesso/admin";
+import { exigirPapel } from "@/acesso/exigir";
 import { cadastrarEmpresa, type CampoDaEmpresa, type DadosDaEmpresa } from "@/empresas/cadastrar-empresa";
 import { reenviarConvite } from "@/empresas/convite";
 
@@ -29,7 +29,7 @@ const campo = (dados: FormData, nome: string) => {
 };
 
 export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Promise<EstadoDoCadastro> {
-  const contexto = await exigirAdmin();
+  const contexto = await exigirPapel("admin");
   const dados = {
     nome: campo(formulario, "nome"),
     cnpj: campo(formulario, "cnpj"),
@@ -53,7 +53,7 @@ export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Prom
 export type EstadoDoConvite = { texto: string; falhou: boolean } | null;
 
 export async function reenviar(_: EstadoDoConvite, formulario: FormData): Promise<EstadoDoConvite> {
-  const contexto = await exigirAdmin();
+  const contexto = await exigirPapel("admin");
   return (await reenviarConvite(contexto, campo(formulario, "empresaId")))
     ? { texto: "Convite reenviado.", falhou: false }
     : { texto: "O convite não saiu. Tente de novo.", falhou: true };
