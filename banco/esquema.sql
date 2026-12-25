@@ -378,3 +378,73 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION contexto_do_usuario(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION contexto_do_usuario(uuid) TO vantae_entrada;
+
+-- Importação da lista do RH. Roda com o dono das tabelas porque precisa saber se o e-mail já tem acesso
+-- em qualquer empresa. A empresa vem sempre do contexto, e a resposta não diz onde o e-mail está.
+CREATE FUNCTION conferir_colaboradores(p_emails text[], p_cpfs bytea[])
+RETURNS TABLE (posicao int, situacao text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'rh' OR ctx_empresa() IS NULL THEN
+    RAISE EXCEPTION 'somente_rh' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY
+  SELECT l.posicao::int,
+         CASE
+           WHEN c.situacao = 'desligado' THEN 'desligada'
+           WHEN u.id IS NOT NULL AND u.id IS DISTINCT FROM c.usuario_id THEN 'email_em_uso'
+           WHEN c.id IS NULL THEN 'nova'
+           WHEN c.usuario_id IS NULL OR c.email <> l.email THEN 'atualizada'
+           ELSE 'igual'
+         END
+    FROM unnest(p_emails, p_cpfs) WITH ORDINALITY AS l (email, cpf, posicao)
+    LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+    LEFT JOIN usuario u ON u.email = l.email
+   ORDER BY l.posicao;
+END $$;
+
+CREATE FUNCTION importar_colaboradores(p_emails text[], p_cpfs bytea[])
+RETURNS TABLE (posicao int, situacao text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_posicoes int[]; v_situacoes text[];
+BEGIN
+  -- Uma importação por vez em cada empresa: dois envios simultâneos não duplicam ninguém.
+  PERFORM 1 FROM empresa WHERE id = ctx_empresa() FOR UPDATE;
+  SELECT array_agg(f.posicao ORDER BY f.posicao), array_agg(f.situacao ORDER BY f.posicao)
+    INTO v_posicoes, v_situacoes FROM conferir_colaboradores(p_emails, p_cpfs) f;
+
+  -- E-mail trocado: vale o novo, e as sessões abertas com o antigo caem.
+  WITH mudou AS (
+    UPDATE colaborador c SET email = l.email
+      FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
+     WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+    RETURNING c.usuario_id, c.email
+  ), acesso AS (
+    UPDATE usuario u SET email = m.email, atualizado_em = now() FROM mudou m WHERE u.id = m.usuario_id
+    RETURNING u.id
+  )
+  DELETE FROM sessao s USING acesso a WHERE s.usuario_id = a.id;
+
+  -- Cria o acesso de quem ainda não tem e liga à pessoa.
+  INSERT INTO usuario (email, papel, empresa_id)
+  SELECT l.email, 'colaborador', ctx_empresa()
+    FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
+    LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+   WHERE l.situacao = 'nova' OR (l.situacao = 'atualizada' AND c.usuario_id IS NULL);
+
+  INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
+  SELECT ctx_empresa(), u.id, l.email, l.cpf
+    FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
+    JOIN usuario u ON u.email = l.email
+   WHERE l.situacao = 'nova';
+
+  UPDATE colaborador c SET usuario_id = u.id
+    FROM usuario u
+   WHERE c.empresa_id = ctx_empresa() AND c.usuario_id IS NULL AND c.situacao <> 'desligado'
+     AND u.empresa_id = c.empresa_id AND u.papel = 'colaborador' AND u.email = c.email;
+
+  RETURN QUERY SELECT * FROM unnest(v_posicoes, v_situacoes);
+END $$;
+REVOKE EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) TO vantae_app;

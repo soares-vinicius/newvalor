@@ -4,33 +4,23 @@ import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
 import { after } from "next/server";
 import pg from "pg";
-import { variavel } from "@/config/ambiente";
+import { segredo, variavel } from "@/config/ambiente";
 import { NOME_PRODUTO } from "@/config/produto";
 import { enviarEmail } from "@/email/enviar";
 import { buscarContexto } from "./contexto";
 
 const MINUTOS_DO_CODIGO = 10;
-const SEGREDO_DE_EXEMPLO = "somente-para-o-seu-computador";
-
-export function segredo(): string {
-  const valor = variavel("ENTRADA_SEGREDO");
-  if (valor.length < 32) throw new Error("ENTRADA_SEGREDO precisa de 32 caracteres ou mais.");
-  if (valor.startsWith(SEGREDO_DE_EXEMPLO) && new URL(variavel("SITE_URL")).protocol === "https:") {
-    throw new Error("Troque o ENTRADA_SEGREDO de exemplo antes de publicar.");
-  }
-  return valor;
-}
 
 /** HMAC com rótulo, para que o mesmo texto gere chaves diferentes em cada uso. */
 export function hmac(uso: string, texto: string): Buffer {
-  return createHmac("sha256", segredo()).update(`${uso}:${texto}`).digest();
+  return createHmac("sha256", segredo("ENTRADA_SEGREDO")).update(`${uso}:${texto}`).digest();
 }
 
 function criar(conexoes: pg.Pool) {
   return betterAuth({
     appName: NOME_PRODUTO,
     baseURL: variavel("SITE_URL"),
-    secret: segredo(),
+    secret: segredo("ENTRADA_SEGREDO"),
     database: conexoes,
     telemetry: { enabled: false },
     advanced: {
