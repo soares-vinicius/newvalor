@@ -18,6 +18,7 @@ Projeto de portfólio em desenvolvimento e gestão de projetos. A demonstração
 | --- | --- |
 | [Plano de negócios](docs/plano-de-negocios.md) | Mercado, receita, projeção, fases e riscos |
 | [Canvas, MVP e backlog](docs/canvas-mvp-backlog.md) | Termo de abertura, escopo, sprints e responsabilidades |
+| [UML e arquitetura](docs/arquitetura/README.md) | Diagramas, [servidor MCP](docs/arquitetura/mcp.md), [decisões técnicas](docs/decisoes/) e [esquema do banco](banco/esquema.sql) |
 | [Primeiros passos com IA](docs/primeiros-passos-com-ia.md) | Regras e prompts para agentes |
 | [Backlog](docs/backlog.csv) | 21 histórias para importar em outra ferramenta |
 | [Modelo financeiro](docs/modelo-financeiro.py) | Cálculo dos cenários; rode com `python3` |
