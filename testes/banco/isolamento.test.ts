@@ -4,17 +4,10 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import type { Contexto } from "../../src/acesso/contexto";
 import { encerrarBanco, comContexto } from "../../src/banco/conexao";
-import { AURORA, BRISA, criarDados } from "./dados";
+import { apagarDados, AURORA, BRISA, criarDados, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const sessao = vi.hoisted(() => ({ atual: null as Contexto | null }));
 vi.mock("../../src/acesso/sessao", () => ({ obterSessao: async () => sessao.atual }));
-
-const RH_AURORA: Contexto = { papel: "rh", empresaId: AURORA.empresa };
-const PESSOA_AURORA: Contexto = {
-  papel: "colaborador",
-  empresaId: AURORA.empresa,
-  colaboradorId: AURORA.colaborador,
-};
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
 
@@ -38,6 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await encerrarBanco();
+  await apagarDados(dono);
   await dono.end();
 });
 
@@ -96,7 +90,7 @@ describe("isolamento no banco", () => {
     const nomes = (contexto: Contexto) =>
       comContexto(contexto, (banco) => banco.query("SELECT nome FROM empresa")).then(({ rows }) => rows);
     expect(await nomes(RH_AURORA)).toEqual([{ nome: "Empresa Aurora" }]);
-    expect(await nomes({ papel: "rh", empresaId: BRISA.empresa })).toEqual([{ nome: "Empresa Brisa" }]);
+    expect(await nomes({ papel: "rh", usuarioId: BRISA.rh, empresaId: BRISA.empresa })).toEqual([{ nome: "Empresa Brisa" }]);
 
     const app = new pg.Client({ connectionString: inject("urlApp") });
     await app.connect();

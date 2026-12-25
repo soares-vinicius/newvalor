@@ -8,6 +8,8 @@ declare module "vitest" {
     urlDono: string;
     urlApp: string;
     urlEntrada: string;
+    urlLoja: string;
+    urlAdmin: string;
   }
 }
 
@@ -46,6 +48,8 @@ export default async function preparar(projeto: TestProject) {
     projeto.provide("urlDono", urlDono);
     projeto.provide("urlApp", urlDoPapel(urlDono, "vantae_app", senhas.vantae_app!));
     projeto.provide("urlEntrada", urlDoPapel(urlDono, "vantae_entrada", senhas.vantae_entrada!));
+    projeto.provide("urlLoja", urlDoPapel(urlDono, "vantae_loja", senhas.vantae_loja!));
+    projeto.provide("urlAdmin", urlDoPapel(urlDono, "vantae_admin", senhas.vantae_admin!));
   } catch (erro) {
     await limpar();
     throw erro;

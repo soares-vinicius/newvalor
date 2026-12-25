@@ -38,7 +38,7 @@ INSERT INTO relatorio_mensal VALUES ('$A','2026-12-01','mercado',12,20,50000), (
 SQL
 
 # como PAPEL EMPRESA COLABORADOR SQL: roda numa transação com o contexto da pessoa
-como() { q -c "BEGIN; SET LOCAL ROLE vantae_app; SELECT set_config('app.papel','$1',true), set_config('app.empresa_id','$2',true), set_config('app.colaborador_id','$3',true); $4; COMMIT" 2>&1 | grep -v '^\(colaborador\|rh\)|' || true; }
+como() { q -c "BEGIN; SET LOCAL ROLE vantae_app; SELECT set_config('app.papel','$1',true), set_config('app.empresa_id','$2',true), set_config('app.colaborador_id','$3',true), set_config('app.usuario_id','${3:-$2}',true); $4; COMMIT" 2>&1 | grep -v '^\(colaborador\|rh\)|' || true; }
 loja() { q -c "BEGIN; SET LOCAL ROLE vantae_loja; $1; COMMIT" 2>&1 || true; }
 confere() { # descrição, trecho esperado, obtido
   if [[ "$3" == *"$2"* ]]; then echo "ok     $1"; else echo "FALHOU $1 (esperado '$2', obtido '$3')"; FALHAS=$((FALHAS+1)); fi; }

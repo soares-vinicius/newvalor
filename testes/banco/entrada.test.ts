@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } fro
 import { obterSessao } from "../../src/acesso/sessao";
 import { encerrarEntrada, obterAutenticacao } from "../../src/entrada/autenticacao";
 import { entrarComCodigo, pedirCodigo } from "../../src/entrada/entrar";
+import { apagarDados } from "./dados";
 
 const depois = vi.hoisted(() => ({ tarefas: [] as Promise<unknown>[] }));
 vi.mock("next/server", async (original) => ({
@@ -32,10 +33,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await encerrarEntrada();
-  await dono.query("DELETE FROM colaborador WHERE empresa_id = $1", [empresa]);
-  await dono.query("DELETE FROM usuario WHERE empresa_id = $1", [empresa]);
-  await dono.query("DELETE FROM registro_auditoria WHERE empresa_id = $1", [empresa]);
-  await dono.query("DELETE FROM empresa WHERE id = $1", [empresa]);
+  await apagarDados(dono);
   await dono.end();
   await rm(pasta, { recursive: true });
 });
