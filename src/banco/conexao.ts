@@ -29,8 +29,14 @@ export async function comContexto<T>(
     await banco.query(
       `SELECT set_config('app.papel', $1, true),
               set_config('app.empresa_id', $2, true),
-              set_config('app.colaborador_id', $3, true)`,
-      [contexto.papel, contexto.empresaId, contexto.papel === "colaborador" ? contexto.colaboradorId : ""],
+              set_config('app.colaborador_id', $3, true),
+              set_config('app.usuario_id', $4, true)`,
+      [
+        contexto.papel,
+        contexto.empresaId,
+        contexto.papel === "colaborador" ? contexto.colaboradorId : "",
+        contexto.usuarioId,
+      ],
     );
     const resultado = await executar(banco);
     await banco.query("COMMIT");

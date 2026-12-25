@@ -8,9 +8,9 @@ export async function buscarContexto(banco: pg.Pool, usuarioId: string): Promise
   const { rows } = await banco.query<Linha>("SELECT * FROM contexto_do_usuario($1)", [usuarioId]);
   const linha = rows[0];
   if (!linha?.empresa_id) return null; // a área do administrador entra na VT-05
-  if (linha.papel === "rh") return { papel: "rh", empresaId: linha.empresa_id };
+  if (linha.papel === "rh") return { papel: "rh", usuarioId, empresaId: linha.empresa_id };
   if (linha.papel === "colaborador" && linha.colaborador_id) {
-    return { papel: "colaborador", empresaId: linha.empresa_id, colaboradorId: linha.colaborador_id };
+    return { papel: "colaborador", usuarioId, empresaId: linha.empresa_id, colaboradorId: linha.colaborador_id };
   }
   return null;
 }

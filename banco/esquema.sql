@@ -135,9 +135,13 @@ CREATE TABLE registro_auditoria (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   ocorrido_em timestamptz NOT NULL DEFAULT now(),
   empresa_id  uuid,
-  ator        text NOT NULL,   -- papel e id interno; nunca e-mail ou CPF
-  acao        text NOT NULL,
-  alvo_id     uuid
+  -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
+  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
+  acao        text NOT NULL CHECK (acao IN (
+                'colaborador.importacao', 'colaborador.desligado',
+                'oferta.publicada', 'oferta.encerrada', 'cupom.gerado', 'cupom.usado')),
+  alvo_id     uuid,
+  quantidade  int CHECK (quantidade >= 0)  -- pessoas em uma importação
 );
 
 -- Contexto da requisição, definido por transação com set_config(..., true).
@@ -148,6 +152,10 @@ CREATE FUNCTION ctx_colaborador() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(current_setting('app.colaborador_id', true), '')::uuid $$;
 CREATE FUNCTION ctx_papel() RETURNS text LANGUAGE sql STABLE AS
   $$ SELECT current_setting('app.papel', true) $$;
+-- Quem assina a auditoria. Papel sem usuário devolve NULL, e o registro é recusado.
+CREATE FUNCTION ctx_ator() RETURNS text LANGUAGE sql STABLE AS
+  $$ SELECT CASE WHEN coalesce(ctx_papel(), '') = '' THEN 'sistema'
+                 ELSE ctx_papel() || ':' || nullif(current_setting('app.usuario_id', true), '') END $$;
 
 ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
@@ -230,7 +238,7 @@ BEGIN
           least(o.fim, now() + interval '24 hours'))
   RETURNING * INTO c;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
-  VALUES (c.empresa_id, 'colaborador:' || quem, 'cupom.gerado', c.id);
+  VALUES (c.empresa_id, ctx_ator(), 'cupom.gerado', c.id);
   RETURN c;
 END $$;
 
@@ -272,12 +280,23 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
-  VALUES (NEW.empresa_id, coalesce(ctx_papel(), 'sistema'), 'colaborador.desligado', NEW.id);
+  VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.desligado', NEW.id);
   RETURN NEW;
 END $$;
 CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
   EXECUTE FUNCTION cancelar_cupons_do_desligado();
+
+-- Publicar e encerrar oferta ficam registrados por qualquer caminho que altere a tabela.
+CREATE FUNCTION auditar_oferta() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES (ctx_ator(), 'oferta.' || NEW.situacao, NEW.id);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER oferta_criada AFTER INSERT ON oferta
+  FOR EACH ROW WHEN (NEW.situacao <> 'rascunho') EXECUTE FUNCTION auditar_oferta();
+CREATE TRIGGER oferta_mudou AFTER UPDATE OF situacao ON oferta
+  FOR EACH ROW WHEN (NEW.situacao <> OLD.situacao AND NEW.situacao <> 'rascunho') EXECUTE FUNCTION auditar_oferta();
 
 -- Entrada por código: 5 tentativas erradas bloqueiam por 15 minutos, mesmo pedindo outro código.
 CREATE TABLE tentativa_entrada (
