@@ -1,5 +1,5 @@
 import type pg from "pg";
-import type { ContextoAdmin, ContextoDeEmpresa } from "../../src/acesso/contexto";
+import type { ContextoAdmin, ContextoDeEmpresa, ContextoParceiro } from "../../src/acesso/contexto";
 
 export const AURORA = {
   empresa: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -57,3 +57,10 @@ export const PESSOA_AURORA: ContextoDeEmpresa = {
   termosAceitos: true,
 };
 export const ADMIN: ContextoAdmin = { papel: "admin", usuarioId: "eeeeeeee-0000-4000-8000-000000000001" };
+
+/** Cuida da marca do cupom de exemplo. O acesso dela é criado só nos testes que precisam. */
+export const PARCEIRO: ContextoParceiro = {
+  papel: "parceiro",
+  usuarioId: "cccccccc-0000-4000-8000-000000000003",
+  marcaId: MARCA,
+};

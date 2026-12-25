@@ -10,7 +10,7 @@ O Vantaê é um clube de descontos para colaboradores, contratado pelo RH, e ser
 | --- | --- |
 | Objetivo | Colocar no ar uma demonstração completa, do convite do RH ao cupom usado |
 | Prazo | 4 de janeiro a 12 de março de 2027 |
-| Tamanho | 21 histórias, 87 pontos |
+| Tamanho | 22 histórias, 94 pontos |
 | Sucesso | 4 de 5 pessoas geram um cupom sem ajuda |
 | Fora do escopo | Venda real, pagamento e uso de marcas verdadeiras |
 | Restrições | Dados fictícios e hospedagem de baixo custo |
@@ -63,13 +63,14 @@ O MVP prova um único percurso: o RH libera o acesso, a pessoa usa um cupom na l
 
 | Quem usa | Consegue fazer |
 | --- | --- |
+| Parceiro (marca) | Cadastrar lojas, criar promoções e pausar as próprias |
 | Colaborador | Entrar com código, buscar oferta, gerar cupom, ver economia |
-| RH | Importar pessoas, bloquear desligados, ver painel e baixar relatório |
+| RH | Cadastrar pessoas, bloquear desligados, ver promoções, ver painel e baixar relatório |
 | Atendente da loja | Confirmar se o cupom vale, com o código da loja |
-| Administrador interno | Cadastrar empresas, marcas, lojas e ofertas |
+| Administrador interno | Cadastrar empresas e marcas, convidar o Parceiro e aprovar promoções |
 | Assistente de IA | Consultar ofertas e números agregados por MCP, sem alterar nada |
 
-**Fica para depois:** bonificação em pontos, portal da marca, app nas lojas, login corporativo, integração com folha e pagamento.
+**Fica para depois:** bonificação em pontos, campanhas e relatórios para o Parceiro, app nas lojas, login corporativo, integração com folha e pagamento.
 
 ## Backlog e sprints
 
@@ -79,11 +80,11 @@ Cada sprint termina com algo que dá para mostrar. Os critérios de aceite, as d
 | --- | --- | --- | --- |
 | 1 | 4 a 15 jan | Entrar com segurança, com dados isolados por empresa | 18 |
 | 2 | 18 a 29 jan | RH libera e bloqueia pessoas | 17 |
-| 3 | 1 a 12 fev | Pessoa encontra uma oferta | 16 |
+| 3 | 1 a 12 fev | Parceiro publica e a pessoa encontra uma oferta | 23 |
 | 4 | 15 a 26 fev | Cupom gerado e usado na loja | 16 |
 | 5 | 1 a 12 mar | RH vê o resultado e a demonstração vai ao ar | 20 |
 
-A sprint 3 é menor por causa do Carnaval. A sprint 5 está no limite e pode crescer até 6 pontos, por causa do fechamento mensal (VT-16) e da autorização do MCP (VT-18). Se não couber, a consulta por MCP e o relatório para baixar saem primeiro.
+A sprint 3 já era a mais curta, por causa do Carnaval, e subiu de 16 para 23 pontos com o perfil do Parceiro. Se não couber, o cadastro de uma pessoa por vez (VT-22) sai primeiro. A sprint 5 está no limite e pode crescer até 6 pontos, por causa do fechamento mensal (VT-16) e da autorização do MCP (VT-18). Se não couber, a consulta por MCP e o relatório para baixar saem primeiro.
 
 | ID | História | Sprint | Pontos |
 | --- | --- | --- | --- |
@@ -95,8 +96,8 @@ A sprint 3 é menor por causa do Carnaval. A sprint 5 está no limite e pode cre
 | VT-06 | Importar colaboradores por planilha | 2 | 8 |
 | VT-07 | Bloquear colaborador desligado | 2 | 3 |
 | VT-08 | Ativar conta e aceitar os termos | 2 | 3 |
-| VT-09 | Cadastrar marca e loja | 3 | 3 |
-| VT-10 | Publicar oferta | 3 | 5 |
+| VT-09 | Cadastrar marca e convidar o Parceiro | 3 | 5 |
+| VT-10 | Parceiro cria e envia promoção | 3 | 8 |
 | VT-11 | Buscar oferta | 3 | 5 |
 | VT-12 | Ver as regras da oferta | 3 | 3 |
 | VT-13 | Gerar cupom | 4 | 8 |
@@ -108,6 +109,7 @@ A sprint 3 é menor por causa do Carnaval. A sprint 5 está no limite e pode cre
 | VT-19 | Montar dados de demonstração | 5 | 2 |
 | VT-20 | Revisar segurança e acessibilidade | 5 | 3 |
 | VT-21 | Testar com 5 pessoas e publicar o caso | 5 | 3 |
+| VT-22 | Cadastrar um colaborador por vez | 3 | 2 |
 
 As estimativas são minhas e servem de ponto de partida. A equipe deve refazê-las na primeira reunião de planejamento.
 

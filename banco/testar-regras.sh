@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 BANCO="vantae_teste_$$"; TMP=$(mktemp -d); FALHAS=0
 limpar() {
   psql -qd postgres -c "DROP DATABASE IF EXISTS $BANCO WITH (FORCE)" >/dev/null
-  psql -qd postgres -c "DROP ROLE IF EXISTS vantae_app, vantae_loja, vantae_admin, vantae_entrada" >/dev/null
+  psql -qd postgres -c "DROP ROLE IF EXISTS vantae_app, vantae_loja, vantae_admin, vantae_parceiro, vantae_entrada" >/dev/null
   rm -rf "$TMP"
 }
 if [ -n "$(psql -Atqd postgres -c "SELECT 1 FROM pg_roles WHERE rolname LIKE 'vantae\_%' LIMIT 1")" ]; then
@@ -29,7 +29,7 @@ INSERT INTO colaborador (id, empresa_id, email, cpf_hmac, situacao, termos_aceit
 INSERT INTO colaborador (empresa_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
  SELECT '$B', 'p'||n||'@brisa.example', decode(lpad(to_hex(n),8,'0'),'hex'), 'ativo', now(), 'teste' FROM generate_series(1000,1019) n;
 INSERT INTO marca VALUES ('$M','Mercado Exemplo');
-INSERT INTO loja VALUES ('$L','$M','Centro','Cidade Exemplo','x'), ('$L2','$M','Norte','Cidade Exemplo','x');
+INSERT INTO loja VALUES ('$L','$M','Centro','Cidade Exemplo','x'), ('$L2','$M','Norte','Cidade Exemplo','y');
 INSERT INTO oferta (id, marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao) VALUES
  ('$O','$M','10% na compra','mercado',10,now()-interval '1 day',now()+interval '30 days',1000,1,'publicada'),
  ('$O2','$M','Só 5 cupons','mercado',10,now()-interval '1 day',now()+interval '30 days',5,1,'publicada');
@@ -77,5 +77,12 @@ COD3=$(q -c "SELECT codigo FROM cupom WHERE oferta_id='$O2' LIMIT 1")
 q -c "UPDATE cupom SET expira_em=now()-interval '1 second' WHERE codigo='$COD3'"
 confere "cupom vencido é recusado" "cupom_vencido" "$(loja "SELECT usar_cupom('$COD3','$L',10000)")"
 confere "código desconhecido é recusado" "cupom_inexistente" "$(loja "SELECT usar_cupom('NAOEXISTE','$L',10000)")"
+
+q -c "UPDATE oferta SET limite_total=50, limite_por_pessoa=5"
+COD4=$(como colaborador $A $PA "SELECT (gerar_cupom('$O')).codigo")
+q -c "UPDATE marca SET situacao='inativa'"
+igual "marca inativa some para o colaborador" 0 "$(como colaborador $A $PA "SELECT count(*) FROM oferta")"
+confere "marca inativa não gera cupom" "oferta_indisponivel" "$(como colaborador $A $PA "SELECT gerar_cupom('$O')")"
+igual "cupom gerado antes continua valendo" 1000 "$(loja "SELECT usar_cupom('$COD4','$L',10000)")"
 
 [ "$FALHAS" = 0 ] && echo "Todas as regras passaram." || { echo "$FALHAS regra(s) falharam."; exit 1; }

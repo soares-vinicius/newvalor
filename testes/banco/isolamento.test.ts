@@ -41,13 +41,14 @@ describe("papéis de conexão", () => {
       SELECT rolname, rolsuper, rolbypassrls, rolcreaterole,
              (SELECT count(*)::int FROM pg_class WHERE relowner = r.oid) AS tabelas,
              (SELECT count(*)::int FROM pg_auth_members WHERE member = r.oid) AS grupos
-        FROM pg_roles r WHERE rolname IN ('vantae_admin', 'vantae_app', 'vantae_entrada', 'vantae_loja') ORDER BY 1`);
+        FROM pg_roles r WHERE rolname IN ('vantae_admin', 'vantae_app', 'vantae_entrada', 'vantae_loja', 'vantae_parceiro') ORDER BY 1`);
     const semPoder = { rolsuper: false, rolbypassrls: false, rolcreaterole: false, tabelas: 0, grupos: 0 };
     expect(rows).toEqual([
       { rolname: "vantae_admin", ...semPoder },
       { rolname: "vantae_app", ...semPoder },
       { rolname: "vantae_entrada", ...semPoder },
       { rolname: "vantae_loja", ...semPoder },
+      { rolname: "vantae_parceiro", ...semPoder },
     ]);
   });
 

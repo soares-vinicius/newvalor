@@ -15,6 +15,9 @@ export type ContextoDeEmpresa = ContextoRh | ContextoColaborador;
 /** Equipe interna. Não pertence a empresa nenhuma e usa outra conexão com o banco. */
 export type ContextoAdmin = { papel: "admin"; usuarioId: string };
 
-export type Contexto = ContextoDeEmpresa | ContextoAdmin;
+/** Quem cuida de uma marca. Não vê empresas nem pessoas e usa outra conexão com o banco. */
+export type ContextoParceiro = { papel: "parceiro"; usuarioId: string; marcaId: string };
+
+export type Contexto = ContextoDeEmpresa | ContextoAdmin | ContextoParceiro;
 
 export type Papel = Contexto["papel"];

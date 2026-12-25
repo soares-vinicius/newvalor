@@ -1,6 +1,7 @@
 import type { ContextoAdmin } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { normalizarEmail } from "@/comum/email";
+import { normalizarNome } from "@/comum/nome";
 import { normalizarCnpj } from "./cnpj";
 import { enviarConvite } from "./convite";
 
@@ -14,14 +15,14 @@ const REPETIDO: Record<string, CampoDaEmpresa> = { empresa_cnpj_key: "cnpj", usu
 
 /** Cria a empresa e o acesso do RH juntos; se um falhar, nenhum é gravado. */
 export async function cadastrarEmpresa(contexto: ContextoAdmin, dados: DadosDaEmpresa): Promise<ResultadoDoCadastro> {
-  const nome = dados.nome.trim().replace(/\s+/g, " ");
+  const nome = normalizarNome(dados.nome);
   const cnpj = normalizarCnpj(dados.cnpj);
   const email = normalizarEmail(dados.emailDoRh);
-  if (!nome || nome.length > 120 || !cnpj || !email) {
+  if (!nome || !cnpj || !email) {
     return {
       ok: false,
       erros: {
-        ...((!nome || nome.length > 120) && { nome: "invalido" }),
+        ...(!nome && { nome: "invalido" }),
         ...(!cnpj && { cnpj: "invalido" }),
         ...(!email && { emailDoRh: "invalido" }),
       },

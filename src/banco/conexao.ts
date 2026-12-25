@@ -4,9 +4,16 @@ import { variavel } from "@/config/ambiente";
 
 const conexoes = new Map<string, pg.Pool>();
 
-/** A administração entra no banco com outro papel; as empresas nunca usam a conexão dela. */
+const VARIAVEIS: Record<Papel, string> = {
+  rh: "BANCO_URL_APP",
+  colaborador: "BANCO_URL_APP",
+  admin: "BANCO_URL_ADMIN",
+  parceiro: "BANCO_URL_PARCEIRO",
+};
+
+/** Empresas, Parceiros e administração entram no banco com papéis diferentes. */
 function obterConexoes(papel: Papel): pg.Pool {
-  const nome = papel === "admin" ? "BANCO_URL_ADMIN" : "BANCO_URL_APP";
+  const nome = VARIAVEIS[papel];
   let grupo = conexoes.get(nome);
   if (!grupo) {
     grupo = new pg.Pool({ connectionString: variavel(nome), max: Number(process.env.BANCO_CONEXOES ?? 5) });
@@ -19,7 +26,7 @@ function obterConexoes(papel: Papel): pg.Pool {
 
 /**
  * Único caminho da aplicação até o banco. Informa quem pede, só dentro da transação,
- * e o Postgres esconde as linhas de outras empresas.
+ * e o Postgres esconde as linhas de outras empresas e de outras marcas.
  */
 export async function comContexto<T>(
   contexto: Contexto,
@@ -33,12 +40,14 @@ export async function comContexto<T>(
       `SELECT set_config('app.papel', $1, true),
               set_config('app.empresa_id', $2, true),
               set_config('app.colaborador_id', $3, true),
-              set_config('app.usuario_id', $4, true)`,
+              set_config('app.usuario_id', $4, true),
+              set_config('app.marca_id', $5, true)`,
       [
         contexto.papel,
-        contexto.papel === "admin" ? "" : contexto.empresaId,
+        "empresaId" in contexto ? contexto.empresaId : "",
         contexto.papel === "colaborador" ? contexto.colaboradorId : "",
         contexto.usuarioId,
+        contexto.papel === "parceiro" ? contexto.marcaId : "",
       ],
     );
     const resultado = await executar(banco);

@@ -6,10 +6,12 @@
 CREATE ROLE vantae_app   NOLOGIN NOBYPASSRLS;  -- site e MCP, sempre dentro de uma empresa
 CREATE ROLE vantae_loja  NOLOGIN NOBYPASSRLS;  -- só valida cupom
 CREATE ROLE vantae_admin NOLOGIN NOBYPASSRLS;  -- equipe interna e rotina do relatório
+CREATE ROLE vantae_parceiro NOLOGIN NOBYPASSRLS; -- Parceiro, sempre dentro de uma marca
 CREATE ROLE vantae_entrada NOLOGIN NOBYPASSRLS; -- entrada por código, antes de saber a empresa
 
 CREATE TYPE situacao_empresa     AS ENUM ('ativa', 'suspensa');
-CREATE TYPE papel_usuario        AS ENUM ('colaborador', 'rh', 'admin');
+CREATE TYPE papel_usuario        AS ENUM ('colaborador', 'rh', 'admin', 'parceiro');
+CREATE TYPE situacao_marca       AS ENUM ('ativa', 'inativa');
 CREATE TYPE situacao_colaborador AS ENUM ('convidado', 'ativo', 'desligado');
 CREATE TYPE situacao_oferta      AS ENUM ('rascunho', 'publicada', 'encerrada');
 CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
@@ -22,18 +24,28 @@ CREATE TABLE empresa (
   situacao  situacao_empresa NOT NULL DEFAULT 'ativa'
 );
 
+-- Marca inativa some da busca, para de gerar cupom e bloqueia o Parceiro. Cupom já gerado continua valendo.
+CREATE TABLE marca (
+  id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome      text NOT NULL,
+  situacao  situacao_marca NOT NULL DEFAULT 'ativa'
+);
+CREATE UNIQUE INDEX marca_nome ON marca (lower(nome));
+
 CREATE TABLE usuario (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email       text NOT NULL,
   papel       papel_usuario NOT NULL,
   empresa_id  uuid REFERENCES empresa,
+  marca_id    uuid REFERENCES marca,
   -- As quatro colunas abaixo são exigidas pela biblioteca de entrada. O nome fica vazio: não é coletado.
   nome              text NOT NULL DEFAULT '',
   email_verificado  boolean NOT NULL DEFAULT true,  -- só o código recebido por e-mail deixa entrar
   criado_em         timestamptz NOT NULL DEFAULT now(),
   atualizado_em     timestamptz NOT NULL DEFAULT now(),
   CHECK (email = lower(email)),
-  CHECK ((papel = 'admin') = (empresa_id IS NULL)),
+  CHECK ((papel IN ('colaborador', 'rh')) = (empresa_id IS NOT NULL)),
+  CHECK ((papel = 'parceiro') = (marca_id IS NOT NULL)),
   UNIQUE (id, empresa_id)
 );
 CREATE UNIQUE INDEX usuario_email ON usuario (email);
@@ -54,19 +66,15 @@ CREATE TABLE colaborador (
   CHECK ((termos_aceitos_em IS NULL) = (termos_versao IS NULL))
 );
 
-CREATE TABLE marca (
-  id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  nome  text NOT NULL
-);
-
 CREATE TABLE loja (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   marca_id     uuid NOT NULL REFERENCES marca,
   nome         text NOT NULL,
   cidade       text NOT NULL,
-  codigo_hash  text NOT NULL,          -- código do atendente, nunca em texto puro
+  codigo_hash  text NOT NULL UNIQUE,   -- HMAC do código do atendente, nunca em texto puro
   UNIQUE (id, marca_id)
 );
+CREATE UNIQUE INDEX loja_nome ON loja (marca_id, lower(nome), lower(cidade));
 
 CREATE TABLE oferta (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -140,9 +148,10 @@ CREATE TABLE registro_auditoria (
   ocorrido_em timestamptz NOT NULL DEFAULT now(),
   empresa_id  uuid,
   -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
-  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
+  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
-                'empresa.cadastrada',
+                'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
+                'loja.cadastrada', 'loja.codigo_trocado',
                 'colaborador.importacao', 'colaborador.desligado',
                 'oferta.publicada', 'oferta.encerrada', 'cupom.gerado', 'cupom.usado')),
   alvo_id     uuid,
@@ -153,6 +162,8 @@ CREATE TABLE registro_auditoria (
 -- Sem contexto, as funções devolvem NULL e nenhuma linha aparece.
 CREATE FUNCTION ctx_empresa() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(current_setting('app.empresa_id', true), '')::uuid $$;
+CREATE FUNCTION ctx_marca() RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT nullif(current_setting('app.marca_id', true), '')::uuid $$;
 CREATE FUNCTION ctx_colaborador() RETURNS uuid LANGUAGE sql STABLE AS
   $$ SELECT nullif(current_setting('app.colaborador_id', true), '')::uuid $$;
 CREATE FUNCTION ctx_papel() RETURNS text LANGUAGE sql STABLE AS
@@ -169,6 +180,10 @@ ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE registro_auditoria ENABLE ROW LEVEL SECURITY;
+ALTER TABLE marca              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loja               ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oferta             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE oferta_loja        ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY app_empresa ON empresa FOR SELECT TO vantae_app USING (id = ctx_empresa());
 CREATE POLICY app_usuario ON usuario FOR SELECT TO vantae_app
@@ -184,6 +199,21 @@ CREATE POLICY app_adesao ON adesao_mensal FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 CREATE POLICY app_auditoria ON registro_auditoria FOR INSERT TO vantae_app
   WITH CHECK (empresa_id = ctx_empresa());
+-- Catálogo: igual para todas as empresas, mas só de marca ativa. A subconsulta passa pela política de marca.
+CREATE POLICY app_marca ON marca FOR SELECT TO vantae_app USING (situacao = 'ativa');
+CREATE POLICY app_loja ON loja FOR SELECT TO vantae_app
+  USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+CREATE POLICY app_oferta ON oferta TO vantae_app
+  USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+CREATE POLICY app_oferta_loja ON oferta_loja FOR SELECT TO vantae_app
+  USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+-- O Parceiro só alcança a própria marca. Não tem permissão em empresa, usuário, colaborador nem cupom.
+CREATE POLICY parceiro_marca ON marca FOR SELECT TO vantae_parceiro USING (id = ctx_marca());
+CREATE POLICY parceiro_loja ON loja TO vantae_parceiro USING (marca_id = ctx_marca());
+CREATE POLICY parceiro_auditoria ON registro_auditoria FOR INSERT TO vantae_parceiro WITH CHECK (empresa_id IS NULL);
+CREATE POLICY loja_loja        ON loja        FOR SELECT TO vantae_loja USING (true);
+CREATE POLICY loja_oferta      ON oferta      FOR SELECT TO vantae_loja USING (true);
+CREATE POLICY loja_oferta_loja ON oferta_loja FOR SELECT TO vantae_loja USING (true);
 CREATE POLICY loja_cupom ON cupom TO vantae_loja USING (true);
 CREATE POLICY loja_auditoria ON registro_auditoria FOR INSERT TO vantae_loja WITH CHECK (true);
 CREATE POLICY admin_empresa     ON empresa            TO vantae_admin USING (true);
@@ -192,13 +222,21 @@ CREATE POLICY admin_colaborador ON colaborador        TO vantae_admin USING (tru
 CREATE POLICY admin_cupom       ON cupom              TO vantae_admin USING (true);
 CREATE POLICY admin_relatorio   ON relatorio_mensal   TO vantae_admin USING (true);
 CREATE POLICY admin_adesao      ON adesao_mensal      TO vantae_admin USING (true);
+CREATE POLICY admin_marca       ON marca              TO vantae_admin USING (true);
+CREATE POLICY admin_loja        ON loja               TO vantae_admin USING (true);
+CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (true);
+CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
 GRANT SELECT ON empresa, usuario, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
-GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja;
+GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
+
+GRANT SELECT ON marca TO vantae_parceiro;
+GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codigo_hash), UPDATE (codigo_hash)
+  ON loja TO vantae_parceiro;
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
 GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em) ON cupom TO vantae_loja;
@@ -369,14 +407,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sessao, verificacao TO vantae_entrada;
 
 -- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
 CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
-RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_aceitos boolean)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_aceitos boolean, marca_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT u.papel, u.empresa_id, c.id, c.situacao = 'ativo'
+  SELECT u.papel, u.empresa_id, c.id, c.situacao = 'ativo', u.marca_id
     FROM usuario u
     LEFT JOIN empresa e ON e.id = u.empresa_id
+    LEFT JOIN marca m ON m.id = u.marca_id
     LEFT JOIN colaborador c ON c.usuario_id = u.id AND c.situacao <> 'desligado'
    WHERE u.id = p_usuario
-     AND (u.papel = 'admin' OR e.situacao = 'ativa')
+     AND (u.papel = 'admin' OR e.situacao = 'ativa' OR m.situacao = 'ativa')
      AND (u.papel <> 'colaborador' OR c.id IS NOT NULL)
 $$;
 REVOKE EXECUTE ON FUNCTION contexto_do_usuario(uuid) FROM PUBLIC;

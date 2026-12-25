@@ -118,5 +118,6 @@ it("ninguém da aplicação apaga ou altera um registro, e o RH não lê", async
     { grantee: "vantae_admin", privilege_type: "SELECT" },
     { grantee: "vantae_app", privilege_type: "INSERT" },
     { grantee: "vantae_loja", privilege_type: "INSERT" },
+    { grantee: "vantae_parceiro", privilege_type: "INSERT" },
   ]);
 });

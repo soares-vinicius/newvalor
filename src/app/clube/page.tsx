@@ -15,6 +15,7 @@ export default async function PaginaDoClube() {
   const contexto = await obterSessao(await headers());
   if (!contexto) redirect("/entrar");
   if (contexto.papel === "admin") redirect("/admin/empresas");
+  if (contexto.papel === "parceiro") redirect("/parceiro");
   exigirTermos(contexto);
   const empresa = await comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId));
 
