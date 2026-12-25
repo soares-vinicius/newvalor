@@ -45,6 +45,7 @@ classDiagram
     -Bytes cpfHmac
     +SituacaoColaborador situacao
     +DateTime termosAceitosEm
+    +String termosVersao
     +desligar()
   }
   class RelatorioMensal {

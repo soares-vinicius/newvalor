@@ -1,7 +1,12 @@
 import type pg from "pg";
 import type { Contexto } from "@/acesso/contexto";
 
-type Linha = { papel: "colaborador" | "rh" | "admin"; empresa_id: string | null; colaborador_id: string | null };
+type Linha = {
+  papel: "colaborador" | "rh" | "admin";
+  empresa_id: string | null;
+  colaborador_id: string | null;
+  termos_aceitos: boolean | null;
+};
 
 /** Lê o papel e a empresa no banco a cada pedido. Null: a pessoa não tem mais acesso. */
 export async function buscarContexto(banco: pg.Pool, usuarioId: string): Promise<Contexto | null> {
@@ -11,7 +16,13 @@ export async function buscarContexto(banco: pg.Pool, usuarioId: string): Promise
   if (!linha?.empresa_id) return null;
   if (linha.papel === "rh") return { papel: "rh", usuarioId, empresaId: linha.empresa_id };
   if (linha.papel === "colaborador" && linha.colaborador_id) {
-    return { papel: "colaborador", usuarioId, empresaId: linha.empresa_id, colaboradorId: linha.colaborador_id };
+    return {
+      papel: "colaborador",
+      usuarioId,
+      empresaId: linha.empresa_id,
+      colaboradorId: linha.colaborador_id,
+      termosAceitos: linha.termos_aceitos === true,
+    };
   }
   return null;
 }

@@ -37,7 +37,17 @@ test("o RH confere, importa, reenvia sem duplicar, e a pessoa importada entra", 
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
   await entrar(page, email);
+  // Primeira entrada: sem aceitar os termos, nenhuma outra página abre.
+  await expect(page).toHaveURL(/\/termos$/);
+  await expect(page.getByRole("heading", { name: "Como usamos seus dados" })).toBeVisible();
+  await semRolagemLateral(page);
+  await page.goto("/clube");
+  await expect(page).toHaveURL(/\/termos$/);
+  await page.getByRole("button", { name: "Aceitar e ativar minha conta" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Você entrou pela" })).toBeVisible();
+  await page.getByRole("link", { name: "Como usamos seus dados" }).click();
+  await expect(page.getByText("Você aceitou a versão de")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Aceitar e ativar minha conta" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Colaboradores" })).toHaveCount(0);
   expect((await page.goto("/rh/colaboradores"))?.status()).toBe(404);
 });
@@ -86,6 +96,8 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   const outroAparelho = await browser.newContext();
   const telaDoCaio = await outroAparelho.newPage();
   await entrar(telaDoCaio, email);
+  await telaDoCaio.getByRole("button", { name: "Aceitar e ativar minha conta" }).click();
+  await expect(telaDoCaio).toHaveURL(/\/clube$/);
 
   await page.getByRole("link", { name: "Ver colaboradores" }).click();
   await page.getByLabel("Buscar por e-mail").fill(email);

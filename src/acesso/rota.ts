@@ -26,6 +26,10 @@ export function rota<Parametros>(
     if (!contexto) return recusar(401, "Entre para continuar.");
     if (!papeis.includes(contexto.papel)) return recusar(403, "Você não tem acesso a esta área.");
 
+    if (contexto.papel === "colaborador" && !contexto.termosAceitos) {
+      return recusar(403, "Leia e aceite os termos para continuar.");
+    }
+
     const parametros = await params;
     const dados = await comContexto(contexto, (banco) => responder({ banco, contexto, parametros, pedido }));
     return dados ? NextResponse.json(dados) : recusar(404, "Não encontramos o que você pediu.");
