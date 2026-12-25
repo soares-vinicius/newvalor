@@ -1,0 +1,72 @@
+.pagina {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+.formulario {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2.5rem;
+}
+
+.formulario h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.formulario strong {
+  overflow-wrap: anywhere;
+}
+
+.formulario label {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.formulario input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--borda-campo);
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.formulario input[aria-invalid="true"] {
+  border-color: var(--erro);
+}
+
+.formulario .codigo {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.25em;
+}
+
+.erro {
+  color: var(--erro);
+}
+
+.aviso {
+  color: var(--texto-suave);
+}
+
+.outras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
+.outras button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--destaque);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+

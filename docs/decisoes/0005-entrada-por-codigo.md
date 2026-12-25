@@ -1,6 +1,6 @@
 # Entrada por código e autorização na própria aplicação
 
-Situação: proposta, 25/12/2026
+Situação: aceita, 25/12/2026
 
 ## Contexto
 
@@ -8,7 +8,7 @@ O colaborador usa pouco o sistema e esquece senha. O MCP exige um servidor de au
 
 ## Decisão
 
-A pessoa entra com código enviado por e-mail, válido por 10 minutos e com no máximo 5 tentativas. A mesma conta autoriza o assistente de IA. A biblioteca proposta é a Better Auth, que tem módulos para [MCP e identificação de clientes por documento](https://better-auth.com/docs/plugins/cimd).
+A pessoa entra com código enviado por e-mail, válido por 10 minutos e com no máximo 5 tentativas. A mesma conta autoriza o assistente de IA. A biblioteca é a Better Auth, que tem módulos para [MCP e identificação de clientes por documento](https://better-auth.com/docs/plugins/cimd).
 
 ## Alternativas
 
@@ -17,4 +17,6 @@ A pessoa entra com código enviado por e-mail, válido por 10 minutos e com no m
 
 ## Consequências
 
-A combinação de código por e-mail, MCP e Next.js ainda não foi testada neste projeto. Reservar um dia para o teste antes de assumir o prazo.
+A combinação de código por e-mail e autorização do MCP foi testada com a Better Auth 1.7.32 e Postgres: consentimento, PKCE, token restrito ao endereço do MCP e recusa de código repetido funcionaram. Ela entra no projeto na VT-18, com `clientRegistrationDefaultResources` apontando para o endereço do MCP.
+
+A contagem de erros da biblioteca recomeça quando a pessoa pede outro código. Por isso, o bloqueio de 15 minutos é nosso, em `reservar_tentativa`. As rotas de entrada da biblioteca não ficam expostas, para que ninguém contorne o bloqueio; na VT-18, elas precisam continuar fechadas.

@@ -15,11 +15,12 @@
     "test": "vitest run --project regras",
     "test:banco": "bash banco/testar-regras.sh",
     "test:isolamento": "vitest run --project banco",
-    "banco:preparar": "node --env-file=.env.local banco/preparar.mjs",
+    "banco:preparar": "node --env-file=.env.local banco/preparar.mjs --exemplo",
     "test:tela": "playwright test",
     "verificar": "npm run lint && npm run tipos && npm test && npm run build && npm run test:tela"
   },
   "dependencies": {
+    "better-auth": "1.7.32",
     "next": "16.5.3",
     "pg": "8.23.1",
     "react": "19.3.1",

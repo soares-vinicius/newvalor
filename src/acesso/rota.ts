@@ -22,7 +22,7 @@ export function rota<Parametros>(
   responder: (pedido: Pedido<Parametros>) => Promise<object | null>,
 ) {
   return async (pedido: NextRequest, { params }: { params: Promise<Parametros> }) => {
-    const contexto = await obterSessao(pedido);
+    const contexto = await obterSessao(pedido.headers);
     if (!contexto) return recusar(401, "Entre para continuar.");
     if (!papeis.includes(contexto.papel)) return recusar(403, "Você não tem acesso a esta área.");
 

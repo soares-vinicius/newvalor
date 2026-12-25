@@ -6,6 +6,7 @@
 CREATE ROLE vantae_app   NOLOGIN NOBYPASSRLS;  -- site e MCP, sempre dentro de uma empresa
 CREATE ROLE vantae_loja  NOLOGIN NOBYPASSRLS;  -- só valida cupom
 CREATE ROLE vantae_admin NOLOGIN NOBYPASSRLS;  -- equipe interna e rotina do relatório
+CREATE ROLE vantae_entrada NOLOGIN NOBYPASSRLS; -- entrada por código, antes de saber a empresa
 
 CREATE TYPE situacao_empresa     AS ENUM ('ativa', 'suspensa');
 CREATE TYPE papel_usuario        AS ENUM ('colaborador', 'rh', 'admin');
@@ -24,10 +25,16 @@ CREATE TABLE usuario (
   email       text NOT NULL,
   papel       papel_usuario NOT NULL,
   empresa_id  uuid REFERENCES empresa,
+  -- As quatro colunas abaixo são exigidas pela biblioteca de entrada. O nome fica vazio: não é coletado.
+  nome              text NOT NULL DEFAULT '',
+  email_verificado  boolean NOT NULL DEFAULT true,  -- só o código recebido por e-mail deixa entrar
+  criado_em         timestamptz NOT NULL DEFAULT now(),
+  atualizado_em     timestamptz NOT NULL DEFAULT now(),
+  CHECK (email = lower(email)),
   CHECK ((papel = 'admin') = (empresa_id IS NULL)),
   UNIQUE (id, empresa_id)
 );
-CREATE UNIQUE INDEX usuario_email ON usuario (lower(email));
+CREATE UNIQUE INDEX usuario_email ON usuario (email);
 
 CREATE TABLE colaborador (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -271,3 +278,81 @@ END $$;
 CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
   EXECUTE FUNCTION cancelar_cupons_do_desligado();
+
+-- Entrada por código: 5 tentativas erradas bloqueiam por 15 minutos, mesmo pedindo outro código.
+CREATE TABLE tentativa_entrada (
+  chave          bytea PRIMARY KEY CHECK (octet_length(chave) = 32),  -- HMAC do e-mail digitado; nunca o e-mail
+  erros          int NOT NULL,
+  ultima_em      timestamptz NOT NULL,
+  bloqueado_ate  timestamptz
+);
+
+-- Conta a tentativa antes de conferir o código, para que palpites simultâneos não passem do limite.
+-- Quem acerta chama limpar_tentativas. Depois de 15 minutos sem errar, a contagem recomeça.
+CREATE FUNCTION reservar_tentativa(p_chave bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  INSERT INTO tentativa_entrada AS t (chave, erros, ultima_em) VALUES (p_chave, 1, now())
+  ON CONFLICT (chave) DO UPDATE
+     SET erros = CASE WHEN t.ultima_em <= now() - interval '15 minutes' THEN 1 ELSE t.erros + 1 END,
+         bloqueado_ate = CASE WHEN t.ultima_em > now() - interval '15 minutes' AND t.erros + 1 >= 5
+                              THEN now() + interval '15 minutes' END,
+         ultima_em = now()
+   WHERE t.bloqueado_ate IS NULL OR t.bloqueado_ate <= now();
+  RETURN FOUND;  -- bloqueado: o WHERE não deixa atualizar
+END $$;
+
+CREATE FUNCTION limpar_tentativas(p_chave bytea) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+  $$ DELETE FROM tentativa_entrada WHERE chave = p_chave $$;
+
+REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) TO vantae_entrada;
+
+-- Tabelas da biblioteca de entrada (Better Auth). Só o papel da entrada as acessa.
+CREATE TABLE sessao (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  usuario_id     uuid NOT NULL REFERENCES usuario ON DELETE CASCADE,
+  token          text NOT NULL UNIQUE,
+  expira_em      timestamptz NOT NULL,
+  ip             text,  -- fica vazio: não é coletado
+  navegador      text,  -- fica vazio: não é coletado
+  criado_em      timestamptz NOT NULL DEFAULT now(),
+  atualizado_em  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX sessao_usuario ON sessao (usuario_id);
+
+CREATE TABLE verificacao (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  identificador  text NOT NULL,  -- resumo do e-mail
+  valor          text NOT NULL,  -- HMAC do código e número de erros
+  expira_em      timestamptz NOT NULL,
+  criado_em      timestamptz NOT NULL DEFAULT now(),
+  atualizado_em  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX verificacao_identificador ON verificacao (identificador);
+
+-- Contas de login externo. A biblioteca consulta ao sair; fica vazia, porque só há entrada por código.
+CREATE TABLE conta (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  usuario_id  uuid NOT NULL REFERENCES usuario ON DELETE CASCADE
+);
+
+CREATE POLICY entrada_usuario ON usuario FOR SELECT TO vantae_entrada USING (true);
+GRANT SELECT ON usuario, conta TO vantae_entrada;
+GRANT SELECT, INSERT, UPDATE, DELETE ON sessao, verificacao TO vantae_entrada;
+
+-- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
+CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.papel, u.empresa_id, c.id
+    FROM usuario u
+    LEFT JOIN empresa e ON e.id = u.empresa_id
+    LEFT JOIN colaborador c ON c.usuario_id = u.id AND c.situacao <> 'desligado'
+   WHERE u.id = p_usuario
+     AND (u.papel = 'admin' OR e.situacao = 'ativa')
+     AND (u.papel <> 'colaborador' OR c.id IS NOT NULL)
+$$;
+REVOKE EXECUTE ON FUNCTION contexto_do_usuario(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION contexto_do_usuario(uuid) TO vantae_entrada;

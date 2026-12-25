@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { NOME_PRODUTO } from "@/config/produto";
 import estilos from "./page.module.css";
 
@@ -10,8 +11,11 @@ const PASSOS = [
 export default function PaginaInicial() {
   return (
     <main className={estilos.pagina}>
-      <p className={estilos.nome}>{NOME_PRODUTO}</p>
+      <p className="nome-do-produto">{NOME_PRODUTO}</p>
       <h1>Descontos perto do trabalho, oferecidos pela sua empresa</h1>
+      <Link href="/entrar" className="botao">
+        Entrar
+      </Link>
       <ol className={estilos.passos}>
         {PASSOS.map(({ titulo, texto }) => (
           <li key={titulo}>
