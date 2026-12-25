@@ -23,7 +23,7 @@ export default async function PaginaDoClube() {
       {contexto.papel === "rh" && (
         <p className={estilos.atalho}>
           <Link href="/rh/colaboradores" className="botao">
-            Importar colaboradores
+            Colaboradores
           </Link>
         </p>
       )}

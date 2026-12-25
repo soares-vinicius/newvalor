@@ -1,19 +1,16 @@
 "use server";
 
 import { exigirPapel } from "@/acesso/exigir";
-import { conferirPlanilha, importarPlanilha, type ResultadoDaImportacao } from "@/colaboradores/importar";
+import { desligarColaborador } from "@/colaboradores/desligar";
+import { listarColaboradores, type Lista } from "@/colaboradores/listar";
 
-async function bytesDo(formulario: FormData): Promise<Uint8Array> {
-  const arquivo = formulario.get("arquivo");
-  return arquivo instanceof File ? new Uint8Array(await arquivo.arrayBuffer()) : new Uint8Array();
+// A busca vai no corpo do pedido, não na URL: alguém pode digitar um CPF no campo.
+export async function buscar(busca: string): Promise<Lista> {
+  return listarColaboradores(await exigirPapel("rh"), String(busca));
 }
 
-export async function conferir(formulario: FormData): Promise<ResultadoDaImportacao> {
+export async function desligar(id: string, busca: string): Promise<{ desligou: boolean; lista: Lista }> {
   const contexto = await exigirPapel("rh");
-  return conferirPlanilha(contexto, await bytesDo(formulario));
-}
-
-export async function importar(formulario: FormData): Promise<ResultadoDaImportacao> {
-  const contexto = await exigirPapel("rh");
-  return importarPlanilha(contexto, await bytesDo(formulario));
+  const desligou = await desligarColaborador(contexto, String(id));
+  return { desligou, lista: await listarColaboradores(contexto, String(busca)) };
 }
