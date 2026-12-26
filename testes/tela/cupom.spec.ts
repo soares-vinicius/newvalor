@@ -13,6 +13,10 @@ test("a pessoa gera o cupom pelo teclado e o reencontra depois", async ({ page }
   const primeiro = await codigo.innerText();
   await expect(cupom).toContainText("Use até");
   await semRolagemLateral(page);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await cupom.getByRole("button", { name: "Copiar código" }).press("Enter");
+  await expect(cupom.getByText("Código copiado.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(primeiro);
   await cupom.getByText("Onde usar: 1 loja").press("Enter");
   await expect(cupom.getByText("Praia, Santos")).toBeVisible();
 

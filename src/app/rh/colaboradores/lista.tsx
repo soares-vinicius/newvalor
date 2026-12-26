@@ -70,27 +70,30 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
       {lista.total === 0 && (
         <p>{lista.busca ? "Ninguém com este e-mail. Confira o que digitou." : "Nenhum colaborador ainda. Cadastre uma pessoa ou importe a planilha."}</p>
       )}
-      <ul className={estilos.lista}>
-        {lista.pessoas.map((pessoa) => (
-          <li key={pessoa.id}>
-            <span>{pessoa.email}</span>
-            {pessoa.desligada ? (
-              <span className={estilos.situacao}>Desligada</span>
-            ) : (
-              <button
-                className="botao-de-texto"
-                aria-label={`Desligar ${pessoa.email}`}
-                onClick={() => {
-                  setEscolhida(pessoa);
-                  janela.current?.showModal();
-                }}
-              >
-                Desligar
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {lista.pessoas.length > 0 && (
+        <ul className={`cartao ${estilos.lista}`}>
+          {lista.pessoas.map((pessoa) => (
+            <li key={pessoa.id}>
+              <span className={estilos.pessoa}>{pessoa.email}</span>
+              <span className={pessoa.desligada ? "etiqueta" : "etiqueta etiqueta-ativa"}>
+                {pessoa.desligada ? "Desligada" : "Com acesso"}
+              </span>
+              {!pessoa.desligada && (
+                <button
+                  className="botao-de-texto"
+                  aria-label={`Desligar ${pessoa.email}`}
+                  onClick={() => {
+                    setEscolhida(pessoa);
+                    janela.current?.showModal();
+                  }}
+                >
+                  Desligar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {lista.total > lista.pessoas.length && (
         <p>
           Mostrando {lista.pessoas.length} de {numero(lista.total)} pessoas. Use a busca para encontrar as outras.

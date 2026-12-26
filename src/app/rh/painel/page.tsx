@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
-import { Cabecalho } from "@/app/cabecalho";
+import { Moldura } from "@/app/moldura";
 import { formatarCentavos, formatarMes } from "@/comum/formatar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
 import { buscarPainel, type Painel } from "@/relatorio/painel";
@@ -16,16 +16,15 @@ export default async function PaginaDoPainel({ searchParams }: Props) {
   const { mes: pedido } = await searchParams;
   const painel = await buscarPainel(contexto, typeof pedido === "string" ? pedido : undefined);
   return (
-    <main className={estilos.pagina}>
-      <Cabecalho />
+    <Moldura papel="rh" atual="painel">
       <h1>Painel</h1>
       {painel.mes ? <Mes {...painel} mes={painel.mes} /> : <p>Os números aparecem aqui depois que o primeiro mês fechar.</p>}
-      <Link href="/clube">Voltar ao início</Link>
-    </main>
+    </Moldura>
   );
 }
 
 function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
+  const maior = Math.max(...linhas.map(({ economia }) => economia), 1);
   return (
     <>
       <nav aria-label="Meses fechados" className={estilos.meses}>
@@ -36,21 +35,33 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
         ))}
       </nav>
 
-      <section aria-labelledby="adesao">
-        <h2 id="adesao">Adesão no fechamento do mês</h2>
-        <Adesao adesao={adesao} />
-      </section>
+      <div className={estilos.numeros}>
+        <section aria-labelledby="adesao" className="cartao">
+          <h2 id="adesao">Adesão no fechamento do mês</h2>
+          <Adesao adesao={adesao} />
+        </section>
+        {linhas.length > 0 && (
+          <>
+            <section aria-labelledby="total" className="cartao">
+              <h2 id="total">Economia total</h2>
+              <p className={estilos.numero}>{formatarCentavos(total.economia)}</p>
+              <p className={estilos.nota}>As lojas informam os valores, que não são conferidos com a nota.</p>
+            </section>
+            <section aria-labelledby="cupons" className="cartao">
+              <h2 id="cupons">Cupons usados</h2>
+              <p className={estilos.numero}>{total.cupons.toLocaleString("pt-BR")}</p>
+              <p className={estilos.nota}>Validados no caixa durante o mês.</p>
+            </section>
+          </>
+        )}
+      </div>
 
-      <section aria-labelledby="economia">
+      <section aria-labelledby="economia" className={`cartao ${estilos.economia}`}>
         <h2 id="economia">Economia dos funcionários</h2>
         {linhas.length === 0 ? (
           <p>Menos de 10 pessoas usaram cupons neste mês. Para proteger cada uma, o valor não é mostrado.</p>
         ) : (
           <>
-            <p className={estilos.numero}>{formatarCentavos(total.economia)}</p>
-            <p className={estilos.nota}>
-              {total.cupons.toLocaleString("pt-BR")} cupons usados. As lojas informam os valores, que não são conferidos com a nota.
-            </p>
             <div role="region" aria-label="Economia por categoria" tabIndex={0} className={estilos.rolagem}>
               <table className={estilos.tabela}>
                 <thead>
@@ -67,7 +78,12 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
                       <th scope="row">{nomeDaCategoria(categoria)}</th>
                       <td>{pessoas.toLocaleString("pt-BR")}</td>
                       <td>{cupons.toLocaleString("pt-BR")}</td>
-                      <td>{formatarCentavos(economia)}</td>
+                      <td>
+                        {formatarCentavos(economia)}
+                        <span className={estilos.barra} aria-hidden="true">
+                          <span style={{ width: `${(economia * 100) / maior}%` }} />
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -105,6 +121,9 @@ function Adesao({ adesao }: Pick<Painel, "adesao">) {
   return (
     <>
       <p className={estilos.numero}>{Math.floor((ativos * 100) / elegiveis)}%</p>
+      <span className={estilos.barra} aria-hidden="true">
+        <span style={{ width: `${(ativos * 100) / elegiveis}%` }} />
+      </span>
       <p className={estilos.nota}>
         {ativos.toLocaleString("pt-BR")} de {elegiveis.toLocaleString("pt-BR")} pessoas ativaram a conta.
       </p>

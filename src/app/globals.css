@@ -1,11 +1,19 @@
 :root {
-  --fundo: #fbfaf7;
+  --fundo: #f5f7fb;
+  --superficie: #ffffff;
   --texto: #16202f;
   --texto-suave: #4a5568;
   /* Cores da marca. O dourado tem pouco contraste no fundo claro: só em detalhe, ou em texto sobre o azul. */
   --destaque: #0b1f3f;
   --dourado: #c9a227;
-  --linha: #d9dde5;
+  /* Azul de ação: botões, links em destaque e o fim do degradê. */
+  --azul: #1b3f8b;
+  --degrade: linear-gradient(120deg, var(--destaque) 35%, var(--azul));
+  /* Só para vantagem: desconto, economia e situação ativa. */
+  --verde: #08734a;
+  --verde-claro: #e6f5ee;
+  --linha: #dde3ed;
+  --sombra: 0 1px 2px rgb(11 31 63 / 6%), 0 4px 14px rgb(11 31 63 / 6%);
   --borda-campo: #788296;
   --erro: #a3271f;
 }
@@ -22,6 +30,11 @@ body {
   line-height: 1.5;
 }
 
+/* O foco pelo teclado não pode parar atrás da barra fixa do celular. */
+html {
+  scroll-padding-bottom: 5rem;
+}
+
 h1,
 h2,
 p {
@@ -35,11 +48,75 @@ input[type="date"]:focus-within {
   outline-offset: 2px;
 }
 
-.nome-do-produto {
-  color: var(--destaque);
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   font-size: 1.25rem;
   font-weight: 700;
-  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+/* Superfície branca que agrupa um formulário, uma lista ou um texto. */
+.cartao {
+  border: 1px solid var(--linha);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+
+.link {
+  color: var(--azul);
+}
+
+.etiqueta {
+  display: inline-block;
+  border-radius: 1rem;
+  padding: 0.125rem 0.625rem;
+  background: #e9edf4;
+  color: var(--texto);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.etiqueta-ativa {
+  background: var(--verde-claro);
+  color: var(--verde);
+}
+
+/* Formulário ao lado da lista no computador; um embaixo do outro no celular. */
+.colunas {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+}
+
+.colunas h2,
+.titulo-da-secao {
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+}
+
+.cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartoes :is(h2, h3) {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+@media (min-width: 72rem) {
+  .colunas {
+    grid-template-columns: 22rem minmax(0, 1fr);
+    align-items: start;
+  }
 }
 
 .botao {
@@ -48,7 +125,7 @@ input[type="date"]:focus-within {
   padding: 0.75rem 1.25rem;
   border: 0;
   border-radius: 0.5rem;
-  background: var(--destaque);
+  background: var(--azul);
   color: #fff;
   font: inherit;
   font-weight: 600;
@@ -58,9 +135,17 @@ input[type="date"]:focus-within {
 }
 
 .botao-secundario {
-  border: 1px solid var(--destaque);
+  border: 1px solid var(--azul);
   background: none;
-  color: var(--destaque);
+  color: var(--azul);
+}
+
+.botao:hover {
+  background: var(--destaque);
+}
+
+.botao-secundario:hover {
+  background: #e9edf4;
 }
 
 .botao:disabled {
@@ -114,7 +199,7 @@ input[type="date"]:focus-within {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--destaque);
+  color: var(--azul);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -129,7 +214,7 @@ input[type="date"]:focus-within {
 }
 
 .mensagem a {
-  color: var(--destaque);
+  color: var(--azul);
 }
 
 .formulario :is(input, select, textarea) + .erro {

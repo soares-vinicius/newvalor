@@ -7,6 +7,6 @@
 }
 
 .frente {
-  fill: var(--destaque);
+  fill: var(--icone-frente, var(--destaque));
   opacity: 0.82;
 }

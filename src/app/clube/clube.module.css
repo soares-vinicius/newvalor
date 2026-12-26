@@ -1,33 +1,68 @@
-.pagina {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem;
-}
-
-.pagina h1 {
-  margin-bottom: 0.75rem;
-  font-size: 1.75rem;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.pagina .atalho {
+/* Lembra um cartão de sócio: é a primeira coisa que a pessoa vê. */
+.boasVindas {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 1.5rem 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  background: var(--degrade);
+  box-shadow: var(--sombra);
+  color: #fff;
 }
 
-.pagina a {
-  color: var(--destaque);
+.boasVindas > p:not([class]) {
+  max-width: 26rem;
 }
 
-.pagina h2 {
-  font-size: 1.0625rem;
+.economia strong {
+  display: block;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+/* No celular, as categorias correm de lado, como em um aplicativo. */
+.categorias {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1.25rem -1.25rem 1rem;
+  padding: 0.25rem 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.categorias a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--linha);
+  border-radius: 1.5rem;
+  padding: 0 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.categorias a:hover {
+  border-color: var(--azul);
+}
+
+.categorias a[aria-current] {
+  --icone-frente: #fff;
+
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: #fff;
+  font-weight: 600;
 }
 
 .filtros {
-  margin-top: 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  max-width: 32rem;
 }
 
 .filtros label {
@@ -35,7 +70,7 @@
 }
 
 .total {
-  margin: 1.5rem 0 0.5rem;
+  margin: 1.25rem 0 0.75rem;
   color: var(--texto-suave);
 }
 
@@ -49,73 +84,44 @@
   padding: 0.625rem 0;
 }
 
-.ofertas {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ofertas li {
-  display: grid;
-  grid-template-columns: 4rem 1fr;
-  gap: 0.75rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--linha);
-  overflow-wrap: anywhere;
-}
-
-.desconto {
-  color: var(--destaque);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.detalhe {
-  color: var(--texto-suave);
+.alternativas a,
+.paginas a {
+  color: var(--azul);
 }
 
 .paginas {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
+  margin-top: 1rem;
   padding: 1rem 0;
-  border-top: 1px solid var(--linha);
-}
-
-@media (min-width: 40rem) {
-  .filtros {
-    grid-template-columns: 1fr 1fr auto;
-    align-items: end;
-  }
-}
-
-.comIcone {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .aviso {
   margin: 1rem 0;
+  border: 1px solid var(--linha);
+  border-left: 4px solid var(--dourado);
+  border-radius: 0.5rem;
   padding: 0.75rem 1rem;
-  border-left: 4px solid var(--destaque);
+  background: var(--superficie);
 }
 
-.troca {
-  margin: 1rem 0;
+.dados {
+  margin-top: 1.5rem;
 }
 
-.troca dt {
-  color: var(--texto-suave);
-}
+@media (min-width: 60rem) {
+  .boasVindas {
+    padding: 1.5rem 2rem;
+  }
 
-.troca dd {
-  margin: 0 0 0.75rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
+  .economia {
+    text-align: right;
+  }
 
-.troca ~ p {
-  margin: 0 0 0.75rem;
+  .categorias {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
 }

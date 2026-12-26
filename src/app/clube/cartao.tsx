@@ -1,0 +1,39 @@
+import Link from "next/link";
+import { formatarData } from "@/comum/formatar";
+import type { OfertaNoCatalogo } from "@/ofertas/buscar";
+import { nomeDaCategoria } from "@/ofertas/categorias";
+import { Foto, SeloDaMarca } from "../foto";
+import estilos from "./cartao.module.css";
+
+/** O cartão inteiro leva à promoção, mas o link é só o título, para o leitor de tela dizer uma coisa só. */
+export function CartaoDaOferta({ oferta, prioridade }: { oferta: OfertaNoCatalogo; prioridade?: boolean }) {
+  const { id, titulo, marca, categoria, desconto, fim, cidades } = oferta;
+  return (
+    <li className={estilos.cartao}>
+      <div className={estilos.foto}>
+        <Foto categoria={categoria} sizes="(min-width: 60rem) 20rem, (min-width: 38rem) 50vw, 100vw" prioridade={prioridade} />
+        <SeloDaMarca marca={marca} />
+      </div>
+      <div className={estilos.texto}>
+        <h2>
+          <Link href={`/clube/${id}`}>{titulo}</Link>
+        </h2>
+        <p>{marca}</p>
+        <p className={estilos.desconto}>{desconto}% de desconto</p>
+        <p className={estilos.detalhe}>
+          {nomeDaCategoria(categoria)}, em {resumirCidades(cidades)}
+        </p>
+        <p className={estilos.detalhe}>Vale até {formatarData(fim)}</p>
+        <span className={`botao ${estilos.abrir}`} aria-hidden="true">
+          Ver promoção
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** Marca com muitas lojas não pode encher a tela de cidades. */
+function resumirCidades(cidades: string[]): string {
+  if (cidades.length <= 3) return cidades.join(", ");
+  return `${cidades.slice(0, 2).join(", ")} e mais ${cidades.length - 2} cidades`;
+}

@@ -1,9 +1,10 @@
 import Form from "next/form";
 import Link from "next/link";
-import { formatarData } from "@/comum/formatar";
 import type { Catalogo as Dados, Filtro } from "@/ofertas/buscar";
-import { CATEGORIAS, categoriaConhecida, nomeDaCategoria } from "@/ofertas/categorias";
+import { CATEGORIAS, nomeDaCategoria } from "@/ofertas/categorias";
 import { Icone } from "../icone";
+import { CartaoDaOferta } from "./cartao";
+import cartao from "./cartao.module.css";
 import estilos from "./clube.module.css";
 
 export const POR_PAGINA = 20;
@@ -20,18 +21,25 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
   if (total === 0 && semFiltro) return <p>Ainda não há promoções disponíveis. Volte em breve.</p>;
   return (
     <>
+      <nav aria-label="Categorias" className={estilos.categorias}>
+        <Link href={endereco({ cidade: filtro.cidade })} aria-current={filtro.categoria ? undefined : "true"}>
+          <Icone nome="promocoes" />
+          Todas
+        </Link>
+        {CATEGORIAS.map(({ valor, rotulo }) => (
+          <Link
+            key={valor}
+            href={endereco({ categoria: valor, cidade: filtro.cidade })}
+            aria-current={filtro.categoria === valor ? "true" : undefined}
+          >
+            <Icone nome={valor} />
+            {rotulo}
+          </Link>
+        ))}
+      </nav>
+
       <Form action="/clube" role="search" className={`formulario ${estilos.filtros}`}>
-        <div>
-          <label htmlFor="categoria">Categoria</label>
-          <select key={filtro.categoria} id="categoria" name="categoria" defaultValue={filtro.categoria ?? ""}>
-            <option value="">Todas</option>
-            {CATEGORIAS.map(({ valor, rotulo }) => (
-              <option key={valor} value={valor}>
-                {rotulo}
-              </option>
-            ))}
-          </select>
-        </div>
+        {filtro.categoria && <input type="hidden" name="categoria" value={filtro.categoria} />}
         <div>
           <label htmlFor="cidade">Cidade</label>
           <select key={filtro.cidade} id="cidade" name="cidade" defaultValue={naLista ?? filtro.cidade ?? ""}>
@@ -61,24 +69,9 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
         </>
       )}
 
-      <ul className={estilos.ofertas}>
-        {ofertas.map(({ id, titulo, marca, categoria, desconto, fim, cidades: onde }) => (
-          <li key={id}>
-            <div className={estilos.desconto}>
-              <Icone nome={categoriaConhecida(categoria)} tamanho={36} />
-              <p>{desconto}%</p>
-            </div>
-            <div>
-              <h2>
-                <Link href={`/clube/${id}`}>{titulo}</Link>
-              </h2>
-              <p>{marca}</p>
-              <p className={estilos.detalhe}>
-                {nomeDaCategoria(categoria)}, em {resumirCidades(onde)}
-              </p>
-              <p className={estilos.detalhe}>Vale até {formatarData(fim)}</p>
-            </div>
-          </li>
+      <ul className={cartao.lista}>
+        {ofertas.map((oferta, posicao) => (
+          <CartaoDaOferta key={oferta.id} oferta={oferta} prioridade={posicao < 3} />
         ))}
       </ul>
 
@@ -111,10 +104,4 @@ function descrever({ categoria, cidade }: Filtro): string {
 
 function promocoes(total: number): string {
   return total === 1 ? "1 promoção" : `${total.toLocaleString("pt-BR")} promoções`;
-}
-
-/** Marca com muitas lojas não pode encher a tela de cidades. */
-function resumirCidades(cidades: string[]): string {
-  if (cidades.length <= 3) return cidades.join(", ");
-  return `${cidades.slice(0, 2).join(", ")} e mais ${cidades.length - 2} cidades`;
 }

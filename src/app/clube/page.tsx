@@ -4,10 +4,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigirTermos } from "@/acesso/exigir";
 import { obterSessao } from "@/acesso/sessao";
-import { Cabecalho } from "@/app/cabecalho";
-import { Icone } from "@/app/icone";
+import { Moldura } from "@/app/moldura";
 import { comContexto } from "@/banco/conexao";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
+import { formatarCentavos } from "@/comum/formatar";
+import { listarUsos } from "@/cupons/cupons";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { buscarOfertas } from "@/ofertas/buscar";
 import { Catalogo, POR_PAGINA } from "./catalogo";
@@ -25,63 +26,47 @@ export default async function PaginaDoClube({ searchParams }: Props) {
   exigirTermos(contexto);
   const { categoria, cidade, pagina: paginaPedida } = await searchParams;
   const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
-  const [empresa, catalogo, troca] = await Promise.all([
+  const [empresa, catalogo, troca, economia] = await Promise.all([
     comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
     buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade) }, {
       limite: POR_PAGINA,
       deslocamento: (pagina - 1) * POR_PAGINA,
     }),
     contexto.papel === "colaborador" ? buscarTroca(contexto) : null,
+    contexto.papel === "colaborador" ? listarUsos(contexto) : null,
   ]);
 
   return (
-    <main className={estilos.pagina}>
-      <Cabecalho />
-      <h1>Promoções</h1>
-      <p>Você entrou pela {empresa?.nome}.</p>
+    <Moldura papel={contexto.papel} atual="promocoes">
+      <div className={estilos.boasVindas}>
+        <div>
+          <h1>Promoções</h1>
+          <p>Você entrou pela {empresa?.nome}.</p>
+        </div>
+        {economia && (
+          <p className={estilos.economia}>
+            Você já economizou <strong>{formatarCentavos(economia.total)}</strong>
+          </p>
+        )}
+        {contexto.papel === "rh" && <p>Estas são as promoções que os funcionários veem. Só eles geram cupons.</p>}
+      </div>
       {troca && (
         <p className={estilos.aviso}>
-          O RH pediu para trocar seu e-mail. <Link href="/clube/email">Ver o pedido</Link>
-        </p>
-      )}
-      {contexto.papel === "rh" && (
-        <>
-          <p>Estas são as promoções que os funcionários veem. Só eles geram cupons.</p>
-          <p className={estilos.atalho}>
-            <Link href="/rh/colaboradores" className={`botao botao-secundario ${estilos.comIcone}`}>
-              <Icone nome="colaboradores" />
-              Colaboradores
-            </Link>
-            <Link href="/rh/painel" className={`botao botao-secundario ${estilos.comIcone}`}>
-              <Icone nome="painel" />
-              Painel
-            </Link>
-            <Link href="/assistente" className={`botao botao-secundario ${estilos.comIcone}`}>
-              <Icone nome="assistente" />
-              Assistente de IA
-            </Link>
-          </p>
-        </>
-      )}
-      {contexto.papel === "colaborador" && (
-        <p className={estilos.atalho}>
-          <Link href="/clube/cupons" className={`botao botao-secundario ${estilos.comIcone}`}>
-            <Icone nome="limite" />
-            Meus cupons
-          </Link>
-          <Link href="/assistente" className={`botao botao-secundario ${estilos.comIcone}`}>
-            <Icone nome="assistente" />
-            Assistente de IA
+          O RH pediu para trocar seu e-mail.{" "}
+          <Link href="/clube/email" className="link">
+            Ver o pedido
           </Link>
         </p>
       )}
       <Catalogo dados={catalogo} pagina={pagina} />
       {contexto.papel === "colaborador" && (
-        <p className={estilos.atalho}>
-          <Link href="/termos">Como usamos seus dados</Link>
+        <p className={estilos.dados}>
+          <Link href="/termos" className="link">
+            Como usamos seus dados
+          </Link>
         </p>
       )}
-    </main>
+    </Moldura>
   );
 }
 

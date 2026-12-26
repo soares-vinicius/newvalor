@@ -1,11 +1,59 @@
-.pagina {
-  max-width: 28rem;
+.lateral {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--degrade);
+  color: #fff;
+}
+
+.lateral a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lateral a:focus-visible {
+  outline-color: var(--dourado);
+}
+
+/* A frase só aparece quando há uma coluna para ela. */
+.lateral p {
+  display: none;
+}
+
+.conteudo {
+  width: 100%;
+  max-width: 30rem;
   margin: 0 auto;
   padding: 2rem 1.25rem;
 }
 
-.pagina form {
-  margin-top: 2.5rem;
+@media (min-width: 60rem) {
+  .pagina {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100dvh;
+  }
+
+  .lateral {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 3rem;
+  }
+
+  .lateral p {
+    display: block;
+    max-width: 26rem;
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .conteudo {
+    align-self: center;
+  }
 }
 
 .pagina .codigo {
@@ -30,12 +78,17 @@
   width: 100%;
   padding: 0.875rem 1rem;
   border: 1px solid var(--borda-campo);
-  border-radius: 0.5rem;
-  background: #fff;
+  border-radius: 0.75rem;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.perfil:hover {
+  border-color: var(--azul);
 }
 
 .perfil:disabled {
