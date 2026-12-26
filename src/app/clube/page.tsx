@@ -48,6 +48,14 @@ export default async function PaginaDoClube({ searchParams }: Props) {
           </p>
         </>
       )}
+      {contexto.papel === "colaborador" && (
+        <p className={estilos.atalho}>
+          <Link href="/clube/cupons" className={`botao botao-secundario ${estilos.comIcone}`}>
+            <Icone nome="limite" />
+            Meus cupons
+          </Link>
+        </p>
+      )}
       <Catalogo dados={catalogo} pagina={pagina} />
       {contexto.papel === "colaborador" && (
         <p className={estilos.atalho}>
