@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { continuarAutorizacao } from "@/assistente/continuar";
 import { campo } from "@/comum/formulario";
 import { obterAutenticacao } from "@/entrada/autenticacao";
 import { entrarNaDemonstracao } from "@/entrada/demonstracao";
@@ -22,7 +23,7 @@ export async function avancar(anterior: Estado, dados: FormData): Promise<Estado
 
   if (acao === "entrar") {
     const { resultado } = await entrarComCodigo(email, campo(dados, "codigo"), await headers());
-    if (resultado === "ok") redirect("/clube");
+    if (resultado === "ok") redirect(continuarAutorizacao(campo(dados, "autorizacao")) ?? "/clube");
     return { etapa: "codigo", email, erro: ERROS[resultado] };
   }
 
@@ -39,7 +40,7 @@ export async function entrarComo(_: boolean, dados: FormData): Promise<boolean> 
     console.error("Falha ao entrar na demonstração:", erro);
     return true;
   }
-  redirect("/clube");
+  redirect(continuarAutorizacao(campo(dados, "autorizacao")) ?? "/clube");
 }
 
 export async function sair(): Promise<void> {

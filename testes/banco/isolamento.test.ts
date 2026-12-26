@@ -124,6 +124,9 @@ const ROTAS: Record<string, { proprio: Record<string, string>; alheio: Record<st
   },
 };
 
+/** Sem sessão por cookie: o acesso vem do assistente de IA, e testes/banco/assistente.test.ts prova o isolamento. */
+const DO_ASSISTENTE = ["api/auth/[...caminho]", "mcp"];
+
 describe("isolamento em toda rota", () => {
   const rotas = globSync("src/app/**/route.ts").map((arquivo) =>
     arquivo.replaceAll("\\", "/").replace("src/app/", "").replace("/route.ts", ""),
@@ -134,7 +137,7 @@ describe("isolamento em toda rota", () => {
   });
 
   it("nenhuma rota fica sem teste de isolamento", () => {
-    expect(rotas.sort()).toEqual(Object.keys(ROTAS).sort());
+    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_ASSISTENTE].sort());
   });
 
   describe.each(Object.entries(ROTAS))("%s", (rota, { proprio, alheio }) => {
