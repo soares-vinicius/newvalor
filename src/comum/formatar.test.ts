@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarCentavos, formatarData, formatarDataEHora, lerCentavos } from "./formatar";
+import { formatarCentavos, formatarData, formatarDataEHora, formatarMes, lerCentavos } from "./formatar";
 
 // O Intl separa "R$" do número com espaço que não quebra linha.
 const semEspacoFixo = (texto: string) => texto.replace(/\u00a0/g, " ");
@@ -38,3 +38,5 @@ it.each([
 it.each(["", "0", "0,00", "-5", "abc", "1,234", "1.23,4", "1e5", "99999999999"])("recusa o valor %j", (texto) =>
   expect(lerCentavos(texto)).toBeNull(),
 );
+
+it("escreve o mês por extenso", () => expect(formatarMes("2026-12")).toBe("dezembro de 2026"));

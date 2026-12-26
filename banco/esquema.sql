@@ -143,8 +143,14 @@ CREATE TABLE adesao_mensal (
   empresa_id  uuid NOT NULL REFERENCES empresa,
   mes         date NOT NULL CHECK (extract(day FROM mes) = 1),
   elegiveis   int NOT NULL CHECK (elegiveis >= 10),
-  ativos      int NOT NULL CHECK (ativos BETWEEN 0 AND elegiveis),
+  ativos      int CHECK (ativos BETWEEN 10 AND elegiveis),  -- NULL: menos de 10 pessoas
   PRIMARY KEY (empresa_id, mes)
+);
+
+-- Mês fechado não é recalculado: fechar de novo, mais tarde, mudaria a adesão que o RH já viu.
+CREATE TABLE mes_fechado (
+  mes         date PRIMARY KEY CHECK (extract(day FROM mes) = 1),
+  fechado_em  timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE registro_auditoria (
@@ -184,6 +190,7 @@ ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mes_fechado        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE registro_auditoria ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marca              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE loja               ENABLE ROW LEVEL SECURITY;
@@ -230,6 +237,7 @@ CREATE POLICY admin_colaborador ON colaborador        TO vantae_admin USING (tru
 CREATE POLICY admin_cupom       ON cupom              TO vantae_admin USING (true);
 CREATE POLICY admin_relatorio   ON relatorio_mensal   TO vantae_admin USING (true);
 CREATE POLICY admin_adesao      ON adesao_mensal      TO vantae_admin USING (true);
+CREATE POLICY admin_mes_fechado ON mes_fechado       TO vantae_admin USING (true);
 CREATE POLICY admin_marca       ON marca              TO vantae_admin USING (true);
 CREATE POLICY admin_loja        ON loja               TO vantae_admin USING (true);
 CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (true);
@@ -258,7 +266,7 @@ GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae
 
 GRANT SELECT, INSERT, UPDATE ON empresa, usuario, marca, loja, oferta, oferta_loja TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
-GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal TO vantae_admin;
+GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
 
 -- Regras que precisam de uma única transação. Rodam com as permissões de quem chama.
@@ -356,6 +364,53 @@ BEGIN
   VALUES (v_empresa, 'loja:' || p_loja, 'cupom.usado', v_id);
   RETURN v_economia;
 END $$;
+
+-- Fecha um mês de todas as empresas, no horário de São Paulo. Devolve false se ele já estava fechado.
+-- Categoria com menos de 10 pessoas entra em 'demais'. Se 'demais' não chega a 10, recebe também a menor
+-- categoria visível, até chegar. Descartar as pequenas esconderia parte da economia do total.
+CREATE FUNCTION fechar_mes(p_mes date) RETURNS boolean
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  v_inicio timestamptz := p_mes::timestamp AT TIME ZONE 'America/Sao_Paulo';
+  v_fim timestamptz := (p_mes + interval '1 month') AT TIME ZONE 'America/Sao_Paulo';
+  v_empresa uuid; v_demais text[]; v_proxima text;
+BEGIN
+  IF v_fim > now() THEN RAISE EXCEPTION 'mes_aberto'; END IF;
+  INSERT INTO mes_fechado (mes) VALUES (p_mes) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN RETURN false; END IF;
+
+  INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
+  SELECT empresa_id, p_mes, count(*), nullif(greatest(count(*) FILTER (WHERE situacao = 'ativo'), 9), 9)
+    FROM colaborador WHERE situacao <> 'desligado' GROUP BY empresa_id HAVING count(*) >= 10;
+
+  FOR v_empresa IN SELECT DISTINCT empresa_id FROM cupom WHERE usado_em >= v_inicio AND usado_em < v_fim LOOP
+    SELECT coalesce(array_agg(categoria), '{}') INTO v_demais FROM (
+      SELECT o.categoria FROM cupom c JOIN oferta o ON o.id = c.oferta_id
+       WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim
+       GROUP BY 1 HAVING count(DISTINCT c.colaborador_id) < 10) pequenas;
+
+    WHILE cardinality(v_demais) > 0 AND 10 > (
+      SELECT count(DISTINCT c.colaborador_id) FROM cupom c JOIN oferta o ON o.id = c.oferta_id
+       WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim AND o.categoria = ANY (v_demais))
+    LOOP
+      SELECT o.categoria INTO v_proxima FROM cupom c JOIN oferta o ON o.id = c.oferta_id
+       WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim AND o.categoria <> ALL (v_demais)
+       GROUP BY 1 ORDER BY count(DISTINCT c.colaborador_id), 1 LIMIT 1;
+      EXIT WHEN NOT FOUND;  -- menos de 10 pessoas na empresa inteira: o HAVING abaixo não grava nada
+      v_demais := v_demais || v_proxima;
+    END LOOP;
+
+    INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
+    SELECT v_empresa, p_mes, CASE WHEN o.categoria = ANY (v_demais) THEN 'demais' ELSE o.categoria END,
+           count(DISTINCT c.colaborador_id), count(*), sum(c.economia_centavos)
+      FROM cupom c JOIN oferta o ON o.id = c.oferta_id
+     WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim
+     GROUP BY 3 HAVING count(DISTINCT c.colaborador_id) >= 10;
+  END LOOP;
+  RETURN true;
+END $$;
+REVOKE EXECUTE ON FUNCTION fechar_mes(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION fechar_mes(date) TO vantae_admin;
 
 -- Desligar bloqueia a pessoa, cancela os cupons em aberto e apaga as sessões na mesma transação.
 -- O RH não enxerga cupom nem sessão, então isso roda num gatilho com o dono das tabelas.

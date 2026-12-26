@@ -1,0 +1,84 @@
+.pagina {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+}
+
+.pagina h1 {
+  margin-bottom: 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.pagina h2 {
+  font-size: 1.0625rem;
+}
+
+.pagina section {
+  margin: 2rem 0;
+}
+
+.pagina a {
+  color: var(--destaque);
+}
+
+.meses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.meses a {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--borda-campo);
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.meses a[aria-current] {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: #fff;
+  font-weight: 600;
+}
+
+.numero {
+  color: var(--destaque);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.nota {
+  color: var(--texto-suave);
+}
+
+.tabela {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.tabela th,
+.tabela td {
+  padding: 0.625rem 0 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--linha);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.tabela td:last-child {
+  white-space: nowrap;
+}
+
+.tabela thead th {
+  border-bottom: 2px solid var(--dourado);
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

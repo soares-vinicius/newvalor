@@ -38,3 +38,16 @@ WITH m AS (
   RETURNING id
 )
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marca_id FROM o, l;
+
+-- Dois meses já fechados, para o painel do RH. São números inventados: não batem com as poucas pessoas acima.
+INSERT INTO mes_fechado (mes)
+SELECT (date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') - m * interval '1 month')::date FROM generate_series(1, 2) AS m;
+INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
+SELECT e.id, f.mes, 120, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 78 ELSE 63 END
+  FROM empresa e, mes_fechado f WHERE e.nome = 'Empresa Aurora';
+INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
+SELECT e.id, (SELECT max(mes) FROM mes_fechado) - v.atras * interval '1 month', v.categoria, v.pessoas, v.cupons, v.economia
+  FROM empresa e, (VALUES (0, 'alimentacao', 52, 131, 168350), (0, 'mercado', 34, 47, 98720), (0, 'demais', 19, 26, 74110),
+                          (1, 'alimentacao', 41, 96, 121480), (1, 'demais', 22, 31, 65900))
+       AS v (atras, categoria, pessoas, cupons, economia)
+ WHERE e.nome = 'Empresa Aurora';
