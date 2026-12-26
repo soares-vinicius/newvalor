@@ -67,6 +67,16 @@ CREATE TABLE colaborador (
   CHECK ((termos_aceitos_em IS NULL) = (termos_versao IS NULL))
 );
 
+-- O RH pediu outro e-mail para quem já tem acesso. Só vale depois que a pessoa entra com o atual e confirma.
+CREATE TABLE troca_de_email (
+  colaborador_id  uuid PRIMARY KEY,
+  empresa_id      uuid NOT NULL,
+  email_novo      text NOT NULL CHECK (email_novo = lower(email_novo)),
+  pedida_em       timestamptz NOT NULL DEFAULT now(),
+  avisada_em      timestamptz,  -- vazio até a mensagem sair para o e-mail atual
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
 CREATE TABLE loja (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   marca_id     uuid NOT NULL REFERENCES marca,
@@ -163,6 +173,7 @@ CREATE TABLE registro_auditoria (
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
                 'colaborador.importacao', 'colaborador.desligado',
+                'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
                 'cupom.gerado', 'cupom.usado',
                 'assistente.promocoes', 'assistente.relatorio')),
@@ -188,6 +199,7 @@ CREATE FUNCTION ctx_ator() RETURNS text LANGUAGE sql STABLE AS
 ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
@@ -203,6 +215,8 @@ CREATE POLICY app_usuario ON usuario FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 CREATE POLICY app_colaborador ON colaborador TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR id = ctx_colaborador()));
+CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
+  USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
 CREATE POLICY app_cupom ON cupom TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
@@ -249,6 +263,7 @@ GRANT SELECT ON empresa, usuario, marca, oferta, oferta_loja, relatorio_mensal, 
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
+GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 
 GRANT SELECT ON marca TO vantae_parceiro;
@@ -420,6 +435,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
   DELETE FROM sessao WHERE usuario_id = NEW.usuario_id;
+  DELETE FROM troca_de_email WHERE colaborador_id = NEW.id;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.desligado', NEW.id);
   RETURN NEW;
@@ -692,9 +708,9 @@ BEGIN
            WHEN c.situacao = 'desligado' THEN 'desligada'
            WHEN u.id IS NOT NULL AND u.id IS DISTINCT FROM c.usuario_id THEN 'email_em_uso'
            WHEN c.id IS NULL THEN 'nova'
-           -- Quem troca o e-mail passa a entrar na conta. O RH não pode fazer isso: veria onde a pessoa comprou.
-           -- A recusa é igual para conta ativada ou não, porque o RH só vê a adesão em número agregado.
-           WHEN c.usuario_id IS NOT NULL AND c.email <> l.email THEN 'email_diferente'
+           -- Quem recebe no e-mail entra na conta e vê onde a pessoa comprou. Por isso o RH só pede, e a pessoa confirma.
+           -- A resposta é igual para conta ativada ou não, porque o RH só vê a adesão em número agregado.
+           WHEN c.usuario_id IS NOT NULL AND c.email <> l.email THEN 'a_confirmar'
            WHEN c.usuario_id IS NULL THEN 'atualizada'
            ELSE 'igual'
          END
@@ -720,6 +736,22 @@ BEGIN
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
    WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.usuario_id IS NULL;
 
+  -- Vale o último pedido do RH. Repetir o mesmo não avisa a pessoa de novo; voltar ao e-mail atual cancela.
+  DELETE FROM troca_de_email t USING unnest(p_cpfs, v_situacoes) AS l (cpf, situacao), colaborador c
+   WHERE l.situacao = 'igual' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
+  WITH pedida AS (
+    INSERT INTO troca_de_email AS t (colaborador_id, empresa_id, email_novo)
+    SELECT c.id, c.empresa_id, l.email
+      FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
+      JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+     WHERE l.situacao = 'a_confirmar'
+    ON CONFLICT (colaborador_id) DO UPDATE SET email_novo = excluded.email_novo, pedida_em = now(), avisada_em = NULL
+      WHERE t.email_novo <> excluded.email_novo
+    RETURNING t.colaborador_id
+  )
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  SELECT ctx_empresa(), ctx_ator(), 'colaborador.troca_pedida', colaborador_id FROM pedida;
+
   -- Cria o acesso de quem ainda não tem e liga à pessoa.
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT l.email, 'colaborador', ctx_empresa()
@@ -740,5 +772,35 @@ BEGIN
 
   RETURN QUERY SELECT * FROM unnest(v_posicoes, v_situacoes);
 END $$;
+-- A pessoa entrou com o e-mail atual e responde ao pedido do RH. O histórico continua com ela.
+CREATE FUNCTION responder_troca_de_email(p_email text, p_aceita boolean) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador;
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'colaborador' THEN
+    RAISE EXCEPTION 'somente_colaborador' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO v_colaborador FROM colaborador
+   WHERE id = ctx_colaborador() AND empresa_id = ctx_empresa() AND situacao <> 'desligado' FOR UPDATE;
+  IF NOT FOUND THEN RETURN 'mudou'; END IF;
+  DELETE FROM troca_de_email WHERE colaborador_id = v_colaborador.id AND email_novo = p_email;
+  IF NOT FOUND THEN RETURN 'mudou'; END IF;
+
+  IF p_aceita THEN
+    BEGIN
+      UPDATE usuario SET email = p_email, atualizado_em = now() WHERE id = v_colaborador.usuario_id;
+    EXCEPTION WHEN unique_violation THEN
+      RETURN 'email_em_uso';
+    END;
+    UPDATE colaborador SET email = p_email WHERE id = v_colaborador.id;
+    DELETE FROM sessao WHERE usuario_id = v_colaborador.usuario_id;
+  END IF;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_colaborador.empresa_id, ctx_ator(),
+          CASE WHEN p_aceita THEN 'colaborador.email_trocado' ELSE 'colaborador.troca_recusada' END, v_colaborador.id);
+  RETURN CASE WHEN p_aceita THEN 'trocado' ELSE 'recusado' END;
+END $$;
+REVOKE EXECUTE ON FUNCTION responder_troca_de_email(text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION responder_troca_de_email(text, boolean) TO vantae_app;
 REVOKE EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) TO vantae_app;

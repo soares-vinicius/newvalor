@@ -7,6 +7,7 @@ import { obterSessao } from "@/acesso/sessao";
 import { Cabecalho } from "@/app/cabecalho";
 import { Icone } from "@/app/icone";
 import { comContexto } from "@/banco/conexao";
+import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { buscarOfertas } from "@/ofertas/buscar";
 import { Catalogo, POR_PAGINA } from "./catalogo";
@@ -24,12 +25,13 @@ export default async function PaginaDoClube({ searchParams }: Props) {
   exigirTermos(contexto);
   const { categoria, cidade, pagina: paginaPedida } = await searchParams;
   const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
-  const [empresa, catalogo] = await Promise.all([
+  const [empresa, catalogo, troca] = await Promise.all([
     comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
     buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade) }, {
       limite: POR_PAGINA,
       deslocamento: (pagina - 1) * POR_PAGINA,
     }),
+    contexto.papel === "colaborador" ? buscarTroca(contexto) : null,
   ]);
 
   return (
@@ -37,6 +39,11 @@ export default async function PaginaDoClube({ searchParams }: Props) {
       <Cabecalho />
       <h1>Promoções</h1>
       <p>Você entrou pela {empresa?.nome}.</p>
+      {troca && (
+        <p className={estilos.aviso}>
+          O RH pediu para trocar seu e-mail. <Link href="/clube/email">Ver o pedido</Link>
+        </p>
+      )}
       {contexto.papel === "rh" && (
         <>
           <p>Estas são as promoções que os funcionários veem. Só eles geram cupons.</p>

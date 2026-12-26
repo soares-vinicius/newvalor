@@ -1,8 +1,12 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
-import type { ContextoRh } from "../../src/acesso/contexto";
+import type { ContextoColaborador, ContextoRh } from "../../src/acesso/contexto";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { cadastrarColaborador, conferirPlanilha, importarPlanilha } from "../../src/colaboradores/importar";
+import { buscarTroca, responderTroca } from "../../src/colaboradores/troca-de-email";
 import { cpfDeTeste } from "../apoio/cpf";
 import { apagarDados, AURORA, BRISA, criarDados, PESSOA_AURORA, RH_AURORA } from "./dados";
 
@@ -20,19 +24,30 @@ beforeAll(async () => {
   process.env.BANCO_URL_APP = inject("urlApp");
   process.env.SITE_URL = "http://localhost:3000";
   process.env.CPF_SEGREDO = "segredo-usado-somente-nos-testes-1111";
+  process.env.EMAIL_PASTA_LOCAL = await mkdtemp(path.join(tmpdir(), "vantae-troca-"));
   await dono.connect();
 });
 beforeEach(async () => {
   await apagarDados(dono);
   await criarDados(dono);
   await dono.query("DELETE FROM registro_auditoria");
+  await rm(caixa(), { force: true });
 });
 afterAll(async () => {
   await encerrarBanco();
   await apagarDados(dono);
   await dono.end();
+  await rm(process.env.EMAIL_PASTA_LOCAL!, { recursive: true, force: true });
 });
 
+const caixa = () => path.join(process.env.EMAIL_PASTA_LOCAL!, "caixa.jsonl");
+const mensagens = async () =>
+  (await readFile(caixa(), "utf8").catch(() => "")).split("\n").filter(Boolean).map((linha) => JSON.parse(linha));
+async function contextoDe(email: string): Promise<ContextoColaborador> {
+  const { rows } = await dono.query("SELECT id, usuario_id FROM colaborador WHERE email = $1", [email]);
+  const { id, usuario_id } = rows[0];
+  return { papel: "colaborador", usuarioId: usuario_id, empresaId: AURORA.empresa, colaboradorId: id, termosAceitos: true };
+}
 const pessoas = async (empresa = AURORA.empresa) =>
   (
     await dono.query(
@@ -43,7 +58,7 @@ const pessoas = async (empresa = AURORA.empresa) =>
   ).rows;
 const contagem = (novas: number, atualizadas: number, semMudanca: number) => ({
   ok: true,
-  resumo: { novas, atualizadas, semMudanca, comErro: [], colunasIgnoradas: 0 },
+  resumo: { novas, atualizadas, aConfirmar: 0, semMudanca, comErro: [], colunasIgnoradas: 0 },
 });
 
 it("a prévia não grava nada; a confirmação cria a pessoa e o acesso", async () => {
@@ -66,7 +81,7 @@ it("reenviar o arquivo não duplica ninguém, nem com envios simultâneos", asyn
   expect(await pessoas()).toHaveLength(2);
 });
 
-it.each(["convidado", "ativo"])("o RH não troca o e-mail de quem já tem acesso (%s): entraria na conta da pessoa", async (situacao) => {
+it.each(["convidado", "ativo"])("o e-mail de quem já tem acesso (%s) só muda depois que a própria pessoa confirma", async (situacao) => {
   await importarPlanilha(RH, planilha(ANA, BIA));
   if (situacao === "ativo") {
     await dono.query("UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = now(), termos_versao = 'x' WHERE email = $1", [ANA[0]]);
@@ -75,20 +90,71 @@ it.each(["convidado", "ativo"])("o RH não troca o e-mail de quem já tem acesso
     "INSERT INTO sessao (usuario_id, token, expira_em) SELECT id, email, now() + interval '1 day' FROM usuario WHERE email = ANY($1)",
     [[ANA[0], BIA[0]]],
   );
-  const nova: Pessoa = ["do.rh@aurora.example", ANA[1]];
-  const recusa = { linha: 2, motivo: "Esta pessoa já está na lista com outro e-mail, que não pode ser trocado por aqui." };
-  expect(await conferirPlanilha(RH, planilha(nova, BIA))).toMatchObject({ resumo: { comErro: [recusa] } });
-  expect(await importarPlanilha(RH, planilha(nova, BIA))).toMatchObject({
-    resumo: { novas: 0, atualizadas: 0, semMudanca: 1, comErro: [recusa] },
-  });
-  expect(await cadastrarColaborador(RH, { email: nova[0], cpf: cpfDeTeste(nova[1]) })).toEqual({
-    ok: false,
-    erros: { email: recusa.motivo },
-  });
+  const nova: Pessoa = ["ana.nova@aurora.example", ANA[1]];
+  const pedido = { ok: true, resumo: { novas: 0, atualizadas: 0, aConfirmar: 1, semMudanca: 1, comErro: [], colunasIgnoradas: 0 } };
+  expect(await conferirPlanilha(RH, planilha(nova, BIA))).toEqual(pedido);
+  expect(await mensagens()).toEqual([]);
+  // Repetir o mesmo pedido, pela planilha ou pela tela, avisa a pessoa uma vez só, e no e-mail atual.
+  expect(await importarPlanilha(RH, planilha(nova, BIA))).toEqual(pedido);
+  expect(await cadastrarColaborador(RH, { email: nova[0], cpf: cpfDeTeste(nova[1]) })).toEqual({ ok: true, situacao: "a_confirmar" });
+  expect(await mensagens()).toMatchObject([{ para: ANA[0], texto: expect.stringContaining(nova[0]) }]);
+
+  // Nada mudou ainda: o e-mail novo não entra em conta nenhuma.
   expect((await pessoas()).map(({ email, acesso }) => [email, acesso])).toEqual([[ANA[0], ANA[0]], [BIA[0], BIA[0]]]);
   expect((await dono.query("SELECT 1 FROM usuario WHERE email = $1", [nova[0]])).rowCount).toBe(0);
   expect((await dono.query("SELECT 1 FROM sessao")).rowCount).toBe(2);
+
+  const ana = await contextoDe(ANA[0]);
+  expect(await buscarTroca(ana)).toEqual({ atual: ANA[0], novo: nova[0] });
+  expect(await buscarTroca(await contextoDe(BIA[0]))).toBeNull();
+  expect(await responderTroca(await contextoDe(BIA[0]), nova[0], true)).toBe("mudou");
+  expect(await responderTroca(ana, "outro@aurora.example", true)).toBe("mudou");
+  expect(await responderTroca(ana, nova[0], true)).toBe("trocado");
+  expect(await responderTroca(ana, nova[0], true)).toBe("mudou");
+  expect(await pessoas()).toMatchObject([{ email: nova[0], acesso: nova[0], situacao }, { email: BIA[0] }]);
+  expect((await dono.query("SELECT token FROM sessao")).rows).toEqual([{ token: BIA[0] }]);
   await dono.query("DELETE FROM sessao");
+  const { rows } = await dono.query(
+    "SELECT split_part(ator, ':', 1) AS quem, acao, alvo_id FROM registro_auditoria WHERE alvo_id IS NOT NULL ORDER BY id",
+  );
+  expect(rows).toEqual([
+    { quem: "rh", acao: "colaborador.troca_pedida", alvo_id: ana.colaboradorId },
+    { quem: "colaborador", acao: "colaborador.email_trocado", alvo_id: ana.colaboradorId },
+  ]);
+});
+
+it("recusar mantém o e-mail; o RH cancela voltando ao atual; o último pedido vale", async () => {
+  await importarPlanilha(RH, planilha(ANA));
+  const ana = await contextoDe(ANA[0]);
+  const pedir = (email: string) => importarPlanilha(RH, planilha([email, ANA[1]]));
+  await pedir("um@aurora.example");
+  await pedir("dois@aurora.example");
+  expect(await responderTroca(ana, "um@aurora.example", true)).toBe("mudou");
+  expect(await responderTroca(ana, "dois@aurora.example", false)).toBe("recusado");
+  expect(await buscarTroca(ana)).toBeNull();
+  await pedir("tres@aurora.example");
+  await importarPlanilha(RH, planilha(ANA));
+  expect(await buscarTroca(ana)).toBeNull();
+  expect((await pessoas()).map(({ acesso }) => acesso)).toEqual([ANA[0]]);
+  expect(await mensagens()).toHaveLength(3);
+});
+
+it("e-mail ocupado antes da confirmação não é tomado, e desligar apaga o pedido", async () => {
+  await importarPlanilha(RH, planilha(ANA));
+  const ana = await contextoDe(ANA[0]);
+  await importarPlanilha(RH, planilha(["disputado@aurora.example", ANA[1]]));
+  await importarPlanilha(RH_BRISA, planilha(["disputado@aurora.example", 1050]));
+  expect(await responderTroca(ana, "disputado@aurora.example", true)).toBe("email_em_uso");
+  expect((await pessoas()).map(({ acesso }) => acesso)).toEqual([ANA[0]]);
+  await importarPlanilha(RH, planilha(["livre@aurora.example", ANA[1]]));
+  await dono.query("UPDATE colaborador SET situacao = 'desligado' WHERE id = $1", [ana.colaboradorId]);
+  expect(await responderTroca(ana, "livre@aurora.example", true)).toBe("mudou");
+  expect((await dono.query("SELECT 1 FROM troca_de_email WHERE colaborador_id = $1", [ana.colaboradorId])).rowCount).toBe(0);
+});
+
+it("o RH não confirma no lugar da pessoa", async () => {
+  const tentativa = responderTroca(RH as unknown as ContextoColaborador, "pessoa.nova@aurora.example", true);
+  await expect(tentativa).rejects.toMatchObject({ code: "42501" });
 });
 
 it("linha com erro não impede as outras", async () => {

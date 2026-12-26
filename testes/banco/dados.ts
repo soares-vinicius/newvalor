@@ -34,6 +34,8 @@ export async function criarDados(dono: pg.Client) {
         VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now(), 'teste');
       INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
         VALUES ('${empresa}', '${colaborador}', '${OFERTA}', 'TESTE${nome}', now() + interval '1 day');
+      INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo, avisada_em)
+        VALUES ('${colaborador}', '${empresa}', 'pessoa.nova@${dominio}', now());
       INSERT INTO relatorio_mensal VALUES ('${empresa}', '2026-12-01', 'mercado', 12, 20, 50000);
       INSERT INTO adesao_mensal VALUES ('${empresa}', '2026-12-01', 120, 63);
       INSERT INTO registro_auditoria (empresa_id, ator, acao) VALUES ('${empresa}', 'sistema', 'colaborador.importacao');
