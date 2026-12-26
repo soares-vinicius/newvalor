@@ -81,6 +81,7 @@ O GitHub roda todos eles em cada pull request. O nome do produto fica em `src/co
 
 | Documento | Conteúdo |
 | --- | --- |
+| [O caso](docs/caso.md) | Problema, decisões, resultado e limites, com o [roteiro do teste com 5 pessoas](docs/roteiro-de-teste.md) |
 | [Plano de negócios](docs/plano-de-negocios.md) | Mercado, receita, projeção, fases e riscos |
 | [Canvas, MVP e backlog](docs/canvas-mvp-backlog.md) | Termo de abertura, escopo, sprints e responsabilidades |
 | [UML e arquitetura](docs/arquitetura/README.md) | Diagramas, [servidor MCP](docs/arquitetura/mcp.md), [decisões técnicas](docs/decisoes/) e [esquema do banco](banco/esquema.sql) |
