@@ -154,7 +154,7 @@ CREATE TABLE adesao_mensal (
   empresa_id  uuid NOT NULL REFERENCES empresa,
   mes         date NOT NULL CHECK (extract(day FROM mes) = 1),
   elegiveis   int NOT NULL CHECK (elegiveis >= 10),
-  ativos      int CHECK (ativos BETWEEN 10 AND elegiveis),  -- NULL: menos de 10 pessoas
+  ativos      int CHECK (ativos BETWEEN 10 AND elegiveis - 10),  -- NULL: menos de 10 ativaram, ou faltam menos de 10
   PRIMARY KEY (empresa_id, mes)
 );
 
@@ -397,7 +397,10 @@ BEGIN
   IF NOT FOUND THEN RETURN false; END IF;
 
   INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
-  SELECT empresa_id, p_mes, count(*), nullif(greatest(count(*) FILTER (WHERE situacao = 'ativo'), 9), 9)
+  SELECT empresa_id, p_mes, count(*),
+         -- Um grupo pequeno também se deduz por subtração: "118 de 120" mostra que faltam 2.
+         CASE WHEN count(*) FILTER (WHERE situacao = 'ativo') BETWEEN 10 AND count(*) - 10
+              THEN count(*) FILTER (WHERE situacao = 'ativo') END
     FROM colaborador WHERE situacao <> 'desligado' GROUP BY empresa_id HAVING count(*) >= 10;
 
   FOR v_empresa IN SELECT DISTINCT empresa_id FROM cupom WHERE usado_em >= v_inicio AND usado_em < v_fim LOOP

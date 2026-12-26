@@ -23,6 +23,7 @@ A revisão independente encontrou uma falha alta, que a primeira não viu. Ela f
 - A faixa da demonstração não era anunciada como uma área da página por leitores de tela.
 - **Alta:** o RH podia trocar o e-mail de um funcionário por outro, entrar na conta e ver onde a pessoa comprou. Agora o RH só pede a troca, na tela ou na planilha. Ela vale depois que a pessoa entra com o e-mail atual e confirma.
 - **Média:** o foco do teclado se perdia depois de aprovar ou cancelar uma promoção, trocar o código da loja, pausar e validar um cupom.
+- **Média:** o painel mostrava "118 de 120 ativaram", e a diferença revelava um grupo de 2. Agora a adesão some quando faltam menos de 10 pessoas.
 - Sair do Vantaê não cortava o acesso do assistente de IA, que durava até 1 hora.
 - A tela de autorização mostrava o destino antes de conferir se o endereço era autêntico.
 - O banco deixava o Parceiro mudar as lojas de uma promoção já aprovada, embora a tela não oferecesse isso.
@@ -35,7 +36,6 @@ A revisão independente encontrou uma falha alta, que a primeira não viu. Ela f
 | Ponto | Gravidade | O que fazer |
 | --- | --- | --- |
 | Não há limite de pedidos por origem. Dá para pedir códigos para muitos e-mails, ou bloquear a entrada de alguém por 15 minutos errando de propósito | Média | Limitar por origem na hospedagem |
-| O painel mostra "118 de 120 ativaram". A diferença revela um grupo de 2, abaixo do mínimo de 10, embora sem dizer quem são | Média | Decidir se o painel esconde a adesão quando faltam menos de 10 pessoas |
 | Quem perdeu o e-mail atual, ou foi cadastrado com o e-mail errado, não consegue confirmar a troca | Média | Decidir como confirmar a identidade da pessoa nesse caso |
 | Os scripts da página não são restritos por CSP | Baixa | Adotar CSP com nonce |
 | A pessoa não vê nem desliga os assistentes autorizados; o acesso acaba em 1 hora | Baixa | Criar a tela |

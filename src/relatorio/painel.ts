@@ -7,7 +7,7 @@ export type Painel = {
   /** Meses fechados, do mais recente para o mais antigo, como "2026-12". */
   meses: string[];
   mes: string | null;
-  /** Null se a empresa tinha menos de 10 pessoas. `ativos` é null se menos de 10 ativaram a conta. */
+  /** Null se a empresa tinha menos de 10 pessoas. `ativos` é null se menos de 10 ativaram a conta ou se faltam menos de 10. */
   adesao: { elegiveis: number; ativos: number | null } | null;
   linhas: LinhaDoPainel[];
   total: { cupons: number; economia: number };
