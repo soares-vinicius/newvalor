@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { buscarCondicoes, buscarOfertas, type Filtro } from "../../src/ofertas/buscar";
-import { apagarDados, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
+import { apagarDados, BRISA, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
 const INATIVA = "cccccccc-0000-4000-8000-000000000009";
@@ -23,10 +23,10 @@ afterAll(async () => {
   await dono.end();
 });
 
-type Nova = { titulo: string; categoria?: string; cidades?: string[]; marca?: string; mudanca?: string };
+type Nova = { titulo: string; categoria?: string; cidades?: string[]; marca?: string; mudanca?: string; esgotar?: boolean };
 
 /** Cria a promoção já publicada, com uma loja por cidade. "mudanca" altera a linha depois. */
-async function criar({ titulo, categoria = "mercado", cidades = ["Santos"], marca = MARCA, mudanca }: Nova) {
+async function criar({ titulo, categoria = "mercado", cidades = ["Santos"], marca = MARCA, mudanca, esgotar }: Nova) {
   const { rows } = await dono.query<{ id: string }>(
     `INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao)
      VALUES ($1, $2, $3, 10, now() - interval '1 day', now() + interval '1 day', 5, 1, 'publicada') RETURNING id`,
@@ -40,6 +40,12 @@ async function criar({ titulo, categoria = "mercado", cidades = ["Santos"], marc
     [id, marca, cidades],
   );
   if (mudanca) await dono.query(`UPDATE oferta SET ${mudanca} WHERE id = $1`, [id]);
+  if (esgotar) {
+    await dono.query(
+      `INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em) VALUES ($1, $2, $3, 'ESGOTADA', now() + interval '1 day')`,
+      [BRISA.empresa, BRISA.colaborador, id],
+    );
+  }
   return id;
 }
 const titulos = async (filtro: Filtro = {}, contexto = PESSOA_AURORA) =>
@@ -49,7 +55,7 @@ it("só mostra promoção válida, e o RH vê as mesmas que o funcionário", asy
   await criar({ titulo: "Válida", cidades: ["Santos", "santos", "Campinas"] });
   await criar({ titulo: "Vencida", mudanca: "fim = now() - interval '1 second'" });
   await criar({ titulo: "Futura", mudanca: "inicio = now() + interval '1 hour'" });
-  await criar({ titulo: "Esgotada", mudanca: "emitidos = limite_total" });
+  await criar({ titulo: "Esgotada", mudanca: "limite_total = 1", esgotar: true });
   await criar({ titulo: "Pausada", mudanca: "situacao = 'pausada'" });
   await criar({ titulo: "Em análise", mudanca: "situacao = 'em_analise'", cidades: ["Cidade Oculta"] });
   await criar({ titulo: "De marca inativa", marca: INATIVA });
@@ -73,10 +79,12 @@ it("as condições trazem desconto, validade, limite e todas as lojas", async ()
 });
 
 it("promoção que não dá para usar não mostra condições", async () => {
-  for (const mudanca of ["situacao = 'pausada'", "situacao = 'em_analise'", "emitidos = limite_total", "fim = now() - interval '1 second'"]) {
+  for (const mudanca of ["situacao = 'pausada'", "situacao = 'em_analise'", "fim = now() - interval '1 second'"]) {
     const id = await criar({ titulo: mudanca, mudanca });
     expect(await buscarCondicoes(PESSOA_AURORA, id), mudanca).toBeNull();
   }
+  const esgotada = await criar({ titulo: "Esgotada", mudanca: "limite_total = 1", esgotar: true });
+  expect(await buscarCondicoes(PESSOA_AURORA, esgotada)).toBeNull();
   expect(await buscarCondicoes(PESSOA_AURORA, "qualquer coisa")).toBeNull();
 });
 

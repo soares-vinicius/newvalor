@@ -32,7 +32,7 @@ export type Catalogo = {
  */
 const VALIDAS = `
   FROM oferta o JOIN marca m ON m.id = o.marca_id
- WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
+ WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND oferta_tem_cupom(o.id)`;
 
 const COM_FILTRO = `${VALIDAS}
    AND ($1::text IS NULL OR o.categoria = $1)

@@ -98,13 +98,11 @@ CREATE TABLE oferta (
   fim                timestamptz NOT NULL,
   limite_total       int NOT NULL CHECK (limite_total > 0),
   limite_por_pessoa  int NOT NULL CHECK (limite_por_pessoa > 0),
-  emitidos           int NOT NULL DEFAULT 0,
   situacao           situacao_oferta NOT NULL DEFAULT 'em_analise',
   motivo_devolucao   text,
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
   CHECK ((situacao = 'devolvida') = (motivo_devolucao IS NOT NULL)),
   CHECK (fim > inicio),
-  CHECK (emitidos BETWEEN 0 AND limite_total),
   UNIQUE (id, marca_id)
 );
 
@@ -137,6 +135,7 @@ CREATE TABLE cupom (
 );
 -- Dois cliques simultâneos geram um só cupom em aberto.
 CREATE UNIQUE INDEX cupom_um_aberto ON cupom (oferta_id, colaborador_id) WHERE situacao = 'gerado';
+CREATE INDEX cupom_por_oferta ON cupom (oferta_id, situacao, expira_em);
 
 -- Uso e economia que o RH enxerga. O banco recusa grupo com menos de 10 pessoas.
 CREATE TABLE relatorio_mensal (
@@ -262,7 +261,6 @@ CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (tru
 
 GRANT SELECT ON empresa, usuario, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
-GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
 GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
@@ -288,12 +286,27 @@ GRANT INSERT ON registro_auditoria TO vantae_admin;
 
 -- Regras que precisam de uma única transação. Rodam com as permissões de quem chama.
 
+-- Conta para o limite total só o cupom usado ou ainda válido: o que venceu ou foi cancelado sem uso volta.
+-- Roda com o dono das tabelas porque cada pessoa só enxerga os próprios cupons. Devolve só sim ou não.
+-- O minuto a mais cobre o caixa que começou a validar no último instante do prazo.
+CREATE FUNCTION oferta_tem_cupom(p_oferta uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT o.limite_total > (
+    SELECT count(*) FROM cupom c
+     WHERE c.oferta_id = o.id
+       AND (c.situacao = 'usado' OR (c.situacao = 'gerado' AND c.expira_em > now() - interval '1 minute')))
+    FROM oferta o WHERE o.id = p_oferta
+$$;
+REVOKE EXECUTE ON FUNCTION oferta_tem_cupom(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION oferta_tem_cupom(uuid) TO vantae_app;
+
 CREATE FUNCTION gerar_cupom(p_oferta uuid) RETURNS cupom LANGUAGE plpgsql AS $$
 DECLARE
   o oferta; c cupom; quem uuid := ctx_colaborador();
 BEGIN
   -- Trava a oferta: pedidos simultâneos da mesma oferta passam um por vez.
-  SELECT * INTO o FROM oferta WHERE id = p_oferta FOR UPDATE;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_oferta::text, 0));
+  SELECT * INTO o FROM oferta WHERE id = p_oferta;
   IF NOT FOUND OR o.situacao <> 'publicada' OR now() NOT BETWEEN o.inicio AND o.fim THEN
     RAISE EXCEPTION 'oferta_indisponivel';
   END IF;
@@ -311,9 +324,8 @@ BEGIN
        WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'usado') >= o.limite_por_pessoa THEN
     RAISE EXCEPTION 'limite_por_pessoa';
   END IF;
-  IF o.emitidos >= o.limite_total THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
+  IF NOT oferta_tem_cupom(p_oferta) THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
 
-  UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
   INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
   VALUES (ctx_empresa(), quem, p_oferta,
           upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),

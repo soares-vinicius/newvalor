@@ -155,6 +155,8 @@ stateDiagram-v2
   Cancelado --> [*]
 ```
 
+O limite total da promoção conta os cupons usados e os que ainda valem. O cupom que vence ou é cancelado sem uso volta para o limite, e outra pessoa pode gerar. É uma regra provisória.
+
 ## Sequência: gerar e usar um cupom
 
 ```mermaid

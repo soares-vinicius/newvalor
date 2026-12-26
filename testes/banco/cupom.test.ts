@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import type { ContextoColaborador } from "../../src/acesso/contexto";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { gerarCupom, listarCupons, separarCodigo } from "../../src/cupons/cupons";
+import { buscarOfertas } from "../../src/ofertas/buscar";
 import { apagarDados, BRISA, criarDados, MARCA, OFERTA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -46,7 +47,7 @@ it("dez cliques simultâneos geram um só cupom", async () => {
   expect(outros).toEqual([]);
   expect(respostas).toEqual(respostas.map(() => ({ ok: true, cupomId: cupom!.id })));
   expect(cupom).toMatchObject({ titulo: "10% na compra", marca: "Mercado Exemplo", desconto: 10, lojas: ["Centro, Santos"] });
-  expect((await dono.query("SELECT emitidos FROM oferta")).rows).toEqual([{ emitidos: 1 }]);
+  expect((await dono.query("SELECT 1 FROM cupom")).rows).toHaveLength(1);
 });
 
 it("respeita a validade: não gera fora do prazo, e o cupom nunca passa do fim da promoção", async () => {
@@ -78,6 +79,36 @@ it("respeita o limite por pessoa e o total", async () => {
   expect(await recusa()).toBe("limite_por_pessoa");
   await dono.query("UPDATE oferta SET limite_por_pessoa = 5, limite_total = 1");
   expect(await recusa()).toBe("oferta_esgotada");
+});
+
+it("cupom que venceu ou foi cancelado sem uso volta para o limite da promoção", async () => {
+  await dono.query("UPDATE oferta SET limite_total = 1, limite_por_pessoa = 5");
+  const noCatalogo = async () => (await buscarOfertas(DA_BRISA, {})).total;
+  const daBrisa = async () => {
+    const resultado = await gerarCupom(DA_BRISA, OFERTA);
+    return resultado.ok ? null : resultado.motivo;
+  };
+  await gerarCupom(PESSOA, OFERTA);
+  expect([await daBrisa(), await noCatalogo()]).toEqual(["oferta_esgotada", 0]);
+
+  await dono.query("UPDATE cupom SET expira_em = now() - interval '2 minutes'");
+  expect(await noCatalogo()).toBe(1);
+  expect(await daBrisa()).toBeNull();
+  expect([await recusa(), await noCatalogo()]).toEqual(["oferta_esgotada", 0]);
+
+  await dono.query("UPDATE cupom SET situacao = 'cancelado' WHERE situacao = 'gerado'");
+  expect(await noCatalogo()).toBe(1);
+  expect(await recusa()).toBeNull();
+});
+
+it("cupom usado não volta para o limite, nem depois do prazo", async () => {
+  await dono.query("UPDATE oferta SET limite_total = 1, limite_por_pessoa = 5");
+  await gerarCupom(PESSOA, OFERTA);
+  await dono.query(
+    "UPDATE cupom SET situacao = 'usado', usado_em = now(), loja_id = $1, economia_centavos = 100, expira_em = now() - interval '1 day'",
+    [LOJA],
+  );
+  expect(await gerarCupom(DA_BRISA, OFERTA)).toEqual({ ok: false, motivo: "oferta_esgotada" });
 });
 
 it("respeita a cidade: o cupom só vale nas lojas da promoção", async () => {
