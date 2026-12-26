@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rmdir } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
 
 type Mensagem = { para: string; assunto: string; texto: string };
@@ -24,7 +24,26 @@ export async function codigoNovo(email: string, jaHavia: number): Promise<string
   return codigo!;
 }
 
+/**
+ * Só o código mais recente vale. Sem esta fila, dois testes simultâneos com o mesmo e-mail anulariam o código um do outro.
+ * O Playwright apaga test-results no início, então uma fila abandonada não passa para a próxima execução.
+ */
+export async function naVezDe(email: string, executar: () => Promise<void>) {
+  const vez = `test-results/entrada-${email}`;
+  await mkdir("test-results", { recursive: true });
+  await expect(() => mkdir(vez)).toPass({ timeout: 20_000, intervals: [50] });
+  try {
+    await executar();
+  } finally {
+    await rmdir(vez);
+  }
+}
+
 export async function entrar(page: Page, email: string) {
+  await naVezDe(email, () => pedirEUsarCodigo(page, email));
+}
+
+async function pedirEUsarCodigo(page: Page, email: string) {
   const jaHavia = (await mensagensPara(email)).length;
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill(email);
