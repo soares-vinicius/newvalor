@@ -1,10 +1,10 @@
 # Revisão de segurança e acessibilidade
 
-Data: 26/12/2026. Feita por quem escreveu o código (Claude), então **não é a revisão independente** que a VT-20 pede. Falta uma pessoa, ou um agente em sessão nova, conferir.
+Data: 26/12/2026. Foram duas passadas: uma de quem escreveu o código (Claude) e uma independente, feita por outro agente (também Claude) em sessão nova e só em ambiente local. Nenhuma pessoa revisou ainda.
 
 ## Resultado
 
-Nenhuma falha alta encontrada.
+A revisão independente encontrou uma falha alta, que a primeira não viu. Ela foi corrigida, e nenhuma falha alta conhecida ficou aberta. Não foi encontrado vazamento entre empresas.
 
 | O que foi conferido | Resultado |
 | --- | --- |
@@ -21,6 +21,13 @@ Nenhuma falha alta encontrada.
 
 - O campo de data não mostrava o contorno de foco.
 - A faixa da demonstração não era anunciada como uma área da página por leitores de tela.
+- **Alta:** o RH podia trocar o e-mail de um funcionário por outro, entrar na conta e ver onde a pessoa comprou. Agora a troca é recusada para quem já tem acesso, na tela e na planilha.
+- **Média:** o foco do teclado se perdia depois de aprovar ou cancelar uma promoção, trocar o código da loja, pausar e validar um cupom.
+- Sair do Vantaê não cortava o acesso do assistente de IA, que durava até 1 hora.
+- A tela de autorização mostrava o destino antes de conferir se o endereço era autêntico.
+- O banco deixava o Parceiro mudar as lojas de uma promoção já aprovada, embora a tela não oferecesse isso.
+- Um caractere inválido em buscas e endereços causava erro 500.
+- Em tela de 320 px, a página inteira do painel rolava de lado.
 - Faltavam as proteções `nosniff`, `base-uri` e `object-src`, e o servidor anunciava a tecnologia usada.
 
 ## Resolver antes do uso real
@@ -29,10 +36,11 @@ Nenhuma falha alta encontrada.
 | --- | --- | --- |
 | Não há limite de pedidos por origem. Dá para pedir códigos para muitos e-mails, ou bloquear a entrada de alguém por 15 minutos errando de propósito | Média | Limitar por origem na hospedagem |
 | O painel mostra "118 de 120 ativaram". A diferença revela um grupo de 2, abaixo do mínimo de 10, embora sem dizer quem são | Média | Decidir se o painel esconde a adesão quando faltam menos de 10 pessoas |
+| Quem já tem acesso e perdeu o e-mail antigo não consegue trocá-lo | Média | Decidir como confirmar a troca com a própria pessoa |
 | Os scripts da página não são restritos por CSP | Baixa | Adotar CSP com nonce |
 | A pessoa não vê nem desliga os assistentes autorizados; o acesso acaba em 1 hora | Baixa | Criar a tela |
 | O texto dos termos não passou por revisão jurídica | Fora do código | Revisar com advogado |
 
 ## O que esta revisão não cobre
 
-Teste de invasão, leitor de tela com pessoas reais, zoom de 400% e a configuração das contas da Vercel e do Neon.
+Teste de invasão, leitor de tela com pessoas reais, zoom de 400% em todas as telas e a configuração das contas da Vercel e do Neon.

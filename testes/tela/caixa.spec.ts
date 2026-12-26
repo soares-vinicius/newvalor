@@ -27,6 +27,7 @@ test("do cupom gerado ao desconto no caixa", async ({ browser, page: caixa }) =>
   await caixa.getByLabel("Valor da compra").press("Enter");
   const aceito = caixa.getByRole("status");
   await expect(aceito).toContainText("Cupom aceito");
+  await expect(caixa.getByRole("heading", { name: "Cupom aceito" })).toBeFocused();
   await expect(aceito).toContainText("Economia declarada");
   await expect(aceito).toContainText(/R\$\s12,73/);
   await expect(aceito).toContainText(/R\$\s72,17/);

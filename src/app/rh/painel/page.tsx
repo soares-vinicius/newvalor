@@ -51,26 +51,28 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
             <p className={estilos.nota}>
               {total.cupons.toLocaleString("pt-BR")} cupons usados. As lojas informam os valores, que não são conferidos com a nota.
             </p>
-            <table className={estilos.tabela}>
-              <thead>
-                <tr>
-                  <th scope="col">Categoria</th>
-                  <th scope="col">Pessoas</th>
-                  <th scope="col">Cupons</th>
-                  <th scope="col">Economia</th>
-                </tr>
-              </thead>
-              <tbody>
-                {linhas.map(({ categoria, pessoas, cupons, economia }) => (
-                  <tr key={categoria}>
-                    <th scope="row">{nomeDaCategoria(categoria)}</th>
-                    <td>{pessoas.toLocaleString("pt-BR")}</td>
-                    <td>{cupons.toLocaleString("pt-BR")}</td>
-                    <td>{formatarCentavos(economia)}</td>
+            <div role="region" aria-label="Economia por categoria" tabIndex={0} className={estilos.rolagem}>
+              <table className={estilos.tabela}>
+                <thead>
+                  <tr>
+                    <th scope="col">Categoria</th>
+                    <th scope="col">Pessoas</th>
+                    <th scope="col">Cupons</th>
+                    <th scope="col">Economia</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {linhas.map(({ categoria, pessoas, cupons, economia }) => (
+                    <tr key={categoria}>
+                      <th scope="row">{nomeDaCategoria(categoria)}</th>
+                      <td>{pessoas.toLocaleString("pt-BR")}</td>
+                      <td>{cupons.toLocaleString("pt-BR")}</td>
+                      <td>{formatarCentavos(economia)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <p className={estilos.nota}>
               Cada linha reúne pelo menos 10 pessoas. Categorias com menos gente são somadas em “Demais categorias”. Uma pessoa
               pode aparecer em mais de uma linha.

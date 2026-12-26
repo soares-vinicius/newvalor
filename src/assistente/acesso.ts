@@ -18,6 +18,12 @@ export async function conferirAcesso(token: string): Promise<AuthInfo> {
     if (erro instanceof Error && "statusCode" in erro && Number(erro.statusCode) < 500) throw recusar();
     throw erro;
   });
+  // "Sair", o desligamento e a troca de e-mail apagam a sessão em que a pessoa autorizou, e o acesso cai junto.
+  const { rowCount } = await conexoesDaEntrada().query(
+    "SELECT 1 FROM sessao WHERE id::text = $1 AND usuario_id::text = $2 AND expira_em > now()",
+    [dados.sid ?? null, dados.sub ?? null],
+  );
+  if (!rowCount) throw recusar();
   const contexto = dados.sub ? await buscarContexto(conexoesDaEntrada(), dados.sub) : null;
   // Desligamento, suspensão da empresa e troca de papel valem na hora.
   if (contexto?.papel !== "rh" && !(contexto?.papel === "colaborador" && contexto.termosAceitos)) throw recusar();

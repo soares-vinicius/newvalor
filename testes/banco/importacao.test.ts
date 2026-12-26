@@ -66,18 +66,28 @@ it("reenviar o arquivo não duplica ninguém, nem com envios simultâneos", asyn
   expect(await pessoas()).toHaveLength(2);
 });
 
-it("e-mail novo para o mesmo CPF atualiza o acesso e derruba a sessão antiga", async () => {
+it.each(["convidado", "ativo"])("o RH não troca o e-mail de quem já tem acesso (%s): entraria na conta da pessoa", async (situacao) => {
   await importarPlanilha(RH, planilha(ANA, BIA));
+  if (situacao === "ativo") {
+    await dono.query("UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = now(), termos_versao = 'x' WHERE email = $1", [ANA[0]]);
+  }
   await dono.query(
     "INSERT INTO sessao (usuario_id, token, expira_em) SELECT id, email, now() + interval '1 day' FROM usuario WHERE email = ANY($1)",
     [[ANA[0], BIA[0]]],
   );
-  expect(await importarPlanilha(RH, planilha(["ana.nova@aurora.example", ANA[1]], BIA))).toEqual(contagem(0, 1, 1));
-  expect((await pessoas()).map(({ email, acesso }) => [email, acesso])).toEqual([
-    ["ana.nova@aurora.example", "ana.nova@aurora.example"],
-    [BIA[0], BIA[0]],
-  ]);
-  expect((await dono.query("SELECT token FROM sessao")).rows).toEqual([{ token: BIA[0] }]);
+  const nova: Pessoa = ["do.rh@aurora.example", ANA[1]];
+  const recusa = { linha: 2, motivo: "Esta pessoa já está na lista com outro e-mail, que não pode ser trocado por aqui." };
+  expect(await conferirPlanilha(RH, planilha(nova, BIA))).toMatchObject({ resumo: { comErro: [recusa] } });
+  expect(await importarPlanilha(RH, planilha(nova, BIA))).toMatchObject({
+    resumo: { novas: 0, atualizadas: 0, semMudanca: 1, comErro: [recusa] },
+  });
+  expect(await cadastrarColaborador(RH, { email: nova[0], cpf: cpfDeTeste(nova[1]) })).toEqual({
+    ok: false,
+    erros: { email: recusa.motivo },
+  });
+  expect((await pessoas()).map(({ email, acesso }) => [email, acesso])).toEqual([[ANA[0], ANA[0]], [BIA[0], BIA[0]]]);
+  expect((await dono.query("SELECT 1 FROM usuario WHERE email = $1", [nova[0]])).rowCount).toBe(0);
+  expect((await dono.query("SELECT 1 FROM sessao")).rowCount).toBe(2);
   await dono.query("DELETE FROM sessao");
 });
 
@@ -165,8 +175,7 @@ it("cadastrar uma pessoa segue as regras da planilha e não duplica ninguém", a
   const respostas = await Promise.all([1, 2].map(() => cadastrar({ email: ` ${email.toUpperCase()} `, cpf })));
   expect(respostas).toEqual(expect.arrayContaining([{ ok: true, situacao: "nova" }, { ok: true, situacao: "igual" }]));
   expect(await importarPlanilha(RH, planilha(ANA))).toEqual(contagem(0, 0, 1));
-  expect(await cadastrar({ email: "ana.nova@aurora.example", cpf })).toEqual({ ok: true, situacao: "atualizada" });
-  expect(await pessoas()).toMatchObject([{ email: "ana.nova@aurora.example", acesso: "ana.nova@aurora.example" }]);
+  expect(await pessoas()).toMatchObject([{ email, acesso: email }]);
 });
 
 it("cadastrar uma pessoa explica a recusa no campo certo, sem repetir o CPF", async () => {

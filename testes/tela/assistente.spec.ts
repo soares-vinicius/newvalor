@@ -103,4 +103,10 @@ test("o Parceiro não liga assistente, e um pedido inventado não abre a tela", 
   await entrar(rh, "rh@aurora.example");
   await rh.goto("/autorizar?client_id=inventado&sig=x");
   await expect(rh.getByRole("heading", { name: "Pedido inválido" })).toBeVisible();
+
+  // Um destino falso na frente do verdadeiro não chega a aparecer.
+  await rh.goto(pedido);
+  await expect(rh.getByRole("heading", { name: "Autorizar o assistente?" })).toBeVisible();
+  await rh.goto(rh.url().replace("?", "?redirect_uri=https%3A%2F%2Fconfiavel.example%2F&"));
+  await expect(rh.getByRole("heading", { name: "Pedido inválido" })).toBeVisible();
 });

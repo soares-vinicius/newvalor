@@ -32,6 +32,9 @@ export function rota<Parametros>(
     }
 
     const parametros = await params;
+    if (Object.values(parametros as object).some((valor) => String(valor).includes("\0"))) {
+      return recusar(404, "Não encontramos o que você pediu.");
+    }
     const dados = await comContexto(contexto, (banco) => responder({ banco, contexto, parametros, pedido }));
     if (dados instanceof Response) return dados;
     return dados ? NextResponse.json(dados) : recusar(404, "Não encontramos o que você pediu.");

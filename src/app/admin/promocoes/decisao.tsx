@@ -1,17 +1,27 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { decidir } from "./acoes";
+import { decidir, type EstadoDaDecisao } from "./acoes";
+import { useAnunciar } from "./fila";
 import estilos from "./promocoes.module.css";
 
 type Props = { ofertaId: string; envio: number; titulo: string; vencida: boolean };
 
 export function Decisao({ ofertaId, envio, titulo, vencida }: Props) {
-  const [estado, enviar, enviando] = useActionState(decidir, null);
+  const anunciar = useAnunciar();
+  const [estado, enviar, enviando] = useActionState(async (anterior: EstadoDaDecisao, formulario: FormData) => {
+    const novo = await decidir(anterior, formulario);
+    if (novo?.feito) anunciar(`Promoção ${novo.feito}: ${titulo}`);
+    return novo;
+  }, null);
   const [devolvendo, setDevolvendo] = useState(false);
   const motivo = useRef<HTMLTextAreaElement>(null);
+  const devolver = useRef<HTMLButtonElement>(null);
+  const cancelou = useRef(false);
   useEffect(() => {
     if (devolvendo) motivo.current?.focus();
+    else if (cancelou.current) devolver.current?.focus();
+    cancelou.current = false;
   }, [devolvendo, estado]);
 
   return (
@@ -44,7 +54,14 @@ export function Decisao({ ofertaId, envio, titulo, vencida }: Props) {
             <button className="botao" disabled={enviando}>
               {enviando ? "Aguarde…" : "Devolver"}
             </button>
-            <button type="button" className="botao-de-texto" onClick={() => setDevolvendo(false)}>
+            <button
+              type="button"
+              className="botao-de-texto"
+              onClick={() => {
+                cancelou.current = true;
+                setDevolvendo(false);
+              }}
+            >
               Cancelar
             </button>
           </div>
@@ -57,6 +74,7 @@ export function Decisao({ ofertaId, envio, titulo, vencida }: Props) {
             </button>
           )}
           <button
+            ref={devolver}
             type="button"
             className="botao botao-secundario"
             aria-label={`Devolver: ${titulo}`}

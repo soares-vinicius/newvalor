@@ -35,9 +35,13 @@ test("a equipe convida o Parceiro, ele cadastra uma loja, e inativar a marca cor
 
   const trocar = parceiro.getByRole("button", { name: "Trocar código da loja Centro" });
   await trocar.press("Enter");
+  await parceiro.getByRole("button", { name: "Manter o atual" }).press("Enter");
+  await expect(trocar).toBeFocused();
+  await trocar.press("Enter");
   await parceiro.keyboard.press("Enter");
   // Sobra um só código na tela, e não é o antigo.
   await expect(parceiro.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)).not.toHaveText(codigo);
+  await expect(parceiro.getByRole("listitem").getByRole("status")).toBeFocused();
 
   await parceiro.reload();
   await expect(parceiro.getByRole("heading", { name: "Centro" })).toBeVisible();

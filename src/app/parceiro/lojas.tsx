@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Campos } from "@/app/campos";
 import type { Loja } from "@/lojas/lojas";
 import { cadastrar, novoCodigo, type EstadoDaLoja } from "./acoes";
@@ -59,6 +59,17 @@ function Codigo({ loja, codigo }: { loja: string; codigo: string }) {
 function ItemDaLoja({ loja, aoTrocar }: { loja: Loja; aoTrocar: () => void }) {
   const [estado, enviar, enviando] = useActionState(novoCodigo, null);
   const [confirmando, setConfirmando] = useState(false);
+  const trocar = useRef<HTMLButtonElement>(null);
+  const resultado = useRef<HTMLDivElement>(null);
+  const manteve = useRef(false);
+  // O botão usado some da tela; o foco vai para o resultado, ou volta para onde a pessoa estava.
+  useEffect(() => {
+    if (estado) resultado.current?.focus();
+  }, [estado]);
+  useEffect(() => {
+    if (!confirmando && manteve.current) trocar.current?.focus();
+    manteve.current = false;
+  }, [confirmando]);
   return (
     <li>
       <h3>{loja.nome}</h3>
@@ -77,12 +88,17 @@ function ItemDaLoja({ loja, aoTrocar }: { loja: Loja; aoTrocar: () => void }) {
           <button className="botao" autoFocus>
             Gerar novo código
           </button>
-          <button type="button" className="botao-de-texto" onClick={() => setConfirmando(false)}>
+          <button type="button" className="botao-de-texto" onClick={() => {
+              manteve.current = true;
+              setConfirmando(false);
+            }}
+          >
             Manter o atual
           </button>
         </form>
       ) : (
         <button
+          ref={trocar}
           className="botao-de-texto"
           disabled={enviando}
           aria-label={`Trocar código da loja ${loja.nome}`}
@@ -91,7 +107,7 @@ function ItemDaLoja({ loja, aoTrocar }: { loja: Loja; aoTrocar: () => void }) {
           {enviando ? "Aguarde…" : "Trocar código"}
         </button>
       )}
-      <div role="status">
+      <div ref={resultado} role="status" tabIndex={-1}>
         {estado?.codigo && !confirmando && <Codigo loja={loja.nome} codigo={estado.codigo} />}
         {estado?.codigo === null && <p className="erro">Não foi possível trocar. Atualize a página e tente de novo.</p>}
       </div>

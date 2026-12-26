@@ -71,6 +71,7 @@ it("a lista traz só a própria empresa, busca por parte do e-mail e não revela
     pessoas: [{ id: AURORA.colaborador, email: "pessoa@aurora.example", desligada: false }],
   });
   expect((await listarColaboradores(RH, " PESSOA@ ")).total).toBe(1);
+  expect((await listarColaboradores(RH, "pessoa@\0")).total).toBe(1);
   for (const busca of ["brisa", "%", "_"]) expect((await listarColaboradores(RH, busca)).total).toBe(0);
 });
 

@@ -6,6 +6,7 @@ import { ResumoDaPromocao } from "@/app/resumo-da-promocao";
 import { listarEmAnalise } from "@/ofertas/aprovacao";
 import comuns from "../marcas/marcas.module.css";
 import { Decisao } from "./decisao";
+import { Fila } from "./fila";
 
 export const metadata: Metadata = { title: "Promoções para aprovar" };
 
@@ -16,17 +17,19 @@ export default async function PaginaDeAprovacao() {
       <Cabecalho />
       <NavegacaoDaEquipe atual="promocoes" />
       <h1>Promoções para aprovar</h1>
-      {ofertas.length === 0 && <p>Nenhuma promoção esperando.</p>}
-      <ul className={comuns.lista}>
-        {ofertas.map((oferta) => (
-          <li key={oferta.id}>
-            <h2>{oferta.titulo}</h2>
-            <p>{oferta.marca}</p>
-            <ResumoDaPromocao oferta={oferta} />
-            <Decisao ofertaId={oferta.id} envio={oferta.envio} titulo={oferta.titulo} vencida={oferta.vencida} />
-          </li>
-        ))}
-      </ul>
+      <Fila>
+        {ofertas.length === 0 && <p>Nenhuma promoção esperando.</p>}
+        <ul className={comuns.lista}>
+          {ofertas.map((oferta) => (
+            <li key={oferta.id}>
+              <h2>{oferta.titulo}</h2>
+              <p>{oferta.marca}</p>
+              <ResumoDaPromocao oferta={oferta} />
+              <Decisao ofertaId={oferta.id} envio={oferta.envio} titulo={oferta.titulo} vencida={oferta.vencida} />
+            </li>
+          ))}
+        </ul>
+      </Fila>
     </main>
   );
 }
