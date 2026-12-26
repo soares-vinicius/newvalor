@@ -1,11 +1,11 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import type { ContextoColaborador } from "../../src/acesso/contexto";
-import { encerrarBanco } from "../../src/banco/conexao";
-import { gerarCupom, listarCupons, separarCodigo } from "../../src/cupons/cupons";
+import { comContexto, encerrarBanco } from "../../src/banco/conexao";
+import { gerarCupom, listarCupons, listarUsos, separarCodigo } from "../../src/cupons/cupons";
 import { encerrarCaixa, validarCupom } from "../../src/cupons/validar";
 import { protegerCodigo } from "../../src/lojas/codigo";
-import { apagarDados, criarDados, MARCA, OFERTA, PESSOA_AURORA } from "./dados";
+import { apagarDados, BRISA, criarDados, MARCA, OFERTA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
 const PESSOA = PESSOA_AURORA as ContextoColaborador;
@@ -101,6 +101,31 @@ it("um cupom aceito zera a contagem de erros", async () => {
   await validarCupom(LOJA, cupom, 1000);
   await validarCupom(LOJA, "000000000009", 1000);
   expect(await validarCupom(LOJA, cupom, 1000)).toMatchObject({ motivo: "cupom_usado" });
+});
+
+it("a economia da pessoa soma só cupons usados e confere com o que o caixa registrou", async () => {
+  expect(await listarUsos(PESSOA)).toEqual({ usos: [], total: 0 }); // o cupom aberto não conta
+  await dono.query("UPDATE oferta SET limite_por_pessoa = 5");
+  const economias: number[] = [];
+  for (const compra of [8499, 1000]) {
+    const { codigo } = (await listarCupons(PESSOA))[0]!;
+    const validacao = await validarCupom(LOJA, codigo, compra);
+    if (validacao.ok) economias.unshift(validacao.economia);
+    await gerarCupom(PESSOA, OFERTA);
+  }
+  await dono.query("UPDATE cupom SET situacao = 'cancelado' WHERE situacao = 'gerado'");
+  await dono.query("UPDATE oferta SET situacao = 'pausada'"); // o histórico continua completo
+
+  const { usos, total } = await listarUsos(PESSOA);
+  expect(usos.map(({ economia }) => economia)).toEqual(economias);
+  expect(usos[0]).toMatchObject({ titulo: "10% na compra", marca: "Mercado Exemplo", loja: "Centro, Santos" });
+  const registro = await dono.query("SELECT sum(economia_centavos)::int AS soma FROM cupom WHERE situacao = 'usado'");
+  expect(total).toBe(registro.rows[0].soma);
+  expect(total).toBe(949);
+
+  const outra = { ...PESSOA, usuarioId: BRISA.colaborador, colaboradorId: BRISA.colaborador, empresaId: BRISA.empresa };
+  expect((await listarUsos(outra)).usos).toEqual([]);
+  expect((await comContexto(RH_AURORA, (banco) => banco.query("SELECT * FROM meus_usos()"))).rows).toEqual([]);
 });
 
 it("a conexão do caixa não lê pessoas nem empresas", async () => {

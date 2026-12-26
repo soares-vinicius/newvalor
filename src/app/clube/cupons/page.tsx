@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
-import { formatarDataEHora } from "@/comum/formatar";
-import { listarCupons, separarCodigo } from "@/cupons/cupons";
+import { formatarCentavos, formatarData, formatarDataEHora } from "@/comum/formatar";
+import { listarCupons, listarUsos, separarCodigo } from "@/cupons/cupons";
 import estilos from "./cupons.module.css";
 
 export const metadata: Metadata = { title: "Meus cupons" };
 
 export default async function PaginaDeCupons() {
-  const cupons = await listarCupons(await exigirPapel("colaborador"));
+  const contexto = await exigirPapel("colaborador");
+  const [cupons, { usos, total }] = await Promise.all([listarCupons(contexto), listarUsos(contexto)]);
   return (
     <main className={estilos.pagina}>
       <Cabecalho />
@@ -35,6 +36,29 @@ export default async function PaginaDeCupons() {
           </li>
         ))}
       </ul>
+      <section className={estilos.economia} aria-labelledby="economia">
+        <h2 id="economia">Quanto você economizou</h2>
+        <p className={estilos.total}>{formatarCentavos(total)}</p>
+        <p className={estilos.nota}>
+          {usos.length === 0
+            ? "O valor aparece aqui depois que você usar um cupom."
+            : "Soma dos cupons usados, com os valores que as lojas informaram."}
+        </p>
+        <ul className={estilos.usos}>
+          {usos.map(({ id, usadoEm, titulo, marca, loja, economia }) => (
+            <li key={id}>
+              <div>
+                <h3>{titulo}</h3>
+                <p>{marca}</p>
+                <p className={estilos.nota}>
+                  {loja}, em {formatarData(usadoEm)}
+                </p>
+              </div>
+              <p className={estilos.valor}>{formatarCentavos(economia)}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
       <Link href="/clube">Ver promoções</Link>
     </main>
   );
