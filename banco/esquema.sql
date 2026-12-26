@@ -313,8 +313,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
      AND c.situacao = 'gerado' AND c.expira_em > now()
    ORDER BY c.expira_em, c.id
 $$;
-REVOKE EXECUTE ON FUNCTION meus_cupons() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION meus_cupons() TO vantae_app;
+-- Histórico da pessoa. Pelo mesmo motivo de meus_cupons, roda com o dono das tabelas.
+CREATE FUNCTION meus_usos()
+RETURNS TABLE (id uuid, usado_em timestamptz, titulo text, marca text, loja text, economia_centavos int)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT c.id, c.usado_em, o.titulo, m.nome, l.nome || ', ' || l.cidade, c.economia_centavos
+    FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id JOIN loja l ON l.id = c.loja_id
+   WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
+     AND c.situacao = 'usado'
+   ORDER BY c.usado_em DESC, c.id
+$$;
+REVOKE EXECUTE ON FUNCTION meus_cupons(), meus_usos() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION meus_cupons(), meus_usos() TO vantae_app;
 
 -- A aplicação confere antes o código do atendente e limita as tentativas.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)

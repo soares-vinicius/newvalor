@@ -42,5 +42,8 @@ test("do cupom gerado ao desconto no caixa", async ({ browser, page: caixa }) =>
   await expect(caixa.getByText("Cupom aceito")).toHaveCount(0);
 
   await ana.reload();
-  await expect(doAlmoco).toHaveCount(0);
+  const economia = ana.getByRole("region", { name: "Quanto você economizou" });
+  await expect(economia.getByRole("listitem").filter({ hasText: "15% no almoço" })).toContainText(/R\$\s12,73/);
+  await expect(ana.getByText(codigoDoCupom)).toHaveCount(0);
+  await semRolagemLateral(ana);
 });
