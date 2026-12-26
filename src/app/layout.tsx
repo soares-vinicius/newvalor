@@ -16,9 +16,9 @@ export default function LayoutRaiz({ children }: { children: ReactNode }) {
     <html lang="pt-BR">
       <body>
         {emDemonstracao() && (
-          <p className="faixa-da-demonstracao">
+          <aside aria-label="Aviso" className="faixa-da-demonstracao">
             Demonstração com dados fictícios. Não digite CPF, e-mail ou outro dado real. Nenhum e-mail é enviado.
-          </p>
+          </aside>
         )}
         {children}
       </body>

@@ -28,7 +28,9 @@ p {
   margin: 0;
 }
 
-:focus-visible {
+:focus-visible,
+/* O campo de data tem partes internas, e o foco fica nelas. */
+input[type="date"]:focus-within {
   outline: 3px solid var(--destaque);
   outline-offset: 2px;
 }
