@@ -1,29 +1,31 @@
 import { expect, test } from "@playwright/test";
-import { codigoNovo, mensagensPara, semRolagemLateral } from "./apoio";
+import { codigoNovo, mensagensPara, naVezDe, semRolagemLateral } from "./apoio";
 
 test("a pessoa entra e sai usando só o teclado", async ({ page }) => {
-  const jaHavia = (await mensagensPara("ana@aurora.example")).length;
-  await page.goto("/entrar");
-  await semRolagemLateral(page);
-  await page.keyboard.press("Tab"); // nome do produto
-  await page.keyboard.press("Tab");
-  await expect(page.getByLabel("E-mail")).toBeFocused();
-  await page.keyboard.type("ana@aurora.example");
-  await page.keyboard.press("Enter");
+  await naVezDe("ana@aurora.example", async () => {
+    const jaHavia = (await mensagensPara("ana@aurora.example")).length;
+    await page.goto("/entrar");
+    await semRolagemLateral(page);
+    await page.keyboard.press("Tab"); // nome do produto
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("E-mail")).toBeFocused();
+    await page.keyboard.type("ana@aurora.example");
+    await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("heading", { name: "Digite o código" })).toBeVisible();
-  await expect(page.getByLabel("Código")).toBeFocused();
-  await semRolagemLateral(page);
+    await expect(page.getByRole("heading", { name: "Digite o código" })).toBeVisible();
+    await expect(page.getByLabel("Código")).toBeFocused();
+    await semRolagemLateral(page);
 
-  await page.keyboard.type("12");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("O código não confere");
-  await expect(page.getByLabel("Código")).toBeFocused();
+    await page.keyboard.type("12");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toContainText("O código não confere");
+    await expect(page.getByLabel("Código")).toBeFocused();
 
-  await page.getByLabel("Código").fill(await codigoNovo("ana@aurora.example", jaHavia));
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("Você entrou pela Empresa Aurora")).toBeVisible();
-  await semRolagemLateral(page);
+    await page.getByLabel("Código").fill(await codigoNovo("ana@aurora.example", jaHavia));
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Você entrou pela Empresa Aurora")).toBeVisible();
+    await semRolagemLateral(page);
+  });
 
   await page.goto("/entrar");
   await expect(page).toHaveURL(/\/clube$/);
