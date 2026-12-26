@@ -49,6 +49,7 @@ igual "RH da empresa A não vê pessoas da empresa B" 0 "$(como rh $A '' "SELECT
 confere "RH da empresa A não grava pessoa na empresa B" "row-level security" "$(como rh $A '' "INSERT INTO colaborador (empresa_id,email,cpf_hmac) VALUES ('$B','x@x.example','\x09')")"
 igual "RH lê o relatório só da própria empresa" "12" "$(como rh $A '' "SELECT pessoas FROM relatorio_mensal")"
 confere "o banco recusa grupo com menos de 10 pessoas" "relatorio_mensal_pessoas_check" "$(q -c "INSERT INTO relatorio_mensal VALUES ('$A','2026-12-01','casa',9,9,1)" 2>&1 || true)"
+confere "o banco recusa adesão em que faltam menos de 10 pessoas" "adesao_mensal_check" "$(q -c "INSERT INTO adesao_mensal VALUES ('$A','2026-12-01',120,118)" 2>&1 || true)"
 
 for i in $(seq 20); do como colaborador $A $PA "SELECT (gerar_cupom('$O')).codigo" >"$TMP/g$i" & done; wait
 igual "20 cliques simultâneos geram 1 cupom" 1 "$(q -c "SELECT count(*) FROM cupom WHERE oferta_id='$O'")"

@@ -16,7 +16,7 @@ export async function montarRelatorio(banco: PoolClient, mes: string): Promise<s
     [`Relatório ${NOME_PRODUTO}`, formatarMes(mes)],
     ["Empresa", rows[0]?.nome ?? ""],
     ["Pessoas cadastradas", adesao?.elegiveis ?? "menos de 10"],
-    ["Contas ativadas", adesao?.ativos ?? "menos de 10"],
+    ["Contas ativadas", adesao ? (adesao.ativos ?? "não mostrado, para proteger grupos com menos de 10 pessoas") : "menos de 10"],
     [],
     ["Uma pessoa pode aparecer em mais de uma categoria."],
     ["Categoria", "Pessoas", "Cupons usados", "Economia declarada em reais"],
