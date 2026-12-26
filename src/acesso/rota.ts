@@ -15,6 +15,7 @@ const recusar = (status: number, erro: string) => NextResponse.json({ erro }, { 
 
 /**
  * Toda rota passa por aqui: confere a sessão e o papel e só entrega o banco já preso à empresa.
+ * Um objeto vira JSON; um arquivo vem pronto, como Response.
  * Devolver null vira 404, igual para "não existe" e "é de outra empresa".
  */
 export function rota<Parametros>(
@@ -32,6 +33,7 @@ export function rota<Parametros>(
 
     const parametros = await params;
     const dados = await comContexto(contexto, (banco) => responder({ banco, contexto, parametros, pedido }));
+    if (dados instanceof Response) return dados;
     return dados ? NextResponse.json(dados) : recusar(404, "Não encontramos o que você pediu.");
   };
 }

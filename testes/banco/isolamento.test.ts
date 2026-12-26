@@ -27,6 +27,7 @@ beforeAll(async () => {
   process.env.BANCO_CONEXOES = "1"; // força a reutilizar a mesma conexão entre empresas
   await dono.connect();
   await criarDados(dono);
+  await dono.query("INSERT INTO adesao_mensal VALUES ($1, '2026-10-01', 50, 20)", [BRISA.empresa]);
 });
 
 afterAll(async () => {
@@ -116,6 +117,10 @@ const ROTAS: Record<string, { proprio: Record<string, string>; alheio: Record<st
   "api/empresas/[empresaId]": {
     proprio: { empresaId: AURORA.empresa },
     alheio: { empresaId: BRISA.empresa },
+  },
+  "api/relatorio/[mes]": {
+    proprio: { mes: "2026-12" },
+    alheio: { mes: "2026-10" }, // só a Brisa tem este mês
   },
 };
 

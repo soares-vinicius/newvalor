@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import type { ContextoRh } from "../../src/acesso/contexto";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { buscarPainel } from "../../src/relatorio/painel";
+import { montarRelatorio } from "../../src/relatorio/arquivo";
 import { apagarDados, AURORA, BRISA, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -139,6 +140,28 @@ it("mês fechado não muda, nem fechando de novo; mês aberto não fecha", async
   // Mês aberto ou inventado no endereço mostra o último fechado.
   expect((await buscarPainel(RH, "2099-01")).mes).toBe("2026-11");
   expect((await buscarPainel(RH, "x'; --")).mes).toBe("2026-11");
+});
+
+it("o arquivo traz os mesmos números do painel e só existe para mês fechado", async () => {
+  await criarPessoas(AURORA.empresa, 30, 24);
+  await usar("mercado", 1, 12);
+  await usar("lazer", 5, 24);
+  await fechar();
+  const painel = await buscarPainel(RH, "2026-11");
+  const arquivo = await comContexto(RH, (banco) => montarRelatorio(banco, "2026-11"));
+  const numeros = arquivo!.split("\r\n").slice(7, -3).map((linha) => linha.split(";"));
+  expect(numeros).toEqual(
+    painel.linhas.map(({ categoria, pessoas, cupons, economia }) => [
+      { mercado: "Mercado", lazer: "Lazer" }[categoria],
+      String(pessoas),
+      String(cupons),
+      (economia / 100).toFixed(2).replace(".", ","),
+    ]),
+  );
+  expect(arquivo).toContain("Total;;32;32,00");
+  for (const mes of ["2026-12", "2026-10", "abc", ""]) {
+    expect(await comContexto(RH, (banco) => montarRelatorio(banco, mes))).toBeNull();
+  }
 });
 
 it("cada RH vê só a própria empresa, e o funcionário e o próprio RH não alcançam outra coisa", async () => {

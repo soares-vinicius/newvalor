@@ -78,6 +78,12 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
           </>
         )}
       </section>
+      <p>
+        <a href={`/api/relatorio/${mes}`} download className="botao">
+          Baixar relatório de {formatarMes(mes)}
+        </a>
+      </p>
+      <p className={estilos.formato}>Arquivo CSV, que abre no Excel e no Google Planilhas.</p>
     </>
   );
 }

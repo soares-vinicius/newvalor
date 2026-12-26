@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { entrar, semRolagemLateral } from "./apoio";
 
@@ -9,6 +10,16 @@ test("o RH vê os números gerais do último mês fechado e troca de mês pelo t
   await expect(page.getByText(/^R\$\s3\.411,80$/)).toBeVisible();
   await expect(page.getByRole("row", { name: /Demais categorias/ })).toContainText("19");
   await semRolagemLateral(page);
+
+  const [arquivo] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: /^Baixar relatório de / }).press("Enter"),
+  ]);
+  expect(arquivo.suggestedFilename()).toMatch(/^relatorio-\d{4}-\d{2}\.csv$/);
+  const conteudo = await readFile(await arquivo.path(), "utf8");
+  expect(conteudo).toContain("Contas ativadas;78");
+  expect(conteudo).toContain("Alimentação;52;131;1683,50");
+  expect(conteudo).toContain("Total;;204;3411,80");
 
   const meses = page.getByRole("navigation", { name: "Meses fechados" }).getByRole("link");
   await expect(meses).toHaveCount(2);

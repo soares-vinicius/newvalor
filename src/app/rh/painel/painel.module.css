@@ -18,7 +18,7 @@
   margin: 2rem 0;
 }
 
-.pagina a {
+.pagina a:not(:global(.botao)) {
   color: var(--destaque);
 }
 
@@ -81,4 +81,9 @@
   color: var(--texto-suave);
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.formato {
+  margin: 0.5rem 0 1.5rem;
+  color: var(--texto-suave);
 }
