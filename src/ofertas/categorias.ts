@@ -1,4 +1,5 @@
-/** Categorias das promoções. O valor vai para o banco e para o relatório do RH; o rótulo aparece na tela. */
+/** Categorias das promoções. O valor vai para o banco e para o relatório do RH; o rótulo aparece na tela.
+ * Cada valor tem um desenho com o mesmo nome em src/app/icone.tsx. */
 export const CATEGORIAS = [
   { valor: "alimentacao", rotulo: "Alimentação" },
   { valor: "casa", rotulo: "Casa e construção" },
@@ -10,6 +11,13 @@ export const CATEGORIAS = [
   { valor: "servicos", rotulo: "Serviços" },
   { valor: "outros", rotulo: "Outros" },
 ] as const;
+
+export type Categoria = (typeof CATEGORIAS)[number]["valor"];
+
+/** Categoria desconhecida, de um dado antigo, vira "outros". */
+export function categoriaConhecida(valor: string): Categoria {
+  return CATEGORIAS.find((categoria) => categoria.valor === valor)?.valor ?? "outros";
+}
 
 export function nomeDaCategoria(valor: string): string {
   return CATEGORIAS.find((categoria) => categoria.valor === valor)?.rotulo ?? valor;

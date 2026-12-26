@@ -1,18 +1,23 @@
 .navegacao {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0 1.125rem;
   margin-bottom: 1.5rem;
   border-bottom: 1px solid var(--linha);
 }
 
 .navegacao a {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   padding: 0.75rem 0;
+  border-bottom: 3px solid transparent;
   color: var(--texto-suave);
   text-decoration: none;
 }
 
 .navegacao a[aria-current] {
-  border-bottom: 3px solid var(--destaque);
+  border-bottom-color: var(--dourado);
   color: var(--texto);
   font-weight: 600;
 }
