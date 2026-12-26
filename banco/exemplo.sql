@@ -26,3 +26,15 @@ WITH m AS (
   RETURNING id
 )
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marca_id FROM o, l;
+
+WITH m AS (
+  INSERT INTO marca (nome) VALUES ('Mercado Exemplo') RETURNING id
+), l AS (
+  INSERT INTO loja (marca_id, nome, cidade, codigo_hash) SELECT id, 'Praia', 'Santos', 'sem-codigo-2' FROM m
+  RETURNING id, marca_id
+), o AS (
+  INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao)
+  SELECT id, '10% nas compras do mês', 'mercado', 10, now(), now() + interval '60 days', 1000, 1, 'publicada' FROM m
+  RETURNING id
+)
+INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marca_id FROM o, l;

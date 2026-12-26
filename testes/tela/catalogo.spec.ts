@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+import { entrar, semRolagemLateral } from "./apoio";
+
+test("a pessoa filtra pelo teclado, e a busca vazia sugere outro caminho", async ({ page }) => {
+  await entrar(page, "ana@aurora.example");
+  await expect(page.getByRole("heading", { name: "Promoções" })).toBeVisible();
+  const daCantina = page.getByRole("listitem").filter({ hasText: "15% no almoço" });
+  const doMercado = page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" });
+  await expect(daCantina).toContainText("Cantina Exemplo");
+  await expect(doMercado).toContainText("Santos");
+  await semRolagemLateral(page);
+
+  await page.getByLabel("Cidade").selectOption("Santos");
+  await page.getByRole("button", { name: "Filtrar" }).press("Enter");
+  await expect(daCantina).toHaveCount(0);
+  await expect(doMercado).toBeVisible();
+  await expect(page.getByLabel("Cidade")).toHaveValue("Santos");
+
+  await page.getByLabel("Categoria").selectOption("Alimentação");
+  await page.getByRole("button", { name: "Filtrar" }).press("Enter");
+  await expect(page.getByText("Nenhuma promoção com este filtro.")).toBeVisible();
+  await expect(page.getByLabel("Categoria")).toHaveValue("alimentacao");
+  await semRolagemLateral(page);
+  await page.getByRole("link", { name: "Alimentação em todas as cidades" }).click();
+  await expect(daCantina).toBeVisible();
+  await expect(page.getByLabel("Cidade")).toHaveValue("");
+});
+
+test("o RH vê as mesmas promoções e o aviso de que não gera cupom", async ({ page }) => {
+  await entrar(page, "rh@aurora.example");
+  await expect(page.getByText("Só eles geram cupons.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "15% no almoço" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Colaboradores" })).toBeVisible();
+  await semRolagemLateral(page);
+});
+
+test("endereço com parâmetros estranhos não quebra a página", async ({ page }) => {
+  await entrar(page, "ana@aurora.example");
+  const resposta = await page.goto("/clube?categoria=x&cidade=Lugar%20Nenhum&cidade=Outro&pagina=-3");
+  expect(resposta?.status()).toBe(200);
+  const daCantina = page.getByRole("listitem").filter({ hasText: "15% no almoço" });
+  await expect(daCantina).toBeVisible();
+  await page.goto("/clube?pagina=999");
+  await page.getByRole("link", { name: "Anteriores" }).click();
+  await expect(daCantina).toBeVisible();
+});
