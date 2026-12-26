@@ -1,8 +1,7 @@
-import { APIError } from "better-auth/api";
+import pg from "pg";
+import { variavel } from "@/config/ambiente";
 import { emDemonstracao, PERFIS } from "@/config/demonstracao";
 import { conexoesDaEntrada, obterAutenticacao } from "./autenticacao";
-
-const TENTATIVAS = 3;
 
 /**
  * Entra em uma conta fictícia sem código por e-mail. Há duas travas: a variável DEMONSTRACAO e a função
@@ -13,18 +12,21 @@ export async function entrarNaDemonstracao(perfilId: string, cabecalhos: Headers
   const perfil = PERFIS.find(({ id }) => id === perfilId);
   if (!emDemonstracao() || !perfil) return null;
   const { email } = perfil;
-  await conexoesDaEntrada().query("SELECT recomecar_demonstracao($1)", [email]);
 
-  const { api } = obterAutenticacao();
-  for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+  // Todas as visitas usam as mesmas contas, e um código novo anula o anterior: entra uma visita por vez.
+  // Conexão própria, para quem espera não ocupar as da biblioteca de entrada.
+  const fila = new pg.Client({ connectionString: variavel("BANCO_URL_ENTRADA") });
+  await fila.connect();
+  try {
+    await fila.query("BEGIN");
+    await fila.query("SELECT pg_advisory_xact_lock(hashtext('entrar-na-demonstracao'))");
+    await conexoesDaEntrada().query("SELECT recomecar_demonstracao($1)", [email]);
+    const { api } = obterAutenticacao();
     const otp = await api.createVerificationOTP({ body: { email, type: "sign-in" } });
-    try {
-      const { headers } = await api.signInEmailOTP({ body: { email, otp }, headers: cabecalhos, returnHeaders: true });
-      return headers.getSetCookie();
-    } catch (erro) {
-      // Outra visita escolheu o mesmo perfil no mesmo instante e trocou o código.
-      if (!(erro instanceof APIError && erro.statusCode < 500)) throw erro;
-    }
+    const { headers } = await api.signInEmailOTP({ body: { email, otp }, headers: cabecalhos, returnHeaders: true });
+    await fila.query("COMMIT");
+    return headers.getSetCookie();
+  } finally {
+    await fila.end(); // sem COMMIT, o banco desfaz e libera a fila
   }
-  return null;
 }

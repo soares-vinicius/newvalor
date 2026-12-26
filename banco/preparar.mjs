@@ -16,10 +16,12 @@ export function urlDoPapel(url, papel, senha) {
   return nova.href;
 }
 
-/** Cria tabelas, papéis e senhas. Quem chama abre e fecha a transação.
- * @param {pg.Client} dono @param {Record<string, string | undefined>} senhas */
-export async function criarEsquema(dono, senhas) {
-  await dono.query(await readFile(new URL("./esquema.sql", import.meta.url), "utf8"));
+/** Cria tabelas, papéis e senhas. Quem chama abre e fecha a transação. Mantém os papéis em `jaExistem`.
+ * @param {pg.Client} dono @param {Record<string, string | undefined>} senhas @param {string[]} [jaExistem] */
+export async function criarEsquema(dono, senhas, jaExistem = []) {
+  let esquema = await readFile(new URL("./esquema.sql", import.meta.url), "utf8");
+  for (const papel of jaExistem) esquema = esquema.replace(new RegExp(`^CREATE ROLE ${papel}\\s[^;]*;`, "m"), "");
+  await dono.query(esquema);
   for (const papel of PAPEIS) {
     const senha = senhas[papel];
     if (senha) await dono.query(`ALTER ROLE ${papel} LOGIN PASSWORD ${dono.escapeLiteral(senha)}`);
