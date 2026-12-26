@@ -34,7 +34,9 @@ GRANT EXECUTE ON FUNCTION recomecar_demonstracao(text) TO vantae_entrada;`;
  * @param {string} urlDono @param {Record<string, string | undefined>} senhas */
 export async function prepararDemonstracao(urlDono, senhas) {
   const funcao = funcaoDeRecomeco((await ler("./exemplo.sql")) + (await ler("./exemplo-demonstracao.sql")));
-  const versao = createHash("sha256").update((await ler("./esquema.sql")) + funcao).digest("hex");
+  // Papel novo com senha também recria: é na criação que a senha entra no banco.
+  const papeis = Object.keys(senhas).sort().join();
+  const versao = createHash("sha256").update((await ler("./esquema.sql")) + funcao + papeis).digest("hex");
   const dono = new pg.Client({ connectionString: urlDono });
   await dono.connect();
   try {
