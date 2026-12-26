@@ -11,7 +11,9 @@
   line-height: 1.2;
 }
 
-.pagina h2 {
+.pagina h2,
+.pagina h3 {
+  margin: 0;
   font-size: 1.0625rem;
 }
 
@@ -54,4 +56,37 @@
   margin: 0 0 0.5rem;
   padding: 0;
   list-style: none;
+}
+
+.economia {
+  margin: 2rem 0 1.5rem;
+}
+
+.total {
+  color: var(--destaque);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.nota {
+  color: var(--texto-suave);
+}
+
+.usos {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usos li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.valor {
+  font-weight: 600;
+  white-space: nowrap;
 }

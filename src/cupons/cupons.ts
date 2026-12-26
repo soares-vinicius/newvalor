@@ -44,6 +44,18 @@ export async function listarCupons(contexto: ContextoColaborador): Promise<Cupom
   return rows;
 }
 
+export type Uso = { id: string; usadoEm: Date; titulo: string; marca: string; loja: string; economia: number };
+
+/** Só cupons usados, do mais recente para o mais antigo. O total é a soma exata do que aparece na lista. */
+export async function listarUsos(contexto: ContextoColaborador): Promise<{ usos: Uso[]; total: number }> {
+  const { rows: usos } = await comContexto(contexto, (banco) =>
+    banco.query<Uso>(
+      `SELECT id, usado_em AS "usadoEm", titulo, marca, loja, economia_centavos AS economia FROM meus_usos()`,
+    ),
+  );
+  return { usos, total: usos.reduce((soma, { economia }) => soma + economia, 0) };
+}
+
 /** "A1B2C3D4E5F6" vira "A1B2-C3D4-E5F6", mais fácil de ditar no caixa. */
 export function separarCodigo(codigo: string): string {
   return codigo.match(/.{1,4}/g)?.join("-") ?? codigo;
