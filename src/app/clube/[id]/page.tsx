@@ -5,7 +5,9 @@ import { exigirPessoaDeEmpresa } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
 import { Icone, type NomeDoIcone } from "@/app/icone";
 import { formatarData } from "@/comum/formatar";
+import { listarCupons } from "@/cupons/cupons";
 import { buscarCondicoes, type LojaDaOferta } from "@/ofertas/buscar";
+import { BotaoDeCupom } from "./gerar";
 import estilos from "./condicoes.module.css";
 
 export const metadata: Metadata = { title: "Regras da promoção" };
@@ -17,6 +19,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
   const contexto = await exigirPessoaDeEmpresa();
   const oferta = await buscarCondicoes(contexto, (await params).id);
   if (!oferta) notFound();
+  const aberto = contexto.papel === "colaborador" && (await listarCupons(contexto)).some(({ ofertaId }) => ofertaId === oferta.id);
   const visiveis = oferta.lojas.slice(0, LOJAS_VISIVEIS);
   const outras = oferta.lojas.slice(LOJAS_VISIVEIS);
   return (
@@ -50,6 +53,16 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
           </dd>
         </div>
       </dl>
+      {contexto.papel === "colaborador" &&
+        (aberto ? (
+          <p>
+            <Link href="/clube/cupons" className={`botao ${estilos.acao}`}>
+              Ver meu cupom
+            </Link>
+          </p>
+        ) : (
+          <BotaoDeCupom ofertaId={oferta.id} />
+        ))}
       {contexto.papel === "rh" && <p>Só os funcionários geram cupons.</p>}
       <p className={estilos.voltar}>
         <Link href="/clube">Ver todas as promoções</Link>
