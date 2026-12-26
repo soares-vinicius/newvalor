@@ -1,0 +1,26 @@
+import { expect, test } from "@playwright/test";
+import { entrar, semRolagemLateral } from "./apoio";
+
+test("o RH vê os números gerais do último mês fechado e troca de mês pelo teclado", async ({ page }) => {
+  await entrar(page, "rh@aurora.example");
+  await page.getByRole("link", { name: "Painel" }).click();
+  await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
+  await expect(page.getByText("78 de 120 pessoas ativaram a conta.")).toBeVisible();
+  await expect(page.getByText(/^R\$\s3\.411,80$/)).toBeVisible();
+  await expect(page.getByRole("row", { name: /Demais categorias/ })).toContainText("19");
+  await semRolagemLateral(page);
+
+  const meses = page.getByRole("navigation", { name: "Meses fechados" }).getByRole("link");
+  await expect(meses).toHaveCount(2);
+  await meses.nth(1).press("Enter");
+  await expect(page.getByText("63 de 120 pessoas ativaram a conta.")).toBeVisible();
+  await expect(meses.nth(1)).toHaveAttribute("aria-current", "page");
+});
+
+test("funcionário e Parceiro não abrem o painel", async ({ page, browser }) => {
+  await entrar(page, "ana@aurora.example");
+  expect((await page.goto("/rh/painel"))?.status()).toBe(404);
+  const parceiro = await (await browser.newContext()).newPage();
+  await entrar(parceiro, "parceiro@cantina.example");
+  expect((await parceiro.goto("/rh/painel"))?.status()).toBe(404);
+});

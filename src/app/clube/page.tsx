@@ -45,6 +45,10 @@ export default async function PaginaDoClube({ searchParams }: Props) {
               <Icone nome="colaboradores" />
               Colaboradores
             </Link>
+            <Link href="/rh/painel" className={`botao botao-secundario ${estilos.comIcone}`}>
+              <Icone nome="painel" />
+              Painel
+            </Link>
           </p>
         </>
       )}

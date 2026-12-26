@@ -24,6 +24,15 @@ Abra http://localhost:3000 e entre com `ana@aurora.example` (colaboradora), `rh@
 
 Para recomeçar com o banco vazio, rode `docker compose down -v` e repita os três últimos comandos.
 
+## Fechar o mês
+
+O RH só vê meses fechados. Esta rotina fecha o mês anterior; rode todo dia 1º, ou informe o mês. Repetir não muda um mês já fechado.
+
+```bash
+npm run relatorio:fechar
+npm run relatorio:fechar -- 2026-12
+```
+
 ## Demonstração
 
 O site de demonstração roda na Vercel com um banco Neon próprio, e cada visita escolhe um perfil fictício, sem código. As variáveis são as do `.env.example`, com `DEMONSTRACAO=1`. A cada publicação, o banco é recriado se o esquema ou os exemplos mudaram. Veja a [decisão](docs/decisoes/0006-demonstracao-publica.md).

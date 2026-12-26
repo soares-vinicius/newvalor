@@ -17,6 +17,7 @@
     "test:banco": "bash banco/testar-regras.sh",
     "test:isolamento": "vitest run --project banco",
     "banco:preparar": "node --env-file=.env.local banco/preparar.mjs --exemplo",
+    "relatorio:fechar": "node --env-file-if-exists=.env.local banco/fechar-mes.mjs",
     "test:tela": "playwright test",
     "verificar": "npm run lint && npm run tipos && npm test && npm run build && npm run test:tela"
   },

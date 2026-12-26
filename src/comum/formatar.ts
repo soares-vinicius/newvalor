@@ -34,6 +34,13 @@ export function formatarData(quando: Date): string {
   return dataCurta.format(quando);
 }
 
+const mesPorExtenso = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "2026-12" vira "dezembro de 2026". */
+export function formatarMes(mes: string): string {
+  return mesPorExtenso.format(new Date(`${mes}-01T00:00:00Z`));
+}
+
 /** O dia de hoje em São Paulo, como "2027-01-05". Serve para comparar com campo de data. */
 export function hojeEmSaoPaulo(agora = new Date()): string {
   const [dia, mes, ano] = dataCurta.format(agora).split("/");

@@ -20,5 +20,6 @@ export function categoriaConhecida(valor: string): Categoria {
 }
 
 export function nomeDaCategoria(valor: string): string {
+  if (valor === "demais") return "Demais categorias"; // só no relatório do RH
   return CATEGORIAS.find((categoria) => categoria.valor === valor)?.rotulo ?? valor;
 }
