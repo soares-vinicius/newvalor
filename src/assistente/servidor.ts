@@ -67,7 +67,7 @@ const RESPOSTA_DE_RELATORIO = objeto(
       description: "Null se a empresa tinha menos de 10 pessoas.",
       properties: {
         elegiveis: numero,
-        ativos: { type: ["integer", "null"], description: "Null se menos de 10 pessoas ativaram a conta." },
+        ativos: { type: ["integer", "null"], description: "Null se menos de 10 pessoas ativaram a conta, ou se faltam menos de 10. O motivo não é informado." },
       },
       required: ["elegiveis", "ativos"],
     },

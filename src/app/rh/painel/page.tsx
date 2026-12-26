@@ -93,7 +93,15 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
 function Adesao({ adesao }: Pick<Painel, "adesao">) {
   if (!adesao) return <p>A adesão aparece quando a empresa tem pelo menos 10 pessoas cadastradas.</p>;
   const { elegiveis, ativos } = adesao;
-  if (ativos === null) return <p>Menos de 10 das {elegiveis.toLocaleString("pt-BR")} pessoas cadastradas ativaram a conta.</p>;
+  // O texto é o mesmo nos dois casos: dizer qual deles vale já mostraria um grupo pequeno.
+  if (ativos === null) {
+    return (
+      <p>
+        A empresa tem {elegiveis.toLocaleString("pt-BR")} pessoas cadastradas. A adesão só aparece quando pelo menos 10
+        ativaram a conta e pelo menos 10 ainda não ativaram. Assim, ninguém é identificado.
+      </p>
+    );
+  }
   return (
     <>
       <p className={estilos.numero}>{Math.floor((ativos * 100) / elegiveis)}%</p>

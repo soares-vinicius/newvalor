@@ -66,14 +66,14 @@ const linhas = async (contexto = RH) =>
   Object.fromEntries((await buscarPainel(contexto)).linhas.map(({ categoria, pessoas }) => [categoria, pessoas]));
 
 it("fecha o mês com adesão e economia por categoria, e o total confere com os cupons", async () => {
-  await criarPessoas(AURORA.empresa, 30, 24);
+  await criarPessoas(AURORA.empresa, 34, 24);
   await usar("mercado", 1, 12);
   await usar("lazer", 5, 24);
   expect(await fechar()).toBe(true);
   expect(await buscarPainel(RH)).toEqual({
     meses: ["2026-11"],
     mes: "2026-11",
-    adesao: { elegiveis: 30, ativos: 24 },
+    adesao: { elegiveis: 34, ativos: 24 },
     linhas: [
       { categoria: "lazer", pessoas: 20, cupons: 20, economia: 2000 },
       { categoria: "mercado", pessoas: 12, cupons: 12, economia: 1200 },
@@ -108,6 +108,21 @@ it("com menos de 10 pessoas usando cupom, nada é gravado", async () => {
   await usar("lazer", 1, 9);
   await fechar();
   expect(await buscarPainel(RH)).toMatchObject({ linhas: [], adesao: { elegiveis: 30, ativos: null } });
+});
+
+it.each([
+  [30, 9, null],
+  [30, 10, 10],
+  [30, 20, 20],
+  [30, 21, null],
+  [30, 30, null],
+  [12, 6, null],
+])("de %i pessoas, %i ativas: o RH vê %j", async (total, ativas, visto) => {
+  await criarPessoas(AURORA.empresa, total, ativas);
+  await fechar();
+  expect((await buscarPainel(RH)).adesao).toEqual({ elegiveis: total, ativos: visto });
+  const arquivo = await comContexto(RH, (banco) => montarRelatorio(banco, "2026-11"));
+  expect(arquivo).toContain(`Contas ativadas;${visto ?? "não mostrado"}`);
 });
 
 it("empresa com menos de 10 pessoas não tem mês para ver", async () => {
