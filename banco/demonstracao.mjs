@@ -1,4 +1,5 @@
 // Prepara o banco do site de demonstração a cada publicação. Uso: DEMONSTRACAO=1 node banco/demonstracao.mjs
+// Com --restaurar, só volta aos dados de exemplo. Uso: npm run demonstracao:restaurar
 // Se o esquema ou os exemplos mudaram, APAGA tudo e recria. Só mexe em banco vazio ou criado por este arquivo.
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -71,7 +72,37 @@ export async function prepararDemonstracao(urlDono, senhas) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.env.DEMONSTRACAO === "1") {
+/** Volta aos dados de exemplo na hora, sem esperar as 24 horas.
+ * @param {string} urlDono */
+export async function restaurarDemonstracao(urlDono) {
+  const dono = new pg.Client({ connectionString: urlDono });
+  await dono.connect();
+  try {
+    const { rows } = await dono.query("SELECT to_regclass('public.demonstracao') IS NOT NULL AS existe");
+    if (!rows[0].existe) throw new Error("Este banco não é o da demonstração. Nada foi apagado.");
+    await dono.query("BEGIN");
+    await dono.query("UPDATE demonstracao SET preparada_em = '-infinity'");
+    await dono.query("SELECT recomecar_demonstracao('')");
+    await dono.query("COMMIT");
+  } finally {
+    await dono.end(); // se algo falhou, fechar a conexão desfaz a transação
+  }
+}
+
+const executado = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (executado && process.argv.includes("--restaurar")) {
+  if (!process.env.BANCO_URL_DONO) {
+    console.error("Defina BANCO_URL_DONO com o banco da demonstração.");
+    process.exit(1);
+  }
+  try {
+    await restaurarDemonstracao(process.env.BANCO_URL_DONO);
+    console.log("Dados de exemplo restaurados.");
+  } catch (erro) {
+    console.error(erro instanceof Error ? erro.message : erro);
+    process.exit(1);
+  }
+} else if (executado && process.env.DEMONSTRACAO === "1") {
   const conexoes = lerConexoes(process.env);
   if (!conexoes) {
     console.error("Defina as seis variáveis BANCO_URL_ do banco da demonstração.");
