@@ -299,6 +299,23 @@ BEGIN
   RETURN c;
 END $$;
 
+-- Cupons que a pessoa ainda pode usar. Roda com o dono das tabelas porque o cupom continua valendo
+-- depois que a promoção é pausada ou a marca sai, e aí as políticas de oferta e marca escondem o nome delas.
+-- A pessoa e a empresa vêm sempre do contexto.
+CREATE FUNCTION meus_cupons()
+RETURNS TABLE (id uuid, oferta_id uuid, codigo text, expira_em timestamptz, titulo text, marca text, desconto int, lojas text[])
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT c.id, c.oferta_id, c.codigo, c.expira_em, o.titulo, m.nome, o.desconto_percent,
+         ARRAY(SELECT l.nome || ', ' || l.cidade FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+                WHERE ol.oferta_id = o.id ORDER BY lower(l.cidade), lower(l.nome))
+    FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id
+   WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
+     AND c.situacao = 'gerado' AND c.expira_em > now()
+   ORDER BY c.expira_em, c.id
+$$;
+REVOKE EXECUTE ON FUNCTION meus_cupons() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION meus_cupons() TO vantae_app;
+
 -- A aplicação confere antes o código do atendente e limita as tentativas.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
 RETURNS int LANGUAGE plpgsql AS $$

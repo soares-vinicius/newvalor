@@ -1,0 +1,57 @@
+.pagina {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pagina h1 {
+  margin-bottom: 0.5rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.pagina h2 {
+  font-size: 1.0625rem;
+}
+
+.pagina a,
+.pagina summary {
+  color: var(--destaque);
+}
+
+.pagina summary {
+  padding: 0.625rem 0;
+  cursor: pointer;
+}
+
+.cupons {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cupons > li {
+  padding: 1rem 1rem 0.5rem;
+  border: 1px solid var(--linha);
+  border-top: 4px solid var(--dourado);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.codigo {
+  margin: 0.75rem 0;
+  color: var(--destaque);
+  font-family: ui-monospace, monospace;
+  font-size: clamp(1.375rem, 7vw, 2rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lojas {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
