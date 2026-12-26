@@ -83,7 +83,7 @@
 
 .tabela th,
 .tabela td {
-  padding: 0.625rem 0 0.625rem 0.5rem;
+  padding: 0.625rem 0 0.625rem 0.375rem;
   border-bottom: 1px solid var(--linha);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -101,13 +101,18 @@
 .tabela thead th {
   border-bottom: 2px solid var(--dourado);
   color: var(--texto-suave);
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .formato {
   margin-top: 0.5rem;
   color: var(--texto-suave);
+}
+
+/* Em tela muito estreita ou com zoom alto, só a tabela rola de lado. */
+.rolagem {
+  overflow-x: auto;
 }
 
 @media (min-width: 48rem) {
@@ -118,9 +123,8 @@
   .tabela {
     font-size: 0.9375rem;
   }
-}
 
-/* Em tela muito estreita ou com zoom alto, só a tabela rola de lado. */
-.rolagem {
-  overflow-x: auto;
+  .tabela thead th {
+    font-size: 0.875rem;
+  }
 }
