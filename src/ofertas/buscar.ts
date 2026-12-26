@@ -72,6 +72,28 @@ export async function buscarOfertas(
   });
 }
 
+export type LojaDaOferta = { id: string; nome: string; cidade: string };
+export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & { limitePorPessoa: number; lojas: LojaDaOferta[] };
+
+/** O que a pessoa precisa saber antes de gerar o cupom. Null se a promoção não existe ou não dá mais para usar. */
+export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: string): Promise<CondicoesDaOferta | null> {
+  return comContexto(contexto, async (banco) => {
+    const { rows } = await banco.query<Omit<CondicoesDaOferta, "lojas">>(
+      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
+              o.limite_por_pessoa AS "limitePorPessoa"
+       ${VALIDAS} AND o.id::text = $1`,
+      [ofertaId],
+    );
+    if (!rows[0]) return null;
+    const { rows: lojas } = await banco.query<LojaDaOferta>(
+      `SELECT l.id, l.nome, l.cidade FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+        WHERE ol.oferta_id = $1 ORDER BY lower(l.cidade), lower(l.nome)`,
+      [rows[0].id],
+    );
+    return { ...rows[0], lojas };
+  });
+}
+
 async function contar(banco: PoolClient, { categoria, cidade }: Filtro): Promise<number> {
   const { rows } = await banco.query<{ total: number }>(`SELECT count(*)::int AS total ${COM_FILTRO}`, [
     categoria ?? null,
