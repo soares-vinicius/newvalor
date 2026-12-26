@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
-import { buscarOfertas, type Filtro } from "../../src/ofertas/buscar";
+import { buscarCondicoes, buscarOfertas, type Filtro } from "../../src/ofertas/buscar";
 import { apagarDados, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -61,6 +61,23 @@ it("só mostra promoção válida, e o RH vê as mesmas que o funcionário", asy
   ]);
   expect(daPessoa.ofertas[0]!.cidades).toHaveLength(2);
   expect(await buscarOfertas(RH_AURORA, {})).toEqual(daPessoa);
+});
+
+it("as condições trazem desconto, validade, limite e todas as lojas", async () => {
+  const id = await criar({ titulo: "Válida", cidades: ["Santos", "Campinas"], mudanca: "limite_por_pessoa = 3" });
+  const condicoes = await buscarCondicoes(PESSOA_AURORA, id);
+  expect(condicoes).toMatchObject({ titulo: "Válida", marca: "Mercado Exemplo", desconto: 10, limitePorPessoa: 3 });
+  expect(condicoes!.fim).toBeInstanceOf(Date);
+  expect(condicoes!.lojas.map(({ cidade }) => cidade)).toEqual(["Campinas", "Santos"]);
+  expect(await buscarCondicoes(RH_AURORA, id)).toEqual(condicoes);
+});
+
+it("promoção que não dá para usar não mostra condições", async () => {
+  for (const mudanca of ["situacao = 'pausada'", "situacao = 'em_analise'", "emitidos = limite_total", "fim = now() - interval '1 second'"]) {
+    const id = await criar({ titulo: mudanca, mudanca });
+    expect(await buscarCondicoes(PESSOA_AURORA, id), mudanca).toBeNull();
+  }
+  expect(await buscarCondicoes(PESSOA_AURORA, "qualquer coisa")).toBeNull();
 });
 
 it("o RH vê, mas o banco não deixa gerar cupom", async () => {
