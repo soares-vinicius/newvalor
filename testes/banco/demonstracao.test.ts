@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
-import { prepararDemonstracao } from "../../banco/demonstracao.mjs";
+import { prepararDemonstracao, restaurarDemonstracao } from "../../banco/demonstracao.mjs";
 import { obterSessao } from "../../src/acesso/sessao";
 import { PERFIS } from "../../src/config/demonstracao";
 import { encerrarEntrada } from "../../src/entrada/autenticacao";
@@ -40,6 +40,7 @@ describe("fora do banco da demonstração", () => {
   it("não apaga um banco que já tem tabelas", async () => {
     await dono.query("INSERT INTO marca (nome) VALUES ('Marca que fica')");
     await expect(preparar()).rejects.toThrow("Nada foi apagado");
+    await expect(restaurarDemonstracao(inject("urlDono"))).rejects.toThrow("Nada foi apagado");
     expect(await contar("marca")).toBe(1);
     await apagarDados(dono);
   });
@@ -128,6 +129,27 @@ describe("no banco da demonstração", () => {
     expect(await visita()).toBe(1);
     await dono.query("UPDATE demonstracao SET preparada_em = now() - interval '25 hours'");
     expect(await visita()).toBe(0);
+  });
+
+  it("um comando restaura os dados na hora", async () => {
+    await restaurarDemonstracao(inject("urlDono"));
+    const retrato = async () =>
+      (await dono.query("SELECT (SELECT count(*) FROM empresa) e, (SELECT count(*) FROM marca) m, (SELECT count(*) FROM colaborador) c, (SELECT count(*) FROM oferta) o")).rows[0];
+    const inicio = await retrato();
+    await dono.query("INSERT INTO marca (nome) VALUES ('Criada na visita')");
+    await dono.query("DELETE FROM oferta_loja");
+    await dono.query("UPDATE colaborador SET situacao = 'desligado'");
+    await restaurarDemonstracao(inject("urlDono"));
+    expect(await retrato()).toEqual(inicio);
+    expect(await contar("oferta_loja")).toBeGreaterThan(0);
+    expect((await dono.query("SELECT 1 FROM colaborador WHERE situacao = 'desligado'")).rowCount).toBe(0);
+  });
+
+  it("os dados prontos têm mais de uma empresa, marca e pessoa, todas fictícias", async () => {
+    await restaurarDemonstracao(inject("urlDono"));
+    for (const tabela of ["empresa", "marca", "colaborador"]) expect(await contar(tabela)).toBeGreaterThan(1);
+    expect((await dono.query("SELECT 1 FROM usuario WHERE email NOT LIKE '%.example'")).rowCount).toBe(0);
+    expect((await dono.query("SELECT 1 FROM colaborador WHERE email NOT LIKE '%.example'")).rowCount).toBe(0);
   });
 
   it.each(PERFIS)("se uma visita tirar o acesso de $nome, a próxima ainda entra", async ({ id, email }) => {

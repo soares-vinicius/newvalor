@@ -38,3 +38,15 @@ WITH u AS (
 )
 INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
 SELECT empresa_id, id, email, convert_to(email, 'UTF8') FROM u;
+
+-- Outra empresa: a equipe vê as duas, e o RH de uma nunca vê as pessoas da outra.
+WITH e AS (
+  INSERT INTO empresa (nome, cnpj) VALUES ('Empresa Boreal', '11444777000161') RETURNING id
+), u AS (
+  INSERT INTO usuario (email, papel, empresa_id)
+  SELECT v.nome || '@boreal.example', v.papel::papel_usuario, e.id
+    FROM e, (VALUES ('rh', 'rh'), ('fabio', 'colaborador'), ('gisele', 'colaborador')) AS v (nome, papel)
+  RETURNING id, email, papel, empresa_id
+)
+INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
+SELECT empresa_id, id, email, convert_to(email, 'UTF8') FROM u WHERE papel = 'colaborador';
