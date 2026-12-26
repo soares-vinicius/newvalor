@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import type { ContextoRh } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 
@@ -13,38 +14,40 @@ export type Painel = {
 };
 
 /** Lê só o que o fechamento gravou. Mês aberto ou desconhecido cai no último fechado. */
-export async function buscarPainel(contexto: ContextoRh, mesPedido?: string): Promise<Painel> {
-  return comContexto(contexto, async (banco) => {
-    const fechados = await banco.query<{ mes: string }>(
-      `SELECT to_char(mes, 'YYYY-MM') AS mes FROM (
-         SELECT mes FROM adesao_mensal WHERE empresa_id = ctx_empresa()
-         UNION SELECT mes FROM relatorio_mensal WHERE empresa_id = ctx_empresa()) m ORDER BY 1 DESC`,
-    );
-    const meses = fechados.rows.map(({ mes }) => mes);
-    const mes = meses.find((fechado) => fechado === mesPedido) ?? meses[0] ?? null;
-    if (!mes) return { meses, mes, adesao: null, linhas: [], total: { cupons: 0, economia: 0 } };
+export async function lerPainel(banco: PoolClient, mesPedido?: string): Promise<Painel> {
+  const fechados = await banco.query<{ mes: string }>(
+    `SELECT to_char(mes, 'YYYY-MM') AS mes FROM (
+       SELECT mes FROM adesao_mensal WHERE empresa_id = ctx_empresa()
+       UNION SELECT mes FROM relatorio_mensal WHERE empresa_id = ctx_empresa()) m ORDER BY 1 DESC`,
+  );
+  const meses = fechados.rows.map(({ mes }) => mes);
+  const mes = meses.find((fechado) => fechado === mesPedido) ?? meses[0] ?? null;
+  if (!mes) return { meses, mes, adesao: null, linhas: [], total: { cupons: 0, economia: 0 } };
 
-    const adesao = await banco.query<{ elegiveis: number; ativos: number | null }>(
-      "SELECT elegiveis, ativos FROM adesao_mensal WHERE empresa_id = ctx_empresa() AND mes = $1",
-      [`${mes}-01`],
-    );
-    // bigint chega como texto; em centavos, cabe com folga em um número.
-    const { rows } = await banco.query<Omit<LinhaDoPainel, "economia"> & { economia: string }>(
-      `SELECT categoria, pessoas, cupons_usados AS cupons, economia_centavos AS economia
-         FROM relatorio_mensal WHERE empresa_id = ctx_empresa() AND mes = $1
-        ORDER BY categoria = 'demais', economia_centavos DESC, categoria`,
-      [`${mes}-01`],
-    );
-    const linhas = rows.map((linha) => ({ ...linha, economia: Number(linha.economia) }));
-    return {
-      meses,
-      mes,
-      adesao: adesao.rows[0] ?? null,
-      linhas,
-      total: linhas.reduce(
-        (soma, { cupons, economia }) => ({ cupons: soma.cupons + cupons, economia: soma.economia + economia }),
-        { cupons: 0, economia: 0 },
-      ),
-    };
-  });
+  const adesao = await banco.query<{ elegiveis: number; ativos: number | null }>(
+    "SELECT elegiveis, ativos FROM adesao_mensal WHERE empresa_id = ctx_empresa() AND mes = $1",
+    [`${mes}-01`],
+  );
+  // bigint chega como texto; em centavos, cabe com folga em um número.
+  const { rows } = await banco.query<Omit<LinhaDoPainel, "economia"> & { economia: string }>(
+    `SELECT categoria, pessoas, cupons_usados AS cupons, economia_centavos AS economia
+       FROM relatorio_mensal WHERE empresa_id = ctx_empresa() AND mes = $1
+      ORDER BY categoria = 'demais', economia_centavos DESC, categoria`,
+    [`${mes}-01`],
+  );
+  const linhas = rows.map((linha) => ({ ...linha, economia: Number(linha.economia) }));
+  return {
+    meses,
+    mes,
+    adesao: adesao.rows[0] ?? null,
+    linhas,
+    total: linhas.reduce(
+      (soma, { cupons, economia }) => ({ cupons: soma.cupons + cupons, economia: soma.economia + economia }),
+      { cupons: 0, economia: 0 },
+    ),
+  };
+}
+
+export function buscarPainel(contexto: ContextoRh, mesPedido?: string): Promise<Painel> {
+  return comContexto(contexto, (banco) => lerPainel(banco, mesPedido));
 }
