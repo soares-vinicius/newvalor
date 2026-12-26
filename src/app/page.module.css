@@ -34,3 +34,11 @@
 .aviso {
   font-size: 0.875rem;
 }
+
+.caixa {
+  margin-top: 1rem;
+}
+
+.caixa a {
+  color: var(--destaque);
+}

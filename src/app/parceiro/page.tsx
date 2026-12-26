@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
 import { NavegacaoDoParceiro } from "@/app/navegacao";
@@ -18,6 +19,9 @@ export default async function PaginaDoParceiro() {
       <NavegacaoDoParceiro atual="lojas" />
       <h1>{marca}</h1>
       <p>Cadastre as lojas que vão aceitar os cupons. Depois, crie suas promoções.</p>
+      <p className={estilos.caixa}>
+        No caixa, os cupons são validados na página <Link href="/loja">Validar cupom</Link>, com o código da loja.
+      </p>
       <LojasDaMarca lojas={lojas} />
     </main>
   );

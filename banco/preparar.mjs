@@ -50,9 +50,9 @@ async function gravarExemplo(urlDono) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, BANCO_URL_ADMIN, BANCO_URL_PARCEIRO } = process.env;
-  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA || !BANCO_URL_ADMIN || !BANCO_URL_PARCEIRO) {
-    console.error("Defina as cinco variáveis BANCO_URL_ em .env.local. Copie de .env.example.");
+  const { BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, BANCO_URL_ADMIN, BANCO_URL_PARCEIRO, BANCO_URL_LOJA } = process.env;
+  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA || !BANCO_URL_ADMIN || !BANCO_URL_PARCEIRO || !BANCO_URL_LOJA) {
+    console.error("Defina as seis variáveis BANCO_URL_ em .env.local. Copie de .env.example.");
     process.exit(1);
   }
   try {
@@ -62,6 +62,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       vantae_entrada: senhaDe(BANCO_URL_ENTRADA),
       vantae_admin: senhaDe(BANCO_URL_ADMIN),
       vantae_parceiro: senhaDe(BANCO_URL_PARCEIRO),
+      vantae_loja: senhaDe(BANCO_URL_LOJA),
     });
     if (process.argv.includes("--exemplo")) await gravarExemplo(BANCO_URL_DONO);
     console.log("Banco pronto.");

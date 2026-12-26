@@ -16,6 +16,9 @@ export default function PaginaInicial() {
       <Link href="/entrar" className="botao">
         Entrar
       </Link>
+      <p className={estilos.caixa}>
+        Atende em uma loja parceira? <Link href="/loja">Valide um cupom</Link>
+      </p>
       <ol className={estilos.passos}>
         {PASSOS.map(({ titulo, texto }) => (
           <li key={titulo}>

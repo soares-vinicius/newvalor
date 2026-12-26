@@ -1,0 +1,49 @@
+.pagina {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pagina h1 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.aceito {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--linha);
+  border-top: 4px solid var(--dourado);
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.aceito h2 {
+  font-size: 1.25rem;
+}
+
+.aceito dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  margin: 1rem 0;
+}
+
+.aceito dd {
+  margin: 0;
+  text-align: right;
+}
+
+.cobrar {
+  color: var(--destaque);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.nota {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}

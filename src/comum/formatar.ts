@@ -12,6 +12,17 @@ export function formatarCentavos(centavos: number): string {
   return moeda.format(centavos / 100);
 }
 
+/** "1.234,56", "1234,5" e "12.50" viram centavos. Null se não for um valor maior que zero. */
+export function lerCentavos(texto: string): number | null {
+  const limpo = texto.replace(/R\$|\s/g, "");
+  if (!/^(\d{1,3}(\.\d{3})+(,\d{1,2})?|\d+([,.]\d{1,2})?)$/.test(limpo)) return null;
+  const [reais, centavos = ""] = limpo.replace(/\.(?=\d{3})/g, "").split(/[,.]/);
+  const total = Number(reais) * 100 + Number(centavos.padEnd(2, "0"));
+  return total > 0 && total <= MAIOR_VALOR ? total : null;
+}
+
+const MAIOR_VALOR = 2_147_483_647; // o maior inteiro da coluna no banco
+
 const dataEHora = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
