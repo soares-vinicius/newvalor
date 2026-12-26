@@ -16,18 +16,23 @@ export function urlDoPapel(url, papel, senha) {
   return nova.href;
 }
 
+/** Cria tabelas, papéis e senhas. Quem chama abre e fecha a transação.
+ * @param {pg.Client} dono @param {Record<string, string | undefined>} senhas */
+export async function criarEsquema(dono, senhas) {
+  await dono.query(await readFile(new URL("./esquema.sql", import.meta.url), "utf8"));
+  for (const papel of PAPEIS) {
+    const senha = senhas[papel];
+    if (senha) await dono.query(`ALTER ROLE ${papel} LOGIN PASSWORD ${dono.escapeLiteral(senha)}`);
+  }
+}
+
 /** @param {string} urlDono @param {Record<string, string | undefined>} senhas */
 export async function prepararBanco(urlDono, senhas) {
-  const esquema = await readFile(new URL("./esquema.sql", import.meta.url), "utf8");
   const dono = new pg.Client({ connectionString: urlDono });
   await dono.connect();
   try {
     await dono.query("BEGIN");
-    await dono.query(esquema);
-    for (const papel of PAPEIS) {
-      const senha = senhas[papel];
-      if (senha) await dono.query(`ALTER ROLE ${papel} LOGIN PASSWORD ${dono.escapeLiteral(senha)}`);
-    }
+    await criarEsquema(dono, senhas);
     await dono.query("COMMIT");
   } catch (erro) {
     await dono.query("ROLLBACK");
@@ -35,6 +40,22 @@ export async function prepararBanco(urlDono, senhas) {
   } finally {
     await dono.end();
   }
+}
+
+/** Lê as cinco variáveis de conexão, ou devolve null se faltar alguma.
+ * @param {NodeJS.ProcessEnv} ambiente */
+export function lerConexoes({ BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, BANCO_URL_ADMIN, BANCO_URL_PARCEIRO }) {
+  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA || !BANCO_URL_ADMIN || !BANCO_URL_PARCEIRO) return null;
+  const senhaDe = (/** @type {string} */ url) => decodeURIComponent(new URL(url).password);
+  return {
+    urlDono: BANCO_URL_DONO,
+    senhas: {
+      vantae_app: senhaDe(BANCO_URL_APP),
+      vantae_entrada: senhaDe(BANCO_URL_ENTRADA),
+      vantae_admin: senhaDe(BANCO_URL_ADMIN),
+      vantae_parceiro: senhaDe(BANCO_URL_PARCEIRO),
+    },
+  };
 }
 
 /** Empresa e pessoas fictícias, para entrar no site em ambiente local.
@@ -50,20 +71,14 @@ async function gravarExemplo(urlDono) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, BANCO_URL_ADMIN, BANCO_URL_PARCEIRO } = process.env;
-  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA || !BANCO_URL_ADMIN || !BANCO_URL_PARCEIRO) {
+  const conexoes = lerConexoes(process.env);
+  if (!conexoes) {
     console.error("Defina as cinco variáveis BANCO_URL_ em .env.local. Copie de .env.example.");
     process.exit(1);
   }
   try {
-    const senhaDe = (/** @type {string} */ url) => decodeURIComponent(new URL(url).password);
-    await prepararBanco(BANCO_URL_DONO, {
-      vantae_app: senhaDe(BANCO_URL_APP),
-      vantae_entrada: senhaDe(BANCO_URL_ENTRADA),
-      vantae_admin: senhaDe(BANCO_URL_ADMIN),
-      vantae_parceiro: senhaDe(BANCO_URL_PARCEIRO),
-    });
-    if (process.argv.includes("--exemplo")) await gravarExemplo(BANCO_URL_DONO);
+    await prepararBanco(conexoes.urlDono, conexoes.senhas);
+    if (process.argv.includes("--exemplo")) await gravarExemplo(conexoes.urlDono);
     console.log("Banco pronto.");
   } catch (erro) {
     const codigo = /** @type {{ code?: string }} */ (erro).code;

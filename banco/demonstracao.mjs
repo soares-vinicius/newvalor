@@ -1,0 +1,77 @@
+// Prepara o banco do site de demonstração a cada publicação. Uso: DEMONSTRACAO=1 node banco/demonstracao.mjs
+// Se o esquema ou os exemplos mudaram, APAGA tudo e recria. Só mexe em banco vazio ou criado por este arquivo.
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import pg from "pg";
+import { criarEsquema, lerConexoes, PAPEIS } from "./preparar.mjs";
+
+const ler = (/** @type {string} */ nome) => readFile(new URL(nome, import.meta.url), "utf8");
+
+/** A função roda com o dono das tabelas; a entrada só consegue pedir para recomeçar.
+ * @param {string} exemplo */
+const funcaoDeRecomeco = (exemplo) => `
+CREATE TABLE demonstracao (versao text NOT NULL, preparada_em timestamptz NOT NULL);
+
+-- Volta aos dados de exemplo se passaram 24 horas ou se alguém tirou o acesso da conta pedida.
+CREATE FUNCTION recomecar_demonstracao(p_email text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $recomeco$
+BEGIN
+  PERFORM 1 FROM demonstracao FOR UPDATE;  -- um recomeço por vez
+  IF EXISTS (SELECT 1 FROM demonstracao WHERE preparada_em > now() - interval '24 hours')
+     AND EXISTS (SELECT 1 FROM usuario u, contexto_do_usuario(u.id) WHERE u.email = p_email) THEN
+    RETURN;
+  END IF;
+  EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('%I', tablename), ', ') || ' CASCADE'
+             FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'demonstracao');
+  ${exemplo}
+  UPDATE demonstracao SET preparada_em = now();
+END $recomeco$;
+REVOKE EXECUTE ON FUNCTION recomecar_demonstracao(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION recomecar_demonstracao(text) TO vantae_entrada;`;
+
+/** Devolve true se recriou o banco.
+ * @param {string} urlDono @param {Record<string, string | undefined>} senhas */
+export async function prepararDemonstracao(urlDono, senhas) {
+  const funcao = funcaoDeRecomeco((await ler("./exemplo.sql")) + (await ler("./exemplo-demonstracao.sql")));
+  const versao = createHash("sha256").update((await ler("./esquema.sql")) + funcao).digest("hex");
+  const dono = new pg.Client({ connectionString: urlDono });
+  await dono.connect();
+  try {
+    await dono.query("BEGIN");
+    const { rows } = await dono.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'");
+    if (rows.some(({ tablename }) => tablename === "demonstracao")) {
+      const atual = await dono.query("SELECT versao FROM demonstracao FOR UPDATE");
+      if (atual.rows[0]?.versao === versao) {
+        await dono.query("COMMIT");
+        return false;
+      }
+    } else if (rows.length) {
+      throw new Error("Este banco tem tabelas e não é o da demonstração. Nada foi apagado.");
+    }
+    await dono.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO PUBLIC");
+    await dono.query(`DROP ROLE IF EXISTS ${PAPEIS.join(", ")}`);
+    await criarEsquema(dono, senhas);
+    await dono.query(funcao);
+    // Data antiga: a própria função grava os exemplos.
+    await dono.query("INSERT INTO demonstracao VALUES ($1, '-infinity')", [versao]);
+    await dono.query("SELECT recomecar_demonstracao('')");
+    await dono.query("COMMIT");
+    return true;
+  } catch (erro) {
+    await dono.query("ROLLBACK");
+    throw erro;
+  } finally {
+    await dono.end();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.env.DEMONSTRACAO === "1") {
+  const conexoes = lerConexoes(process.env);
+  if (!conexoes) {
+    console.error("Defina as cinco variáveis BANCO_URL_ do banco da demonstração.");
+    process.exit(1);
+  }
+  const recriou = await prepararDemonstracao(conexoes.urlDono, conexoes.senhas);
+  console.log(recriou ? "Banco da demonstração recriado." : "Banco da demonstração já estava em dia.");
+}

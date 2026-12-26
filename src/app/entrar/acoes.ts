@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { campo } from "@/comum/formulario";
 import { obterAutenticacao } from "@/entrada/autenticacao";
+import { entrarNaDemonstracao } from "@/entrada/demonstracao";
 import { entrarComCodigo, pedirCodigo, type Resultado } from "@/entrada/entrar";
 
 export type Estado = { etapa: "email" | "codigo"; email: string; erro?: string; aviso?: string };
@@ -28,6 +29,12 @@ export async function avancar(anterior: Estado, dados: FormData): Promise<Estado
   const resultado = await pedirCodigo(email, await headers());
   if (resultado !== "ok") return { etapa: anterior.etapa, email, erro: ERROS[resultado] };
   return { etapa: "codigo", email, aviso: acao === "reenviar" ? "Pedido feito. Use sempre o código mais recente." : undefined };
+}
+
+/** Só funciona na demonstração. Devolve true se a entrada falhou. */
+export async function entrarComo(_: boolean, dados: FormData): Promise<boolean> {
+  if (!(await entrarNaDemonstracao(campo(dados, "perfil"), await headers()))) return true;
+  redirect("/clube");
 }
 
 export async function sair(): Promise<void> {
