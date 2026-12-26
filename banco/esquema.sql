@@ -440,6 +440,17 @@ END $$;
 CREATE TRIGGER oferta_do_parceiro BEFORE UPDATE ON oferta
   FOR EACH ROW WHEN (current_user = 'vantae_parceiro') EXECUTE FUNCTION conferir_mudanca_do_parceiro();
 
+-- As lojas também fazem parte do que a equipe aprovou.
+CREATE FUNCTION conferir_lojas_do_parceiro() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM oferta WHERE id = coalesce(NEW.oferta_id, OLD.oferta_id) AND situacao NOT IN ('em_analise', 'devolvida')) THEN
+    RAISE EXCEPTION 'mudanca_nao_permitida' USING ERRCODE = '42501';
+  END IF;
+  RETURN coalesce(NEW, OLD);
+END $$;
+CREATE TRIGGER lojas_do_parceiro BEFORE INSERT OR DELETE ON oferta_loja
+  FOR EACH ROW WHEN (current_user = 'vantae_parceiro') EXECUTE FUNCTION conferir_lojas_do_parceiro();
+
 -- Toda mudança de situação da oferta fica registrada, por qualquer caminho que altere a tabela.
 CREATE FUNCTION auditar_oferta() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -681,7 +692,10 @@ BEGIN
            WHEN c.situacao = 'desligado' THEN 'desligada'
            WHEN u.id IS NOT NULL AND u.id IS DISTINCT FROM c.usuario_id THEN 'email_em_uso'
            WHEN c.id IS NULL THEN 'nova'
-           WHEN c.usuario_id IS NULL OR c.email <> l.email THEN 'atualizada'
+           -- Quem troca o e-mail passa a entrar na conta. O RH não pode fazer isso: veria onde a pessoa comprou.
+           -- A recusa é igual para conta ativada ou não, porque o RH só vê a adesão em número agregado.
+           WHEN c.usuario_id IS NOT NULL AND c.email <> l.email THEN 'email_diferente'
+           WHEN c.usuario_id IS NULL THEN 'atualizada'
            ELSE 'igual'
          END
     FROM unnest(p_emails, p_cpfs) WITH ORDINALITY AS l (email, cpf, posicao)
@@ -701,17 +715,10 @@ BEGIN
   SELECT array_agg(f.posicao ORDER BY f.posicao), array_agg(f.situacao ORDER BY f.posicao)
     INTO v_posicoes, v_situacoes FROM conferir_colaboradores(p_emails, p_cpfs) f;
 
-  -- E-mail trocado: vale o novo, e as sessões abertas com o antigo caem.
-  WITH mudou AS (
-    UPDATE colaborador c SET email = l.email
-      FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
-     WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
-    RETURNING c.usuario_id, c.email
-  ), acesso AS (
-    UPDATE usuario u SET email = m.email, atualizado_em = now() FROM mudou m WHERE u.id = m.usuario_id
-    RETURNING u.id
-  )
-  DELETE FROM sessao s USING acesso a WHERE s.usuario_id = a.id;
+  -- Só chega aqui quem ainda não tem acesso: vale o e-mail novo.
+  UPDATE colaborador c SET email = l.email
+    FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
+   WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.usuario_id IS NULL;
 
   -- Cria o acesso de quem ainda não tem e liga à pessoa.
   INSERT INTO usuario (email, papel, empresa_id)

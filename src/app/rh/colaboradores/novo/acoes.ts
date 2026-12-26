@@ -18,7 +18,7 @@ export async function cadastrar(_: EstadoDaPessoa, formulario: FormData): Promis
   const email = dados.email.trim();
   const avisos = {
     nova: `${email} já pode entrar com o código enviado por e-mail.`,
-    atualizada: `Esta pessoa já estava na lista. O e-mail dela agora é ${email}.`,
+    atualizada: `Esta pessoa já estava na lista e agora pode entrar com ${email}.`,
     igual: "Esta pessoa já estava na lista. Nada mudou.",
   };
   return { dados: { email: "", cpf: "" }, erros: {}, aviso: avisos[resultado.situacao] };

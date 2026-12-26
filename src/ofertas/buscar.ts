@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import type { ContextoDeEmpresa } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
+import { semNulo } from "@/comum/texto";
 import { CATEGORIAS } from "./categorias";
 
 export type Filtro = { categoria?: string; cidade?: string };
@@ -45,7 +46,7 @@ export async function buscarOfertas(
   { limite = 20, deslocamento = 0 } = {},
 ): Promise<Catalogo> {
   const categoria = CATEGORIAS.find(({ valor }) => valor === pedido.categoria)?.valor;
-  const cidade = pedido.cidade?.trim() || undefined;
+  const cidade = semNulo(pedido.cidade ?? "").trim() || undefined;
   const filtro: Filtro = { ...(categoria && { categoria }), ...(cidade && { cidade }) };
 
   return comContexto(contexto, async (banco) => {
@@ -82,7 +83,7 @@ export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: str
       `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
               o.limite_por_pessoa AS "limitePorPessoa"
        ${VALIDAS} AND o.id::text = $1`,
-      [ofertaId],
+      [semNulo(ofertaId)],
     );
     if (!rows[0]) return null;
     const { rows: lojas } = await banco.query<LojaDaOferta>(

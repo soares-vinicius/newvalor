@@ -89,6 +89,17 @@ const responder = (dados: Record<string, unknown>): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(dados) }],
   structuredContent: dados,
 });
+/** O assistente recebe um aviso simples. A mensagem do banco fica só aqui, sem o conteúdo. */
+const protegida =
+  <Pedido, Extra>(consultar: (pedido: Pedido, extra: Extra) => Promise<CallToolResult>) =>
+  async (pedido: Pedido, extra: Extra): Promise<CallToolResult> => {
+    try {
+      return await consultar(pedido, extra);
+    } catch (erro) {
+      console.error("Falha em consulta do assistente:", erro instanceof Error ? erro.name : "erro");
+      return falhar("Não foi possível consultar agora. Tente de novo.");
+    }
+  };
 const falhar = (mensagem: string): CallToolResult => ({ isError: true, content: [{ type: "text", text: mensagem }] });
 
 /** Um servidor por pedido. Empresa e papel vêm do acesso, nunca do que o assistente escreve. */
@@ -114,7 +125,7 @@ function criarServidor(): McpServer {
       annotations: SO_LEITURA,
       scopeChallenge: requireScopes("ofertas:ler"),
     },
-    async ({ categoria, cidade, limite = 20, deslocamento = 0 }, { http }) => {
+    protegida(async ({ categoria, cidade, limite = 20, deslocamento = 0 }, { http }) => {
       const contexto = contextoDoAcesso(http?.authInfo);
       await comContexto(contexto, (banco) => registrarConsulta(banco, "promocoes"));
       const { ofertas, total, alternativas } = await buscarOfertas(contexto, { categoria, cidade }, { limite, deslocamento });
@@ -134,7 +145,7 @@ function criarServidor(): McpServer {
         ...(temMais && { proximo_deslocamento: proximo }),
         ...(alternativas.length > 0 && { sugestao: "Nenhuma promoção com esses filtros. Tente tirar a categoria ou a cidade." }),
       });
-    },
+    }),
   );
 
   servidor.registerTool(
@@ -148,7 +159,7 @@ function criarServidor(): McpServer {
       annotations: SO_LEITURA,
       scopeChallenge: requireScopes("relatorios:ler"),
     },
-    async ({ mes }, { http }) => {
+    protegida(async ({ mes }, { http }) => {
       const contexto = contextoDoAcesso(http?.authInfo);
       if (contexto.papel !== "rh") return falhar("Somente o RH consulta o relatório da empresa.");
       const painel = await comContexto(contexto, async (banco) => {
@@ -173,7 +184,7 @@ function criarServidor(): McpServer {
         })),
         economia_total_centavos: painel.total.economia,
       });
-    },
+    }),
   );
   return servidor;
 }

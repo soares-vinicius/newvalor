@@ -1,3 +1,4 @@
+import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { exigirPessoaDeEmpresa } from "@/acesso/exigir";
@@ -28,10 +29,16 @@ export default async function PaginaDeAutorizacao({ searchParams }: Endereco) {
 
   const pedido = pedidoDeAutorizacao(await searchParams);
   const parametros = new URLSearchParams(pedido);
-  const assistente = await obterAutenticacao()
-    .api.getOAuthClientPublic({ query: { client_id: parametros.get("client_id") ?? "" }, headers: cabecalhos })
-    .catch(() => null);
-  if (!pedido || !assistente) {
+  const autenticacao = obterAutenticacao();
+  // Antes de mostrar qualquer coisa: um endereço alterado poderia exibir um destino falso.
+  const { secret } = await autenticacao.$context;
+  const autentico = !!pedido && (await verifyOAuthQueryParams(pedido, secret).catch(() => false));
+  const assistente = autentico
+    ? await autenticacao.api
+        .getOAuthClientPublic({ query: { client_id: parametros.get("client_id") ?? "" }, headers: cabecalhos })
+        .catch(() => null)
+    : null;
+  if (!assistente) {
     return <Aviso titulo="Pedido inválido">Este pedido não existe ou já venceu. Comece de novo no assistente.</Aviso>;
   }
 

@@ -42,6 +42,9 @@ test("o Parceiro cria, a equipe devolve e depois aprova, e o Parceiro pausa", as
   await expect(naFila).toContainText("Cantina Exemplo");
   await equipe.getByRole("button", { name: `Devolver: ${titulo}` }).press("Enter");
   await expect(naFila.getByRole("textbox")).toBeFocused();
+  await naFila.getByRole("button", { name: "Cancelar" }).press("Enter");
+  await expect(equipe.getByRole("button", { name: `Devolver: ${titulo}` })).toBeFocused();
+  await equipe.keyboard.press("Enter");
   await naFila.getByRole("button", { name: "Devolver" }).click();
   await expect(naFila.getByText("Escreva o que corrigir")).toBeVisible();
   await naFila.getByRole("textbox").fill("Diga se vale para bebidas.");
@@ -59,15 +62,16 @@ test("o Parceiro cria, a equipe devolve e depois aprova, e o Parceiro pausa", as
   await expect(minha).toContainText("Em análise pela nossa equipe");
 
   await equipe.reload();
-  await equipe.getByRole("button", { name: `Aprovar: ${titulo} sem bebidas` }).click();
+  await equipe.getByRole("button", { name: `Aprovar: ${titulo} sem bebidas` }).press("Enter");
   await expect(naFila).toHaveCount(0);
+  await expect(equipe.getByText(`Promoção aprovada: ${titulo} sem bebidas`)).toBeFocused();
   await outroAparelho.close();
 
   await page.reload();
   await expect(minha).toContainText("No ar");
   await minha.getByRole("button", { name: "Pausar" }).press("Enter");
   await expect(minha).toContainText("Cupons já gerados continuam valendo.");
-  await expect(minha.getByRole("button", { name: "Retomar" })).toBeVisible();
+  await expect(minha.getByRole("button", { name: "Retomar" })).toBeFocused();
 });
 
 test("RH e funcionário não abrem as promoções do Parceiro nem a aprovação", async ({ page }) => {

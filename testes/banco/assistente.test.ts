@@ -307,6 +307,28 @@ describe("consultas", () => {
     expect((await chamar(doRh, "tools/list")).status).toBe(401);
   });
 
+  it("sair do Vantaê corta também o acesso do assistente, só o daquela pessoa", async () => {
+    const acesso = await acessoDe("rh@aurora.example", "rh");
+    const deOutra = await acessoDe("rh@brisa.example", "rh");
+    expect((await chamar(acesso, "tools/list")).status).toBe(200);
+    await dono.query("DELETE FROM sessao WHERE usuario_id = $1", [AURORA.rh]);
+    expect((await chamar(acesso, "tools/list")).status).toBe(401);
+    expect((await chamar(deOutra, "tools/list")).status).toBe(200);
+  });
+
+  it("caractere nulo e falha do banco não mostram mensagem interna", async () => {
+    const acesso = await acessoDe("rh@aurora.example", "rh");
+    expect((await usar(acesso, "vantae_buscar_ofertas", { cidade: "\0" })).isError).toBeFalsy();
+    await dono.query("ALTER TABLE oferta RENAME TO oferta_fora");
+    try {
+      const { isError, content } = await usar(acesso, "vantae_buscar_ofertas");
+      expect(isError).toBe(true);
+      expect(content[0]!.text).toBe("Não foi possível consultar agora. Tente de novo.");
+    } finally {
+      await dono.query("ALTER TABLE oferta_fora RENAME TO oferta");
+    }
+  });
+
   it("cada consulta fica no registro de auditoria", async () => {
     const acesso = await acessoDe("rh@aurora.example", "rh");
     await usar(acesso, "vantae_buscar_ofertas");

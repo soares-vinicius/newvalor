@@ -14,13 +14,14 @@ export type Resumo = {
 };
 export type ResultadoDaImportacao = { ok: true; resumo: Resumo } | { ok: false; motivo: string };
 
-type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso";
+type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso" | "email_diferente";
 type Funcao = "conferir_colaboradores" | "importar_colaboradores";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
   desligada: "Esta pessoa foi desligada e continua sem acesso.",
   // Não diz onde o e-mail está em uso: pode ser em outra empresa.
   email_em_uso: "Este e-mail não pode ser usado. Peça outro à pessoa.",
+  email_diferente: "Esta pessoa já está na lista com outro e-mail, que não pode ser trocado por aqui.",
 };
 
 /** Só calcula o que aconteceria. Nada é gravado, nem o arquivo. */
@@ -77,6 +78,7 @@ export async function cadastrarColaborador(contexto: ContextoRh, dados: DadosDaP
   }
   const situacao = (await aplicar(contexto, [{ email, cpf }], "importar_colaboradores"))?.[0];
   if (!situacao || situacao === "email_em_uso") return { ok: false, erros: { email: RECUSAS.email_em_uso } };
+  if (situacao === "email_diferente") return { ok: false, erros: { email: RECUSAS.email_diferente } };
   if (situacao === "desligada") return { ok: false, erros: { cpf: RECUSAS.desligada } };
   return { ok: true, situacao };
 }

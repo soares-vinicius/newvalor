@@ -36,7 +36,7 @@ test("as regras cabem na tela do celular sem rolar, mesmo com nome longo e muita
 
   await equipe.goto("/admin/promocoes");
   await equipe.getByRole("button", { name: `Aprovar: ${titulo}` }).click();
-  await expect(equipe.getByText(titulo)).toHaveCount(0);
+  await expect(equipe.getByRole("listitem").filter({ hasText: titulo })).toHaveCount(0);
 
   // 664 px é o que sobra em um celular de 844 px com as barras do navegador.
   await page.setViewportSize({ width: 390, height: 664 });

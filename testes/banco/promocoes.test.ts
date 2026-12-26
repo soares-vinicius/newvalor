@@ -178,3 +178,17 @@ it.each([RH_AURORA, PESSOA_AURORA])("o banco impede $papel de criar ou aprovar p
   await expect(aprovarOferta(contexto as unknown as ContextoAdmin, id, 1)).rejects.toMatchObject({ code: "42501" });
   await expect(aprovarOferta(contexto as unknown as ContextoAdmin, OFERTA, 1)).rejects.toMatchObject({ code: "42501" });
 });
+
+it("o banco não deixa o Parceiro mudar as lojas depois da aprovação", async () => {
+  const id = await publicar();
+  const mudar = (sql: string) => comContexto(PARCEIRO, (banco) => banco.query(sql, [id]));
+  await expect(mudar("DELETE FROM oferta_loja WHERE oferta_id = $1")).rejects.toThrow("mudanca_nao_permitida");
+  await expect(
+    mudar(`INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) VALUES ($1, '${LOJA}', ctx_marca())`),
+  ).rejects.toThrow("mudanca_nao_permitida");
+  expect((await dono.query("SELECT 1 FROM oferta_loja WHERE oferta_id = $1", [id])).rowCount).toBe(1);
+});
+
+it("caractere nulo no endereço não derruba a consulta", async () => {
+  expect(await buscarDevolvida(PARCEIRO, "\0")).toBeNull();
+});

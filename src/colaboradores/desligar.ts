@@ -1,5 +1,6 @@
 import type { ContextoRh } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
+import { semNulo } from "@/comum/texto";
 
 /**
  * Bloqueia a pessoa. O banco, na mesma transação, cancela os cupons em aberto, apaga as sessões
@@ -10,7 +11,7 @@ export async function desligarColaborador(contexto: ContextoRh, id: string): Pro
     banco.query(
       `UPDATE colaborador SET situacao = 'desligado'
         WHERE empresa_id = ctx_empresa() AND id::text = $1 AND situacao <> 'desligado'`,
-      [id],
+      [semNulo(id)],
     ),
   );
   return rowCount === 1;

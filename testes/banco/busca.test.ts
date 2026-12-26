@@ -134,3 +134,8 @@ it("com 500 promoções, responde em até 1 segundo e pagina sem repetir", async
   }
   expect(ids.size).toBe(500);
 });
+
+it("caractere nulo no filtro ou no endereço não derruba a busca", async () => {
+  expect(await buscarOfertas(PESSOA_AURORA, { cidade: "\0" })).toEqual(await buscarOfertas(PESSOA_AURORA, {}));
+  expect(await buscarCondicoes(PESSOA_AURORA, "\0")).toBeNull();
+});

@@ -1,5 +1,6 @@
 import type { ContextoRh } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
+import { semNulo } from "@/comum/texto";
 
 export const PESSOAS_POR_LISTA = 50;
 
@@ -8,7 +9,7 @@ export type Pessoa = { id: string; email: string; desligada: boolean };
 export type Lista = { busca: string; pessoas: Pessoa[]; total: number };
 
 export async function listarColaboradores(contexto: ContextoRh, digitado = ""): Promise<Lista> {
-  const busca = digitado.trim().toLowerCase();
+  const busca = semNulo(digitado).trim().toLowerCase();
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<Pessoa & { total: number }>(
       `SELECT id, email, situacao = 'desligado' AS desligada, count(*) OVER ()::int AS total

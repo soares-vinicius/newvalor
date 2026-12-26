@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { Campos } from "@/app/campos";
 import { validar, type EstadoDoCaixa } from "./acoes";
 import estilos from "./loja.module.css";
@@ -15,12 +15,18 @@ const CAMPOS = [
 
 export function Caixa() {
   const [{ dados, erros, aceito }, enviar, enviando] = useActionState(validar, INICIO);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (aceito) titulo.current?.focus();
+  }, [aceito]);
   return (
     <>
       <div role="status">
         {aceito && !enviando && (
           <div className={estilos.aceito}>
-            <h2>Cupom aceito</h2>
+            <h2 ref={titulo} tabIndex={-1}>
+              Cupom aceito
+            </h2>
             <p>
               {aceito.titulo}, {aceito.desconto}% de desconto
             </p>

@@ -142,7 +142,7 @@ export function Importacao() {
 function Totais({ resumo }: { resumo: Resumo }) {
   const totais = [
     ["Novas", resumo.novas],
-    ["Com e-mail atualizado", resumo.atualizadas],
+    ["Com acesso criado", resumo.atualizadas],
     ["Sem mudança", resumo.semMudanca],
     ["Linhas com erro", resumo.comErro.length],
   ] as const;

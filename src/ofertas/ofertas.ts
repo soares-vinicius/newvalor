@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import type { ContextoParceiro } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
+import { semNulo } from "@/comum/texto";
 import { validarOferta, type CamposDaOferta, type ErrosDaOferta, type OfertaValida } from "./validar";
 
 export type SituacaoDaOferta = "em_analise" | "devolvida" | "publicada" | "pausada" | "encerrada";
@@ -93,7 +94,7 @@ async function conferirEGravar(
   gravar: (banco: PoolClient, oferta: OfertaValida) => Promise<string | null>,
 ): Promise<ResultadoDoEnvio> {
   const conferida = validarOferta(digitado);
-  const escolhidas = [...new Set(lojas)];
+  const escolhidas = [...new Set(lojas.map(semNulo))];
   return comContexto(contexto, async (banco) => {
     const { rows } = await banco.query<{ id: string }>(
       "SELECT id FROM loja WHERE marca_id = ctx_marca() AND id::text = ANY($1)",
@@ -126,7 +127,7 @@ export async function buscarDevolvida(contexto: ContextoParceiro, ofertaId: stri
               motivo_devolucao AS motivo,
               ARRAY(SELECT loja_id::text FROM oferta_loja WHERE oferta_id = o.id) AS lojas
          FROM oferta o WHERE marca_id = ctx_marca() AND id::text = $1 AND situacao = 'devolvida'`,
-      [ofertaId],
+      [semNulo(ofertaId)],
     ),
   );
   if (!rows[0]) return null;
