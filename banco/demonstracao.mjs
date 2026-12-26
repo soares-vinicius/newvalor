@@ -52,8 +52,9 @@ export async function prepararDemonstracao(urlDono, senhas) {
       throw new Error("Este banco tem tabelas e não é o da demonstração. Nada foi apagado.");
     }
     await dono.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO PUBLIC");
-    await dono.query(`DROP ROLE IF EXISTS ${PAPEIS.join(", ")}`);
-    await criarEsquema(dono, senhas);
+    // Os papéis ficam: conexões abertas, como as do pooler do Neon, continuam presas ao papel antigo se ele for recriado.
+    const existentes = await dono.query("SELECT rolname FROM pg_roles WHERE rolname = ANY($1)", [PAPEIS]);
+    await criarEsquema(dono, senhas, existentes.rows.map(({ rolname }) => rolname));
     await dono.query(funcao);
     // Data antiga: a própria função grava os exemplos.
     await dono.query("INSERT INTO demonstracao VALUES ($1, '-infinity')", [versao]);

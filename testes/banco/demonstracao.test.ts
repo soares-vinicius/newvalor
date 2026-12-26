@@ -74,6 +74,16 @@ describe("no banco da demonstração", () => {
     expect(await preparar()).toBe(true);
   });
 
+  it("conexão aberta antes de recriar o banco continua funcionando", async () => {
+    vi.stubEnv("DEMONSTRACAO", "1");
+    const aberta = new pg.Client({ connectionString: inject("urlEntrada") });
+    await aberta.connect();
+    await dono.query("UPDATE demonstracao SET versao = 'antiga'");
+    expect(await preparar()).toBe(true);
+    await aberta.query("SELECT recomecar_demonstracao($1)", [PERFIS[0].email]);
+    await aberta.end();
+  });
+
   it.each([
     ["funcionario", "colaborador"],
     ["rh", "rh"],
