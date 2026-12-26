@@ -1,0 +1,22 @@
+.quadro {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.troca {
+  margin: 0;
+}
+
+.troca dt {
+  color: var(--texto-suave);
+}
+
+.troca dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.troca dd + dt {
+  margin-top: 0.75rem;
+}

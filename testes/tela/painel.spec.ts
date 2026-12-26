@@ -10,6 +10,9 @@ test("o RH vê os números gerais do último mês fechado e troca de mês pelo t
   await expect(page.getByText(/^R\$\s3\.411,80$/)).toBeVisible();
   await expect(page.getByRole("row", { name: /Demais categorias/ })).toContainText("19");
   await semRolagemLateral(page);
+  // Em 390 px, a tabela aparece inteira.
+  const tabela = page.getByRole("region", { name: "Economia por categoria" });
+  expect(await tabela.evaluate((regiao) => regiao.scrollWidth - regiao.clientWidth)).toBe(0);
   // Em tela mais estreita, ou com zoom alto, só a tabela rola.
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);

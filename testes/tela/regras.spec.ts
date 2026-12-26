@@ -46,6 +46,10 @@ test("as regras cabem na tela do celular sem rolar, mesmo com nome longo e muita
   for (const regra of ["25%", "31/12/2099", "2 usos por pessoa", "Shopping Avenida Principal, São José do Rio Preto", "Mais 2 lojas"]) {
     await expect(page.getByText(regra, { exact: true }), regra).toBeInViewport({ ratio: 1 });
   }
+  // A barra fixa do menu não pode cobrir a última regra.
+  const ultimaRegra = (await page.getByText("Mais 2 lojas").boundingBox())!;
+  const menu = (await page.getByRole("navigation", { name: "Menu" }).boundingBox())!;
+  expect(ultimaRegra.y + ultimaRegra.height).toBeLessThanOrEqual(menu.y);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await semRolagemLateral(page);
   await page.getByText("Mais 2 lojas").press("Enter");

@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { obterSessao } from "@/acesso/sessao";
-import { Cabecalho } from "@/app/cabecalho";
+import { Moldura, TopoPublico } from "@/app/moldura";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { formatarData, formatarDataEHora } from "@/comum/formatar";
-import { NOME_PRODUTO } from "@/config/produto";
 import { buscarAceite } from "@/termos/aceite";
 import { TERMOS, VERSAO_DOS_TERMOS } from "@/termos/texto";
 import { aceitar } from "./acoes";
@@ -23,14 +22,13 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
   const troca = falta && (await buscarTroca(colaborador));
   const { mudou } = await searchParams;
 
-  return (
-    <main className={estilos.pagina}>
-      {contexto ? <Cabecalho /> : <p className="nome-do-produto">{NOME_PRODUTO}</p>}
+  const texto = (
+    <div className={`cartao ${estilos.texto}`}>
       <h1>Como usamos seus dados</h1>
       {falta && mudou && <p role="alert">O texto mudou enquanto você lia. Confira a versão nova antes de aceitar.</p>}
       {troca && (
         <p>
-          O RH pediu para trocar seu e-mail. <Link href="/clube/email">Ver o pedido</Link>
+          O RH pediu para trocar seu e-mail. <Link href="/clube/email" className="link">Ver o pedido</Link>
         </p>
       )}
       {falta && <p>Leia antes de começar. Leva um minuto, e você decide se aceita.</p>}
@@ -59,7 +57,25 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
           Você aceitou a versão de {dataDaVersao(aceite.versao)} em {formatarDataEHora(aceite.em)}.
         </p>
       )}
-      {!falta && <Link href={contexto ? "/clube" : "/"}>Voltar ao início</Link>}
-    </main>
+      {!falta && (
+        <Link href={contexto ? "/clube" : "/"} className="link">
+          Voltar ao início
+        </Link>
+      )}
+    </div>
+  );
+
+  if (contexto) {
+    return (
+      <Moldura papel={falta ? undefined : contexto.papel} estreita>
+        {texto}
+      </Moldura>
+    );
+  }
+  return (
+    <>
+      <TopoPublico />
+      <main className={estilos.aberta}>{texto}</main>
+    </>
   );
 }

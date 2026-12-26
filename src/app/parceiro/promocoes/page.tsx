@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
-import { Cabecalho } from "@/app/cabecalho";
-import { NavegacaoDoParceiro } from "@/app/navegacao";
+import { Moldura } from "@/app/moldura";
 import { ResumoDaPromocao } from "@/app/resumo-da-promocao";
 import { listarOfertas, type OfertaNaLista } from "@/ofertas/ofertas";
-import comuns from "../parceiro.module.css";
 import { BotaoDePausa } from "./pausa";
 import estilos from "./promocoes.module.css";
 
@@ -22,22 +20,22 @@ const SITUACOES: Record<OfertaNaLista["situacao"], string> = {
 export default async function PaginaDePromocoes() {
   const ofertas = await listarOfertas(await exigirPapel("parceiro"));
   return (
-    <main className={comuns.pagina}>
-      <Cabecalho />
-      <NavegacaoDoParceiro atual="promocoes" />
-      <h1>Suas promoções</h1>
-      <p>
-        <Link href="/parceiro/promocoes/nova" className="botao">
-          Criar promoção
-        </Link>
-      </p>
+    <Moldura papel="parceiro" atual="promocoes">
+      <div className={estilos.topo}>
+        <h1>Suas promoções</h1>
+          <Link href="/parceiro/promocoes/nova" className="botao">
+            Criar promoção
+          </Link>
+      </div>
       {ofertas.length === 0 && <p>Nenhuma promoção ainda.</p>}
-      <ul className={comuns.lista}>
+      <ul className={`cartoes ${estilos.lista}`}>
         {ofertas.map((oferta) => (
-          <li key={oferta.id}>
+          <li key={oferta.id} className="cartao">
             <h2>{oferta.titulo}</h2>
-            <p className={estilos.situacao}>
-              {oferta.vencida && oferta.situacao !== "devolvida" ? "Vencida" : SITUACOES[oferta.situacao]}
+            <p>
+              <span className={oferta.situacao === "publicada" && !oferta.vencida ? "etiqueta etiqueta-ativa" : "etiqueta"}>
+                {oferta.vencida && oferta.situacao !== "devolvida" ? "Vencida" : SITUACOES[oferta.situacao]}
+              </span>
             </p>
             {oferta.situacao === "devolvida" && (
               <>
@@ -45,7 +43,7 @@ export default async function PaginaDePromocoes() {
                 <p>
                   <Link
                     href={`/parceiro/promocoes/${oferta.id}`}
-                    className={estilos.corrigir}
+                    className="link"
                     aria-label={`Corrigir e reenviar: ${oferta.titulo}`}
                   >
                     Corrigir e reenviar
@@ -60,6 +58,6 @@ export default async function PaginaDePromocoes() {
           </li>
         ))}
       </ul>
-    </main>
+    </Moldura>
   );
 }

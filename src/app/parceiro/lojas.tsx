@@ -17,17 +17,21 @@ export function LojasDaMarca({ lojas }: { lojas: Loja[] }) {
   // Ao trocar um código, o da loja recém-criada some da tela: pode ser justamente o que deixou de valer.
   const [trocou, setTrocou] = useState(false);
   return (
-    <>
-      <h2>Cadastrar loja</h2>
-      <FormularioDeLoja esconderCodigo={trocou} aoEnviar={() => setTrocou(false)} />
-      <h2>Suas lojas</h2>
-      {lojas.length === 0 && <p>Nenhuma loja ainda.</p>}
-      <ul className={estilos.lista}>
-        {lojas.map((loja) => (
-          <ItemDaLoja key={loja.id} loja={loja} aoTrocar={() => setTrocou(true)} />
-        ))}
-      </ul>
-    </>
+    <div className="colunas">
+      <section className="cartao">
+        <h2>Cadastrar loja</h2>
+        <FormularioDeLoja esconderCodigo={trocou} aoEnviar={() => setTrocou(false)} />
+      </section>
+      <section>
+        <h2>Suas lojas</h2>
+        {lojas.length === 0 && <p>Nenhuma loja ainda.</p>}
+        <ul className="cartoes">
+          {lojas.map((loja) => (
+            <ItemDaLoja key={loja.id} loja={loja} aoTrocar={() => setTrocou(true)} />
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
 
@@ -71,7 +75,7 @@ function ItemDaLoja({ loja, aoTrocar }: { loja: Loja; aoTrocar: () => void }) {
     manteve.current = false;
   }, [confirmando]);
   return (
-    <li>
+    <li className="cartao">
       <h3>{loja.nome}</h3>
       <p>{loja.cidade}</p>
       {confirmando ? (

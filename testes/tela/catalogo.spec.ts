@@ -16,14 +16,21 @@ test("a pessoa filtra pelo teclado, e a busca vazia sugere outro caminho", async
   await expect(doMercado).toBeVisible();
   await expect(page.getByLabel("Cidade")).toHaveValue("Santos");
 
-  await page.getByLabel("Categoria").selectOption("Alimentação");
-  await page.getByRole("button", { name: "Filtrar" }).press("Enter");
+  const categorias = page.getByRole("navigation", { name: "Categorias" });
+  await categorias.getByRole("link", { name: "Alimentação" }).press("Enter");
   await expect(page.getByText("Nenhuma promoção com este filtro.")).toBeVisible();
-  await expect(page.getByLabel("Categoria")).toHaveValue("alimentacao");
+  await expect(categorias.getByRole("link", { name: "Alimentação" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByLabel("Cidade")).toHaveValue("Santos");
   await semRolagemLateral(page);
   await page.getByRole("link", { name: "Alimentação em todas as cidades" }).click();
   await expect(daCantina).toBeVisible();
   await expect(page.getByLabel("Cidade")).toHaveValue("");
+
+  // Filtrar por cidade mantém a categoria escolhida.
+  await page.getByLabel("Cidade").selectOption("São Paulo");
+  await page.getByRole("button", { name: "Filtrar" }).press("Enter");
+  await expect(page).toHaveURL(/categoria=alimentacao&cidade=S/);
+  await expect(daCantina).toBeVisible();
 });
 
 test("o RH vê as mesmas promoções e o aviso de que não gera cupom", async ({ page }) => {

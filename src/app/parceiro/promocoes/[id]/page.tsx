@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirPapel } from "@/acesso/exigir";
-import { Cabecalho } from "@/app/cabecalho";
+import { Moldura } from "@/app/moldura";
 import { listarLojas } from "@/lojas/lojas";
 import { buscarDevolvida } from "@/ofertas/ofertas";
-import comuns from "../../parceiro.module.css";
 import { FormularioDePromocao } from "../formulario";
 import estilos from "../promocoes.module.css";
 
@@ -17,15 +16,18 @@ export default async function PaginaDeCorrecao({ params }: { params: Promise<{ i
   const [devolvida, lojas] = await Promise.all([buscarDevolvida(contexto, id), listarLojas(contexto)]);
   if (!devolvida) notFound();
   return (
-    <main className={comuns.pagina}>
-      <Cabecalho />
+    <Moldura papel="parceiro" atual="promocoes" estreita>
       <h1>Corrigir promoção</h1>
       <p>O que nossa equipe pediu:</p>
       <p className={estilos.motivo}>{devolvida.motivo}</p>
-      <FormularioDePromocao lojas={lojas} corrigir={{ ofertaId: id, campos: devolvida.campos, lojas: devolvida.lojas }} />
+      <div className={`cartao ${estilos.quadro}`}>
+        <FormularioDePromocao lojas={lojas} corrigir={{ ofertaId: id, campos: devolvida.campos, lojas: devolvida.lojas }} />
+      </div>
       <p className={estilos.voltar}>
-        <Link href="/parceiro/promocoes">Voltar para as promoções</Link>
+        <Link href="/parceiro/promocoes" className="link">
+          Voltar para as promoções
+        </Link>
       </p>
-    </main>
+    </Moldura>
   );
 }

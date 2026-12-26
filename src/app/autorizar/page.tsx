@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { exigirPessoaDeEmpresa } from "@/acesso/exigir";
 import { obterSessao } from "@/acesso/sessao";
-import { Cabecalho } from "@/app/cabecalho";
+import { Moldura } from "@/app/moldura";
 import { pedidoDeAutorizacao } from "@/assistente/continuar";
 import { permitidas } from "@/assistente/permissoes";
 import { NOME_PRODUTO } from "@/config/produto";
@@ -47,38 +47,39 @@ export default async function PaginaDeAutorizacao({ searchParams }: Endereco) {
     return <Aviso titulo="Nada para autorizar">O assistente pediu dados que o seu perfil não pode ver.</Aviso>;
   }
   return (
-    <main className={estilos.pagina}>
-      <Cabecalho />
-      <h1>Autorizar o assistente?</h1>
-      <p>
-        <strong>{assistente.client_name}</strong> quer consultar o {NOME_PRODUTO} em seu nome.
-      </p>
-      <dl className={estilos.origem}>
-        <dt>Site que identifica o assistente</dt>
-        <dd>{sitioDe(parametros.get("client_id"))}</dd>
-        <dt>Para onde a resposta vai</dt>
-        <dd>{sitioDe(parametros.get("redirect_uri"))}</dd>
-      </dl>
-      <h2>Ele poderá</h2>
-      <ul>
-        {permissoes.map(({ valor, texto }) => (
-          <li key={valor}>{texto}</li>
-        ))}
-      </ul>
-      <p>
-        Ele não vê CPF, e-mail nem cupons, e não altera nada. O acesso vale por 1 hora; depois, o assistente precisa pedir
-        de novo. Autorize só se foi você que começou este pedido.
-      </p>
-      <form action={decidir} className={estilos.escolha}>
-        <input type="hidden" name="pedido" value={pedido} />
-        <button name="decisao" value="autorizar" className="botao">
-          Autorizar
-        </button>
-        <button name="decisao" value="recusar" className="botao-de-texto">
-          Não autorizar
-        </button>
-      </form>
-    </main>
+    <Moldura estreita>
+      <div className={`cartao ${estilos.texto}`}>
+        <h1>Autorizar o assistente?</h1>
+        <p>
+          <strong>{assistente.client_name}</strong> quer consultar o {NOME_PRODUTO} em seu nome.
+        </p>
+        <dl className={estilos.origem}>
+          <dt>Site que identifica o assistente</dt>
+          <dd>{sitioDe(parametros.get("client_id"))}</dd>
+          <dt>Para onde a resposta vai</dt>
+          <dd>{sitioDe(parametros.get("redirect_uri"))}</dd>
+        </dl>
+        <h2>Ele poderá</h2>
+        <ul>
+          {permissoes.map(({ valor, texto }) => (
+            <li key={valor}>{texto}</li>
+          ))}
+        </ul>
+        <p>
+          Ele não vê CPF, e-mail nem cupons, e não altera nada. O acesso vale por 1 hora; depois, o assistente precisa pedir
+          de novo. Autorize só se foi você que começou este pedido.
+        </p>
+        <form action={decidir} className={estilos.escolha}>
+          <input type="hidden" name="pedido" value={pedido} />
+          <button name="decisao" value="autorizar" className="botao">
+            Autorizar
+          </button>
+          <button name="decisao" value="recusar" className="botao-de-texto">
+            Não autorizar
+          </button>
+        </form>
+      </div>
+    </Moldura>
   );
 }
 
@@ -92,10 +93,11 @@ function sitioDe(endereco: string | null): string {
 
 function Aviso({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <main className={estilos.pagina}>
-      <Cabecalho />
-      <h1>{titulo}</h1>
-      <p>{children}</p>
-    </main>
+    <Moldura estreita>
+      <div className={`cartao ${estilos.texto}`}>
+        <h1>{titulo}</h1>
+        <p>{children}</p>
+      </div>
+    </Moldura>
   );
 }

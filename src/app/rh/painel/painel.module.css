@@ -1,37 +1,58 @@
-.pagina {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem;
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 1rem;
 }
 
-.pagina h1 {
-  margin-bottom: 0.75rem;
-  font-size: 1.75rem;
-  line-height: 1.2;
+.numeros h2 {
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 
-.pagina h2 {
-  font-size: 1.0625rem;
+.economia {
+  margin-bottom: 1.25rem;
+  padding-inline: 1rem;
 }
 
-.pagina section {
-  margin: 2rem 0;
+.economia h2 {
+  font-size: 1.125rem;
 }
 
-.pagina a:not(:global(.botao)) {
-  color: var(--destaque);
+/* A largura repete o número escrito ao lado; o fundo claro mostra o todo. */
+.barra {
+  display: block;
+  height: 0.5rem;
+  margin: 0.375rem 0;
+  border-radius: 0.25rem;
+  background: #e3e9f3;
+}
+
+.barra > span {
+  display: block;
+  height: 100%;
+  border-radius: 0.25rem;
+  background: var(--azul);
+}
+
+.tabela .barra {
+  margin-bottom: 0;
 }
 
 .meses {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .meses a {
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--borda-campo);
   border-radius: 0.5rem;
+  background: var(--superficie);
+  color: var(--destaque);
   text-decoration: none;
 }
 
@@ -56,7 +77,8 @@
   width: 100%;
   margin: 1rem 0;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  overflow-wrap: normal;
+  font-size: 0.875rem;
 }
 
 .tabela th,
@@ -84,8 +106,18 @@
 }
 
 .formato {
-  margin: 0.5rem 0 1.5rem;
+  margin-top: 0.5rem;
   color: var(--texto-suave);
+}
+
+@media (min-width: 48rem) {
+  .economia {
+    padding-inline: 1.25rem;
+  }
+
+  .tabela {
+    font-size: 0.9375rem;
+  }
 }
 
 /* Em tela muito estreita ou com zoom alto, só a tabela rola de lado. */
