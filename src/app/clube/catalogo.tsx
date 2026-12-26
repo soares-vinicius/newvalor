@@ -65,7 +65,9 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
           <li key={id}>
             <p className={estilos.desconto}>{desconto}%</p>
             <div>
-              <h2>{titulo}</h2>
+              <h2>
+                <Link href={`/clube/${id}`}>{titulo}</Link>
+              </h2>
               <p>{marca}</p>
               <p className={estilos.detalhe}>
                 {nomeDaCategoria(categoria)}, em {resumirCidades(onde)}

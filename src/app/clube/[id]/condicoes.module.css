@@ -1,0 +1,60 @@
+.pagina {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pagina h1 {
+  margin-bottom: 0.25rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.pagina a,
+.regras summary {
+  color: var(--destaque);
+}
+
+.regras {
+  margin: 1rem 0;
+}
+
+.regras > div {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--linha);
+}
+
+.regras dt {
+  color: var(--texto-suave);
+}
+
+.regras dd {
+  margin: 0;
+}
+
+.regras ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regras summary {
+  padding: 0.625rem 0;
+  cursor: pointer;
+}
+
+.desconto {
+  color: var(--destaque);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.voltar {
+  margin-top: 1rem;
+}
