@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { obterSessao } from "@/acesso/sessao";
 import { Cabecalho } from "@/app/cabecalho";
+import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { formatarData, formatarDataEHora } from "@/comum/formatar";
 import { NOME_PRODUTO } from "@/config/produto";
 import { buscarAceite } from "@/termos/aceite";
@@ -19,6 +20,7 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
   const colaborador = contexto?.papel === "colaborador" ? contexto : null;
   const aceite = colaborador && (await buscarAceite(colaborador));
   const falta = colaborador && !aceite;
+  const troca = falta && (await buscarTroca(colaborador));
   const { mudou } = await searchParams;
 
   return (
@@ -26,6 +28,11 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
       {contexto ? <Cabecalho /> : <p className="nome-do-produto">{NOME_PRODUTO}</p>}
       <h1>Como usamos seus dados</h1>
       {falta && mudou && <p role="alert">O texto mudou enquanto você lia. Confira a versão nova antes de aceitar.</p>}
+      {troca && (
+        <p>
+          O RH pediu para trocar seu e-mail. <Link href="/clube/email">Ver o pedido</Link>
+        </p>
+      )}
       {falta && <p>Leia antes de começar. Leva um minuto, e você decide se aceita.</p>}
       {TERMOS.map(({ titulo, itens }) => (
         <section key={titulo}>

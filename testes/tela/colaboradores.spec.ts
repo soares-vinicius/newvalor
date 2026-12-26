@@ -153,3 +153,49 @@ test("o RH cadastra uma pessoa sem planilha, e ela consegue entrar", async ({ pa
   await entrar(page, email);
   await expect(page.getByRole("heading", { name: "Como usamos seus dados" })).toBeVisible();
 });
+
+test("a troca de e-mail pedida pelo RH só vale depois que a pessoa confirma", async ({ page, browser }) => {
+  const marca = Date.now();
+  const atual = `eva-${marca}@aurora.example`;
+  const novo = `eva.nova-${marca}@aurora.example`;
+  const cpf = cpfDeTeste((marca + 29) % 1e9);
+  await entrar(page, "rh@aurora.example");
+  await page.goto("/rh/colaboradores/novo");
+  const cadastrar = async (email: string) => {
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByLabel("CPF").fill(cpf);
+    await page.keyboard.press("Enter");
+  };
+  await cadastrar(atual);
+  await expect(page.getByText(`${atual} já pode entrar`)).toBeVisible();
+
+  // Sem aceitar os termos: responder não pode depender da ativação, que o RH não deve descobrir.
+  const eva = await (await browser.newContext()).newPage();
+  await entrar(eva, atual);
+  await expect(eva).toHaveURL(/\/termos$/);
+
+  await cadastrar(novo);
+  await expect(page.getByText(`O e-mail só muda para ${novo} depois`)).toBeVisible();
+  await semRolagemLateral(page);
+
+  await eva.reload();
+  await eva.getByRole("link", { name: "Ver o pedido" }).click();
+  await expect(eva.getByText(novo)).toBeVisible();
+  await semRolagemLateral(eva);
+
+  // O RH muda o pedido enquanto a pessoa lê: a confirmação antiga não vale.
+  const outro = `eva.outra-${marca}@aurora.example`;
+  await cadastrar(outro);
+  await expect(page.getByText(`O e-mail só muda para ${outro} depois`)).toBeVisible();
+  await eva.getByRole("button", { name: "Confirmar e sair" }).press("Enter");
+  await expect(eva.getByText("O pedido mudou ou já foi respondido.")).toBeFocused();
+  await cadastrar(novo);
+  await expect(page.getByText(`O e-mail só muda para ${novo} depois`)).toBeVisible();
+  await eva.reload();
+  await eva.getByRole("button", { name: "Confirmar e sair" }).press("Enter");
+  await expect(eva).toHaveURL(/\/entrar$/);
+  await entrar(eva, novo);
+  await eva.getByRole("button", { name: "Aceitar e ativar minha conta" }).click();
+  await expect(eva.getByText("Você entrou pela")).toBeVisible();
+  await expect(eva.getByRole("link", { name: "Ver o pedido" })).toHaveCount(0);
+});

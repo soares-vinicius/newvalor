@@ -11,13 +11,13 @@ export async function enviarEmail(mensagem: Mensagem): Promise<void> {
   await appendFile(path.join(pasta, "caixa.jsonl"), JSON.stringify(mensagem) + "\n", { mode: 0o600 });
 }
 
-/** Para convites: devolve false se não saiu, sem registrar o endereço, e a tela oferece reenviar. */
+/** Para convites e avisos: devolve false se não saiu, sem registrar o endereço, e a tela oferece reenviar. */
 export async function tentarEnviar(mensagem: Mensagem): Promise<boolean> {
   try {
     await enviarEmail(mensagem);
     return true;
   } catch (erro) {
-    console.error("Falha ao enviar o convite:", erro instanceof Error ? erro.name : "erro");
+    console.error("Falha ao enviar a mensagem:", erro instanceof Error ? erro.name : "erro");
     return false;
   }
 }

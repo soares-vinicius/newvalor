@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import type { Contexto, ContextoDeEmpresa, Papel } from "./contexto";
+import type { Contexto, ContextoColaborador, ContextoDeEmpresa, Papel } from "./contexto";
 import { obterSessao } from "./sessao";
 
 /** Primeira linha de toda página e ação restrita. Outros papéis veem "não encontrado". */
@@ -10,6 +10,17 @@ export async function exigirPapel<P extends Papel>(papel: P): Promise<Extract<Co
   if (contexto.papel !== papel) notFound();
   exigirTermos(contexto);
   return contexto as Extract<Contexto, { papel: P }>;
+}
+
+/**
+ * Só para responder à troca de e-mail, que vale antes do aceite: assim a resposta não conta ao RH
+ * quem já ativou a conta. Tudo o mais usa exigirPapel.
+ */
+export async function exigirColaboradorSemTermos(): Promise<ContextoColaborador> {
+  const contexto = await obterSessao(await headers());
+  if (!contexto) redirect("/entrar");
+  if (contexto.papel !== "colaborador") notFound();
+  return contexto;
 }
 
 /** Para as páginas que o RH e o funcionário veem. Equipe e Parceiro veem "não encontrado". */

@@ -99,7 +99,7 @@ export function Importacao() {
   }
 
   const { resumo } = etapa;
-  const aGravar = resumo.novas + resumo.atualizadas;
+  const aGravar = resumo.novas + resumo.atualizadas + resumo.aConfirmar;
   const recomecar = () => setEtapa({ nome: "escolha" });
 
   if (etapa.nome === "pronto") {
@@ -123,6 +123,9 @@ export function Importacao() {
       </h2>
       <p className={estilos.arquivo}>{etapa.arquivo.name}</p>
       <Totais resumo={resumo} />
+      {resumo.aConfirmar > 0 && (
+        <p>Quem já tem acesso só muda de e-mail depois de entrar com o atual e confirmar.</p>
+      )}
       {resumo.colunasIgnoradas > 0 && <p>As outras colunas do arquivo foram ignoradas e não serão guardadas.</p>}
       {resumo.comErro.length > 0 && <Erros resumo={resumo} />}
       {aGravar > 0 ? (
@@ -143,6 +146,7 @@ function Totais({ resumo }: { resumo: Resumo }) {
   const totais = [
     ["Novas", resumo.novas],
     ["Com acesso criado", resumo.atualizadas],
+    ["E-mail a confirmar", resumo.aConfirmar],
     ["Sem mudança", resumo.semMudanca],
     ["Linhas com erro", resumo.comErro.length],
   ] as const;
