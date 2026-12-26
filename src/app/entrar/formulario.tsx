@@ -6,7 +6,7 @@ import estilos from "./entrar.module.css";
 
 const INICIO: Estado = { etapa: "email", email: "" };
 
-export function FormularioDeEntrada() {
+export function FormularioDeEntrada({ autorizacao }: { autorizacao: string }) {
   const [estado, enviar, enviando] = useActionState(avancar, INICIO);
   const campo = useRef<HTMLInputElement>(null);
   const noCodigo = estado.etapa === "codigo";
@@ -21,6 +21,7 @@ export function FormularioDeEntrada() {
 
   return (
     <form action={enviar} className="formulario" noValidate>
+      <input type="hidden" name="autorizacao" value={autorizacao} />
       <h1>{noCodigo ? "Digite o código" : "Entrar no clube"}</h1>
       {noCodigo ? (
         <>

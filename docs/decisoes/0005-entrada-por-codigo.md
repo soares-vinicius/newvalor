@@ -17,6 +17,8 @@ A pessoa entra com código enviado por e-mail, válido por 10 minutos e com no m
 
 ## Consequências
 
-A combinação de código por e-mail e autorização do MCP foi testada com a Better Auth 1.7.32 e Postgres: consentimento, PKCE, token restrito ao endereço do MCP e recusa de código repetido funcionaram. Ela entra no projeto na VT-18, com `clientRegistrationDefaultResources` apontando para o endereço do MCP.
+A combinação de código por e-mail e autorização do MCP foi testada com a Better Auth 1.7.32 e Postgres: consentimento, PKCE, token restrito ao endereço do MCP e recusa de código repetido funcionaram. Ela entrou no projeto na VT-18, em `src/assistente/`.
 
-A contagem de erros da biblioteca recomeça quando a pessoa pede outro código. Por isso, o bloqueio de 15 minutos é nosso, em `reservar_tentativa`. As rotas de entrada da biblioteca não ficam expostas, para que ninguém contorne o bloqueio; na VT-18, elas precisam continuar fechadas.
+A contagem de erros da biblioteca recomeça quando a pessoa pede outro código. Por isso, o bloqueio de 15 minutos é nosso, em `reservar_tentativa`. As rotas de entrada da biblioteca não ficam expostas, para que ninguém contorne o bloqueio; `src/app/api/auth` abre só os três endereços que o assistente usa.
+
+O assistente se identifica por um documento publicado no próprio site; não há cadastro aberto. O acesso vale 1 hora e não se renova sozinho, porque ainda não existe tela para a pessoa desligar um assistente.

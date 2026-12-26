@@ -1,7 +1,7 @@
 import { NOME_PRODUTO } from "@/config/produto";
 
 /** Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-25";
+export const VERSAO_DOS_TERMOS = "2026-12-26";
 
 // Cada frase descreve o que o sistema faz hoje. Se o sistema mudar, o texto muda junto.
 export const TERMOS = [
@@ -11,7 +11,7 @@ export const TERMOS = [
       "Seu e-mail, enviado pela sua empresa.",
       "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número do CPF não fica guardado.",
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
-      "Quando você entrou e o que fez de importante na conta, como aceitar estes termos ou gerar um cupom.",
+      "Quando você entrou e o que fez de importante na conta, como aceitar estes termos gerar um cupom ou consultar por um assistente de IA.",
     ],
   },
   {
@@ -32,6 +32,13 @@ export const TERMOS = [
   {
     titulo: "O que a loja vê",
     itens: ["O código do cupom e se ele ainda vale. Seu e-mail e seu CPF não aparecem."],
+  },
+  {
+    titulo: "Se você ligar um assistente de IA",
+    itens: [
+      "Só acontece se você autorizar. Ele lê as promoções e não vê seu e-mail, seu CPF nem seus cupons.",
+      "O que você escreve no assistente segue as regras de quem o oferece, não as nossas.",
+    ],
   },
   {
     titulo: "Se você não aceitar",

@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
 import { after } from "next/server";
 import pg from "pg";
+import { autorizacaoDoAssistente } from "@/assistente/autorizacao";
 import { segredo, variavel } from "@/config/ambiente";
 import { NOME_PRODUTO } from "@/config/produto";
 import { enviarEmail } from "@/email/enviar";
@@ -69,6 +70,7 @@ function criar(conexoes: pg.Pool) {
           after(() => enviarCodigo(email, otp));
         },
       }),
+      ...autorizacaoDoAssistente(),
       nextCookies(), // precisa ser o último
     ],
   });

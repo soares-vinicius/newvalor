@@ -1,0 +1,52 @@
+.pagina {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.pagina h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.pagina h2 {
+  font-size: 1.125rem;
+}
+
+.pagina ul {
+  margin: -0.75rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.pagina strong {
+  overflow-wrap: anywhere;
+}
+
+.origem {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--linha);
+  border-radius: 0.5rem;
+}
+
+.origem dt {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.origem dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.origem dd + dt {
+  margin-top: 0.75rem;
+}
+
+.escolha {
+  display: grid;
+  gap: 0.75rem;
+}

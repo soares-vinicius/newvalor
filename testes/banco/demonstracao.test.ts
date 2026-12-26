@@ -110,6 +110,14 @@ describe("no banco da demonstração", () => {
     }
   });
 
+  it("o recomeço não apaga o endereço do assistente, que a aplicação grava só ao ligar", async () => {
+    vi.stubEnv("DEMONSTRACAO", "1");
+    await dono.query(`INSERT INTO "oauthResource" (identifier, name) VALUES ('https://teste.example/mcp', 'teste')`);
+    await dono.query("UPDATE demonstracao SET preparada_em = now() - interval '25 hours'");
+    await entrarNaDemonstracao("rh", SEM_COOKIE);
+    expect((await dono.query(`DELETE FROM "oauthResource" WHERE name = 'teste'`)).rowCount).toBe(1);
+  });
+
   it("volta ao início depois de 24 horas", async () => {
     vi.stubEnv("DEMONSTRACAO", "1");
     await dono.query("INSERT INTO marca (nome) VALUES ('Some amanhã')");

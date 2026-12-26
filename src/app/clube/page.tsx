@@ -49,6 +49,10 @@ export default async function PaginaDoClube({ searchParams }: Props) {
               <Icone nome="painel" />
               Painel
             </Link>
+            <Link href="/assistente" className={`botao botao-secundario ${estilos.comIcone}`}>
+              <Icone nome="assistente" />
+              Assistente de IA
+            </Link>
           </p>
         </>
       )}
@@ -57,6 +61,10 @@ export default async function PaginaDoClube({ searchParams }: Props) {
           <Link href="/clube/cupons" className={`botao botao-secundario ${estilos.comIcone}`}>
             <Icone nome="limite" />
             Meus cupons
+          </Link>
+          <Link href="/assistente" className={`botao botao-secundario ${estilos.comIcone}`}>
+            <Icone nome="assistente" />
+            Assistente de IA
           </Link>
         </p>
       )}
