@@ -133,3 +133,11 @@ p {
 .formulario :is(input, select, textarea) + .erro {
   margin-top: 0.5rem;
 }
+
+.faixa-da-demonstracao {
+  padding: 0.5rem 1.25rem;
+  background: var(--texto);
+  color: #fff;
+  font-size: 0.875rem;
+  text-align: center;
+}
