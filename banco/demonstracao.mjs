@@ -34,7 +34,9 @@ GRANT EXECUTE ON FUNCTION recomecar_demonstracao(text) TO vantae_entrada;`;
  * @param {string} urlDono @param {Record<string, string | undefined>} senhas */
 export async function prepararDemonstracao(urlDono, senhas) {
   const funcao = funcaoDeRecomeco((await ler("./exemplo.sql")) + (await ler("./exemplo-demonstracao.sql")));
-  const versao = createHash("sha256").update((await ler("./esquema.sql")) + funcao).digest("hex");
+  // Papel novo com senha também recria: é na criação que a senha entra no banco.
+  const papeis = Object.keys(senhas).sort().join();
+  const versao = createHash("sha256").update((await ler("./esquema.sql")) + funcao + papeis).digest("hex");
   const dono = new pg.Client({ connectionString: urlDono });
   await dono.connect();
   try {
@@ -50,8 +52,9 @@ export async function prepararDemonstracao(urlDono, senhas) {
       throw new Error("Este banco tem tabelas e não é o da demonstração. Nada foi apagado.");
     }
     await dono.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO PUBLIC");
-    await dono.query(`DROP ROLE IF EXISTS ${PAPEIS.join(", ")}`);
-    await criarEsquema(dono, senhas);
+    // Os papéis ficam: conexões abertas, como as do pooler do Neon, continuam presas ao papel antigo se ele for recriado.
+    const existentes = await dono.query("SELECT rolname FROM pg_roles WHERE rolname = ANY($1)", [PAPEIS]);
+    await criarEsquema(dono, senhas, existentes.rows.map(({ rolname }) => rolname));
     await dono.query(funcao);
     // Data antiga: a própria função grava os exemplos.
     await dono.query("INSERT INTO demonstracao VALUES ($1, '-infinity')", [versao]);

@@ -68,6 +68,22 @@ describe("no banco da demonstração", () => {
     expect((await dono.query("SELECT 1 FROM marca WHERE nome = 'Criada na visita'")).rowCount).toBe(1);
   });
 
+  it("recria quando um papel passa a ter senha", async () => {
+    const semLoja = Object.fromEntries(Object.entries(senhas).filter(([papel]) => papel !== "vantae_loja"));
+    expect(await prepararDemonstracao(inject("urlDono"), semLoja)).toBe(true);
+    expect(await preparar()).toBe(true);
+  });
+
+  it("conexão aberta antes de recriar o banco continua funcionando", async () => {
+    vi.stubEnv("DEMONSTRACAO", "1");
+    const aberta = new pg.Client({ connectionString: inject("urlEntrada") });
+    await aberta.connect();
+    await dono.query("UPDATE demonstracao SET versao = 'antiga'");
+    expect(await preparar()).toBe(true);
+    await aberta.query("SELECT recomecar_demonstracao($1)", [PERFIS[0].email]);
+    await aberta.end();
+  });
+
   it.each([
     ["funcionario", "colaborador"],
     ["rh", "rh"],
@@ -82,7 +98,7 @@ describe("no banco da demonstração", () => {
 
   it("visitas simultâneas ao mesmo perfil entram", async () => {
     vi.stubEnv("DEMONSTRACAO", "1");
-    const entradas = await Promise.all([1, 2].map(() => entrarNaDemonstracao("rh", SEM_COOKIE)));
+    const entradas = await Promise.all([1, 2, 3, 4].map(() => entrarNaDemonstracao("rh", SEM_COOKIE)));
     expect(entradas).not.toContain(null);
   });
 

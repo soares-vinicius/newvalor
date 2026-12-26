@@ -33,7 +33,12 @@ export async function avancar(anterior: Estado, dados: FormData): Promise<Estado
 
 /** Só funciona na demonstração. Devolve true se a entrada falhou. */
 export async function entrarComo(_: boolean, dados: FormData): Promise<boolean> {
-  if (!(await entrarNaDemonstracao(campo(dados, "perfil"), await headers()))) return true;
+  try {
+    if (!(await entrarNaDemonstracao(campo(dados, "perfil"), await headers()))) return true;
+  } catch (erro) {
+    console.error("Falha ao entrar na demonstração:", erro);
+    return true;
+  }
   redirect("/clube");
 }
 
