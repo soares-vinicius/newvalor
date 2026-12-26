@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icone, type NomeDoIcone } from "./icone";
 import estilos from "./navegacao.module.css";
 
 const DA_EQUIPE = {
@@ -19,13 +20,14 @@ export function NavegacaoDoParceiro({ atual }: { atual: keyof typeof DO_PARCEIRO
   return <Navegacao nome="Áreas do Parceiro" paginas={DO_PARCEIRO} atual={atual} />;
 }
 
-type Props = { nome: string; paginas: Record<string, { endereco: string; rotulo: string }>; atual: string };
+type Props = { nome: string; paginas: Partial<Record<NomeDoIcone, { endereco: string; rotulo: string }>>; atual: string };
 
 function Navegacao({ nome, paginas, atual }: Props) {
   return (
     <nav aria-label={nome} className={estilos.navegacao}>
       {Object.entries(paginas).map(([id, { endereco, rotulo }]) => (
         <Link key={id} href={endereco} aria-current={id === atual ? "page" : undefined}>
+          <Icone nome={id as NomeDoIcone} />
           {rotulo}
         </Link>
       ))}

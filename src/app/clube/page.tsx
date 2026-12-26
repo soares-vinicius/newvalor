@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { exigirTermos } from "@/acesso/exigir";
 import { obterSessao } from "@/acesso/sessao";
 import { Cabecalho } from "@/app/cabecalho";
+import { Icone } from "@/app/icone";
 import { comContexto } from "@/banco/conexao";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { buscarOfertas } from "@/ofertas/buscar";
@@ -40,7 +41,8 @@ export default async function PaginaDoClube({ searchParams }: Props) {
         <>
           <p>Estas são as promoções que os funcionários veem. Só eles geram cupons.</p>
           <p className={estilos.atalho}>
-            <Link href="/rh/colaboradores" className="botao botao-secundario">
+            <Link href="/rh/colaboradores" className={`botao botao-secundario ${estilos.comIcone}`}>
+              <Icone nome="colaboradores" />
               Colaboradores
             </Link>
           </p>

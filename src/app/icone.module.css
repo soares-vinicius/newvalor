@@ -1,0 +1,12 @@
+.icone {
+  flex: none;
+}
+
+.tras {
+  fill: var(--dourado);
+}
+
+.frente {
+  fill: var(--destaque);
+  opacity: 0.82;
+}

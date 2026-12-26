@@ -22,7 +22,7 @@
 
 .regras > div {
   display: grid;
-  grid-template-columns: 6rem 1fr;
+  grid-template-columns: 7rem 1fr;
   gap: 0.75rem;
   align-items: baseline;
   padding: 0.625rem 0;
@@ -30,7 +30,14 @@
 }
 
 .regras dt {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
   color: var(--texto-suave);
+}
+
+.regras dt svg {
+  align-self: center;
 }
 
 .regras dd {
