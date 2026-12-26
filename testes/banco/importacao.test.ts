@@ -97,7 +97,7 @@ it.each(["convidado", "ativo"])("o e-mail de quem já tem acesso (%s) só muda d
   // Repetir o mesmo pedido, pela planilha ou pela tela, avisa a pessoa uma vez só, e no e-mail atual.
   expect(await importarPlanilha(RH, planilha(nova, BIA))).toEqual(pedido);
   expect(await cadastrarColaborador(RH, { email: nova[0], cpf: cpfDeTeste(nova[1]) })).toEqual({ ok: true, situacao: "a_confirmar" });
-  expect(await mensagens()).toMatchObject([{ para: ANA[0], texto: expect.stringContaining(nova[0]) }]);
+  expect(await mensagens()).toMatchObject([{ para: ANA[0], texto: expect.not.stringContaining(nova[0]) }]);
 
   // Nada mudou ainda: o e-mail novo não entra em conta nenhuma.
   expect((await pessoas()).map(({ email, acesso }) => [email, acesso])).toEqual([[ANA[0], ANA[0]], [BIA[0], BIA[0]]]);
@@ -136,7 +136,11 @@ it("recusar mantém o e-mail; o RH cancela voltando ao atual; o último pedido v
   await importarPlanilha(RH, planilha(ANA));
   expect(await buscarTroca(ana)).toBeNull();
   expect((await pessoas()).map(({ acesso }) => acesso)).toEqual([ANA[0]]);
-  expect(await mensagens()).toHaveLength(3);
+  // Trocar de pedido várias vezes não enche a caixa de entrada: uma mensagem por dia.
+  expect(await mensagens()).toHaveLength(1);
+  await dono.query("UPDATE colaborador SET troca_avisada_em = now() - interval '25 hours'");
+  await pedir("quatro@aurora.example");
+  expect(await mensagens()).toHaveLength(2);
 });
 
 it("e-mail ocupado antes da confirmação não é tomado, e desligar apaga o pedido", async () => {

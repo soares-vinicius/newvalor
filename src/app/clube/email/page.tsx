@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { exigirPapel } from "@/acesso/exigir";
+import { exigirColaboradorSemTermos } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
 import estilos from "../clube.module.css";
@@ -9,7 +9,7 @@ import { Resposta } from "./resposta";
 export const metadata: Metadata = { title: "Troca de e-mail" };
 
 export default async function PaginaDaTroca() {
-  const troca = await buscarTroca(await exigirPapel("colaborador"));
+  const troca = await buscarTroca(await exigirColaboradorSemTermos());
   return (
     <main className={estilos.pagina}>
       <Cabecalho />

@@ -59,6 +59,7 @@ CREATE TABLE colaborador (
   cpf_hmac           bytea NOT NULL,  -- HMAC com chave fora do banco; hash simples de CPF é reversível
   situacao           situacao_colaborador NOT NULL DEFAULT 'convidado',
   termos_aceitos_em  timestamptz,
+  troca_avisada_em   timestamptz,     -- última mensagem sobre troca de e-mail: no máximo uma por dia
   termos_versao      text,            -- qual texto a pessoa leu; ver src/termos/texto.ts
   UNIQUE (empresa_id, cpf_hmac),      -- importar a mesma lista duas vezes não duplica ninguém
   UNIQUE (id, empresa_id),
