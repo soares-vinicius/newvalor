@@ -42,10 +42,12 @@ export async function prepararBanco(urlDono, senhas) {
   }
 }
 
-/** Lê as cinco variáveis de conexão, ou devolve null se faltar alguma.
+/** Lê as seis variáveis de conexão, ou devolve null se faltar alguma.
  * @param {NodeJS.ProcessEnv} ambiente */
-export function lerConexoes({ BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, BANCO_URL_ADMIN, BANCO_URL_PARCEIRO }) {
-  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA || !BANCO_URL_ADMIN || !BANCO_URL_PARCEIRO) return null;
+export function lerConexoes({ BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, BANCO_URL_ADMIN, BANCO_URL_PARCEIRO, BANCO_URL_LOJA }) {
+  if (!BANCO_URL_DONO || !BANCO_URL_APP || !BANCO_URL_ENTRADA || !BANCO_URL_ADMIN || !BANCO_URL_PARCEIRO || !BANCO_URL_LOJA) {
+    return null;
+  }
   const senhaDe = (/** @type {string} */ url) => decodeURIComponent(new URL(url).password);
   return {
     urlDono: BANCO_URL_DONO,
@@ -54,6 +56,7 @@ export function lerConexoes({ BANCO_URL_DONO, BANCO_URL_APP, BANCO_URL_ENTRADA, 
       vantae_entrada: senhaDe(BANCO_URL_ENTRADA),
       vantae_admin: senhaDe(BANCO_URL_ADMIN),
       vantae_parceiro: senhaDe(BANCO_URL_PARCEIRO),
+      vantae_loja: senhaDe(BANCO_URL_LOJA),
     },
   };
 }
@@ -73,7 +76,7 @@ async function gravarExemplo(urlDono) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const conexoes = lerConexoes(process.env);
   if (!conexoes) {
-    console.error("Defina as cinco variáveis BANCO_URL_ em .env.local. Copie de .env.example.");
+    console.error("Defina as seis variáveis BANCO_URL_ em .env.local. Copie de .env.example.");
     process.exit(1);
   }
   try {

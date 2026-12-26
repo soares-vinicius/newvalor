@@ -52,3 +52,11 @@
   font-weight: 700;
   letter-spacing: 0.05em;
 }
+
+.caixa {
+  margin-top: 0.75rem;
+}
+
+.caixa a {
+  color: var(--destaque);
+}

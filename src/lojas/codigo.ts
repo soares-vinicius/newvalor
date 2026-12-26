@@ -11,6 +11,18 @@ export function gerarCodigo(): string {
 
 /** Só este resumo vai para o banco. Aceita minúsculas, espaços e falta do traço. */
 export function protegerCodigo(codigo: string): string {
-  const limpo = codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return createHmac("sha256", segredo("LOJA_SEGREDO")).update(limpo).digest("hex");
+  return resumir(limparCodigo(codigo)).toString("hex");
+}
+
+/** Conta os cupons errados de cada loja sem gravar qual é ela. */
+export function chaveDeTentativas(lojaId: string): Buffer {
+  return resumir(`cupom-errado:${lojaId}`);
+}
+
+function limparCodigo(codigo: string): string {
+  return codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function resumir(texto: string): Buffer {
+  return createHmac("sha256", segredo("LOJA_SEGREDO")).update(texto).digest();
 }

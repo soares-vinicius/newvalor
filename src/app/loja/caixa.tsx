@@ -1,0 +1,47 @@
+"use client";
+
+import { useActionState } from "react";
+import { Campos } from "@/app/campos";
+import { validar, type EstadoDoCaixa } from "./acoes";
+import estilos from "./loja.module.css";
+
+const INICIO: EstadoDoCaixa = { dados: { loja: "", cupom: "", compra: "" }, erros: {} };
+
+const CAMPOS = [
+  { nome: "loja", rotulo: "Código da loja" },
+  { nome: "cupom", rotulo: "Código do cupom" },
+  { nome: "compra", rotulo: "Valor da compra, em reais", teclado: "decimal" },
+] as const;
+
+export function Caixa() {
+  const [{ dados, erros, aceito }, enviar, enviando] = useActionState(validar, INICIO);
+  return (
+    <>
+      <div role="status">
+        {aceito && !enviando && (
+          <div className={estilos.aceito}>
+            <h2>Cupom aceito</h2>
+            <p>
+              {aceito.titulo}, {aceito.desconto}% de desconto
+            </p>
+            <dl>
+              <dt>Valor da compra</dt>
+              <dd>{aceito.compra}</dd>
+              <dt>Economia declarada</dt>
+              <dd>{aceito.economia}</dd>
+              <dt>Cobrar</dt>
+              <dd className={estilos.cobrar}>{aceito.cobrar}</dd>
+            </dl>
+            <p className={estilos.nota}>A economia usa o valor digitado aqui. Ela não é conferida com a nota.</p>
+          </div>
+        )}
+      </div>
+      <form action={enviar} className="formulario" noValidate>
+        <Campos campos={CAMPOS} dados={dados} erros={erros} />
+        <button className="botao" disabled={enviando}>
+          {enviando ? "Aguarde…" : "Validar cupom"}
+        </button>
+      </form>
+    </>
+  );
+}
