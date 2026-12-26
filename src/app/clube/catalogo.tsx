@@ -2,7 +2,8 @@ import Form from "next/form";
 import Link from "next/link";
 import { formatarData } from "@/comum/formatar";
 import type { Catalogo as Dados, Filtro } from "@/ofertas/buscar";
-import { CATEGORIAS, nomeDaCategoria } from "@/ofertas/categorias";
+import { CATEGORIAS, categoriaConhecida, nomeDaCategoria } from "@/ofertas/categorias";
+import { Icone } from "../icone";
 import estilos from "./clube.module.css";
 
 export const POR_PAGINA = 20;
@@ -63,7 +64,10 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
       <ul className={estilos.ofertas}>
         {ofertas.map(({ id, titulo, marca, categoria, desconto, fim, cidades: onde }) => (
           <li key={id}>
-            <p className={estilos.desconto}>{desconto}%</p>
+            <div className={estilos.desconto}>
+              <Icone nome={categoriaConhecida(categoria)} tamanho={36} />
+              <p>{desconto}%</p>
+            </div>
             <div>
               <h2>
                 <Link href={`/clube/${id}`}>{titulo}</Link>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirPessoaDeEmpresa } from "@/acesso/exigir";
 import { Cabecalho } from "@/app/cabecalho";
+import { Icone, type NomeDoIcone } from "@/app/icone";
 import { formatarData } from "@/comum/formatar";
 import { buscarCondicoes, type LojaDaOferta } from "@/ofertas/buscar";
 import estilos from "./condicoes.module.css";
@@ -25,19 +26,19 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
       <p>{oferta.marca}</p>
       <dl className={estilos.regras}>
         <div>
-          <dt>Desconto</dt>
+          <Rotulo icone="promocoes">Desconto</Rotulo>
           <dd className={estilos.desconto}>{oferta.desconto}%</dd>
         </div>
         <div>
-          <dt>Vale até</dt>
+          <Rotulo icone="validade">Vale até</Rotulo>
           <dd>{formatarData(oferta.fim)}</dd>
         </div>
         <div>
-          <dt>Limite</dt>
+          <Rotulo icone="limite">Limite</Rotulo>
           <dd>{oferta.limitePorPessoa === 1 ? "1 uso por pessoa" : `${oferta.limitePorPessoa} usos por pessoa`}</dd>
         </div>
         <div>
-          <dt>{oferta.lojas.length === 1 ? "Loja" : "Lojas"}</dt>
+          <Rotulo icone="local">{oferta.lojas.length === 1 ? "Loja" : "Lojas"}</Rotulo>
           <dd>
             <Lojas lojas={visiveis} />
             {outras.length > 0 && (
@@ -54,6 +55,15 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         <Link href="/clube">Ver todas as promoções</Link>
       </p>
     </main>
+  );
+}
+
+function Rotulo({ icone, children }: { icone: NomeDoIcone; children: string }) {
+  return (
+    <dt>
+      <Icone nome={icone} />
+      {children}
+    </dt>
   );
 }
 

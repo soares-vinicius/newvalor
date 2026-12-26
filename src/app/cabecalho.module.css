@@ -2,16 +2,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 2.5rem;
+  /* Faixa azul de ponta a ponta, embora a página tenha largura máxima. */
+  margin: -1.5rem -1.25rem 2rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--destaque);
+  box-shadow: 0 0 0 100vmax var(--destaque);
+  clip-path: inset(0 -100vmax);
+  color: #fff;
 }
 
 .sair {
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid var(--borda-campo);
+  border: 1px solid currentColor;
   border-radius: 0.5rem;
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.cabecalho p {
+  color: var(--dourado);
+}
+
+.cabecalho :focus-visible {
+  outline-color: var(--dourado);
 }
