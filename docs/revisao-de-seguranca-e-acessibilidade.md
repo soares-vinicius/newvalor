@@ -21,7 +21,7 @@ A revisão independente encontrou uma falha alta, que a primeira não viu. Ela f
 
 - O campo de data não mostrava o contorno de foco.
 - A faixa da demonstração não era anunciada como uma área da página por leitores de tela.
-- **Alta:** o RH podia trocar o e-mail de um funcionário por outro, entrar na conta e ver onde a pessoa comprou. Agora a troca é recusada para quem já tem acesso, na tela e na planilha.
+- **Alta:** o RH podia trocar o e-mail de um funcionário por outro, entrar na conta e ver onde a pessoa comprou. Agora o RH só pede a troca, na tela ou na planilha. Ela vale depois que a pessoa entra com o e-mail atual e confirma.
 - **Média:** o foco do teclado se perdia depois de aprovar ou cancelar uma promoção, trocar o código da loja, pausar e validar um cupom.
 - Sair do Vantaê não cortava o acesso do assistente de IA, que durava até 1 hora.
 - A tela de autorização mostrava o destino antes de conferir se o endereço era autêntico.
@@ -36,7 +36,7 @@ A revisão independente encontrou uma falha alta, que a primeira não viu. Ela f
 | --- | --- | --- |
 | Não há limite de pedidos por origem. Dá para pedir códigos para muitos e-mails, ou bloquear a entrada de alguém por 15 minutos errando de propósito | Média | Limitar por origem na hospedagem |
 | O painel mostra "118 de 120 ativaram". A diferença revela um grupo de 2, abaixo do mínimo de 10, embora sem dizer quem são | Média | Decidir se o painel esconde a adesão quando faltam menos de 10 pessoas |
-| Quem já tem acesso e perdeu o e-mail antigo não consegue trocá-lo | Média | Decidir como confirmar a troca com a própria pessoa |
+| Quem perdeu o e-mail atual, ou foi cadastrado com o e-mail errado, não consegue confirmar a troca | Média | Decidir como confirmar a identidade da pessoa nesse caso |
 | Os scripts da página não são restritos por CSP | Baixa | Adotar CSP com nonce |
 | A pessoa não vê nem desliga os assistentes autorizados; o acesso acaba em 1 hora | Baixa | Criar a tela |
 | O texto dos termos não passou por revisão jurídica | Fora do código | Revisar com advogado |

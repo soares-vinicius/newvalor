@@ -4,24 +4,25 @@ import { comContexto } from "@/banco/conexao";
 import { normalizarEmail } from "@/comum/email";
 import { normalizarCpf, protegerCpf } from "./cpf";
 import { lerPlanilha, type LinhaComErro } from "./ler-planilha";
+import { avisarTrocas } from "./troca-de-email";
 
 export type Resumo = {
   novas: number;
   atualizadas: number;
+  aConfirmar: number;
   semMudanca: number;
   comErro: LinhaComErro[];
   colunasIgnoradas: number;
 };
 export type ResultadoDaImportacao = { ok: true; resumo: Resumo } | { ok: false; motivo: string };
 
-type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso" | "email_diferente";
+type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso" | "a_confirmar";
 type Funcao = "conferir_colaboradores" | "importar_colaboradores";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
   desligada: "Esta pessoa foi desligada e continua sem acesso.",
   // Não diz onde o e-mail está em uso: pode ser em outra empresa.
   email_em_uso: "Este e-mail não pode ser usado. Peça outro à pessoa.",
-  email_diferente: "Esta pessoa já está na lista com outro e-mail, que não pode ser trocado por aqui.",
 };
 
 /** Só calcula o que aconteceria. Nada é gravado, nem o arquivo. */
@@ -51,6 +52,7 @@ async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao
     resumo: {
       novas: contar("nova"),
       atualizadas: contar("atualizada"),
+      aConfirmar: contar("a_confirmar"),
       semMudanca: contar("igual"),
       comErro: [...planilha.comErro, ...recusadas].sort((a, b) => a.linha - b.linha),
       colunasIgnoradas: planilha.colunasIgnoradas,
@@ -60,7 +62,7 @@ async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao
 
 export type DadosDaPessoa = { email: string; cpf: string };
 export type ResultadoDaPessoa =
-  | { ok: true; situacao: "nova" | "atualizada" | "igual" }
+  | { ok: true; situacao: "nova" | "atualizada" | "a_confirmar" | "igual" }
   | { ok: false; erros: Partial<Record<keyof DadosDaPessoa, string>> };
 
 /** Cadastra uma pessoa com as mesmas regras da planilha. */
@@ -78,15 +80,15 @@ export async function cadastrarColaborador(contexto: ContextoRh, dados: DadosDaP
   }
   const situacao = (await aplicar(contexto, [{ email, cpf }], "importar_colaboradores"))?.[0];
   if (!situacao || situacao === "email_em_uso") return { ok: false, erros: { email: RECUSAS.email_em_uso } };
-  if (situacao === "email_diferente") return { ok: false, erros: { email: RECUSAS.email_diferente } };
   if (situacao === "desligada") return { ok: false, erros: { cpf: RECUSAS.desligada } };
   return { ok: true, situacao };
 }
 
 /** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails, e nada foi salvo. */
 async function aplicar(contexto: ContextoRh, pessoas: DadosDaPessoa[], funcao: Funcao): Promise<Situacao[] | null> {
+  let situacoes: Situacao[];
   try {
-    return await comContexto(contexto, async (banco) => {
+    situacoes = await comContexto(contexto, async (banco) => {
       const { rows } = await banco.query<{ situacao: Situacao }>(`SELECT * FROM ${funcao}($1, $2) ORDER BY posicao`, [
         pessoas.map(({ email }) => email),
         pessoas.map(({ cpf }) => protegerCpf(cpf, contexto.empresaId)),
@@ -103,4 +105,7 @@ async function aplicar(contexto: ContextoRh, pessoas: DadosDaPessoa[], funcao: F
     if ((erro as { code?: string }).code === "23505") return null;
     throw erro;
   }
+  // Fora da transação: a mensagem só sai depois que o pedido está gravado.
+  if (funcao === "importar_colaboradores" && situacoes.includes("a_confirmar")) await avisarTrocas(contexto);
+  return situacoes;
 }
