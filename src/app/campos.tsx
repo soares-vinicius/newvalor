@@ -6,7 +6,7 @@ export type Campo<Nome extends string> = {
   nome: Nome;
   rotulo: string;
   tipo?: "text" | "email" | "date";
-  teclado?: "numeric";
+  teclado?: "numeric" | "decimal";
   /** Com opções, o campo vira uma lista de escolha. */
   opcoes?: readonly { valor: string; rotulo: string }[];
 };

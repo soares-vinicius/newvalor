@@ -1,0 +1,114 @@
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import type { ContextoColaborador } from "../../src/acesso/contexto";
+import { encerrarBanco } from "../../src/banco/conexao";
+import { gerarCupom, listarCupons, separarCodigo } from "../../src/cupons/cupons";
+import { encerrarCaixa, validarCupom } from "../../src/cupons/validar";
+import { protegerCodigo } from "../../src/lojas/codigo";
+import { apagarDados, criarDados, MARCA, OFERTA, PESSOA_AURORA } from "./dados";
+
+const dono = new pg.Client({ connectionString: inject("urlDono") });
+const PESSOA = PESSOA_AURORA as ContextoColaborador;
+const LOJA = "ABCD-2345";
+const OUTRA_LOJA = "WXYZ-6789";
+let cupom: string;
+
+beforeAll(async () => {
+  process.env.BANCO_URL_APP = inject("urlApp");
+  process.env.BANCO_URL_LOJA = inject("urlLoja");
+  process.env.LOJA_SEGREDO = "segredo-de-teste-com-32-caracteres-ou-mais";
+  process.env.SITE_URL = "http://localhost:3000";
+  process.env.BANCO_CONEXOES = "5";
+  await dono.connect();
+});
+beforeEach(async () => {
+  await apagarDados(dono);
+  await criarDados(dono);
+  await dono.query("DELETE FROM cupom; DELETE FROM tentativa_entrada");
+  await dono.query(
+    `INSERT INTO loja (id, marca_id, nome, cidade, codigo_hash) VALUES
+       ('cccccccc-0000-4000-8000-000000000002', $1, 'Centro', 'Santos', $2),
+       ('cccccccc-0000-4000-8000-000000000003', $1, 'Norte', 'Campinas', $3)`,
+    [MARCA, protegerCodigo(LOJA), protegerCodigo(OUTRA_LOJA)],
+  );
+  await dono.query("INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) VALUES ($1, 'cccccccc-0000-4000-8000-000000000002', $2)", [
+    OFERTA,
+    MARCA,
+  ]);
+  await gerarCupom(PESSOA, OFERTA);
+  cupom = (await listarCupons(PESSOA))[0]!.codigo;
+});
+afterAll(async () => {
+  await encerrarCaixa();
+  await encerrarBanco();
+  await apagarDados(dono);
+  await dono.query("DELETE FROM tentativa_entrada");
+  await dono.end();
+});
+
+it("aceita o cupom, calcula a economia em centavos e registra o uso sem dados da pessoa", async () => {
+  expect(await validarCupom(LOJA, cupom, 8499)).toEqual({
+    ok: true,
+    titulo: "10% na compra",
+    desconto: 10,
+    compra: 8499,
+    economia: 849, // fração de centavo fica com a loja
+  });
+  const { rows } = await dono.query("SELECT ator, acao FROM registro_auditoria WHERE acao = 'cupom.usado'");
+  expect(rows).toEqual([{ ator: "loja:cccccccc-0000-4000-8000-000000000002", acao: "cupom.usado" }]);
+});
+
+it("dez validações simultâneas aceitam só uma", async () => {
+  const respostas = await Promise.all(Array.from({ length: 10 }, () => validarCupom(LOJA, cupom, 1000)));
+  expect(respostas.filter(({ ok }) => ok)).toHaveLength(1);
+  for (const resposta of respostas.filter(({ ok }) => !ok)) expect(resposta).toMatchObject({ motivo: "cupom_usado" });
+});
+
+it("recusa usado, vencido, cancelado, de outra loja e inexistente, cada um com seu motivo", async () => {
+  expect(await validarCupom(OUTRA_LOJA, cupom, 1000)).toEqual({ ok: false, motivo: "loja_nao_participa" });
+  expect(await validarCupom(LOJA, "000000000000", 1000)).toEqual({ ok: false, motivo: "cupom_inexistente" });
+  await dono.query("UPDATE cupom SET expira_em = now() - interval '1 second'");
+  expect(await validarCupom(LOJA, cupom, 1000)).toEqual({ ok: false, motivo: "cupom_vencido" });
+  await dono.query("UPDATE cupom SET situacao = 'cancelado'");
+  expect(await validarCupom(LOJA, cupom, 1000)).toEqual({ ok: false, motivo: "cupom_cancelado" });
+  await dono.query("UPDATE cupom SET situacao = 'gerado', expira_em = now() + interval '1 hour'");
+  expect(await validarCupom(LOJA, cupom, 1000)).toMatchObject({ ok: true });
+  expect(await validarCupom(LOJA, cupom, 1000)).toEqual({ ok: false, motivo: "cupom_usado", usadoEm: expect.any(Date) });
+});
+
+it("sem o código certo da loja, nada é dito sobre o cupom", async () => {
+  expect(await validarCupom("ZZZZ-9999", cupom, 1000)).toEqual({ ok: false, motivo: "loja_desconhecida" });
+  expect(await validarCupom("", cupom, 1000)).toEqual({ ok: false, motivo: "loja_desconhecida" });
+  expect(await listarCupons(PESSOA)).toHaveLength(1);
+});
+
+it("aceita os códigos com minúsculas, traços e letras trocadas por números parecidos", async () => {
+  await dono.query("UPDATE cupom SET codigo = 'A0B1C2D3E4F5'");
+  expect(await validarCupom(" abcd 2345 ", "ao-bl c2d3-e4f5", 1000)).toMatchObject({ ok: true });
+  expect(separarCodigo("A0B1C2D3E4F5")).toBe("A0B1-C2D3-E4F5");
+});
+
+it("cinco cupons inventados bloqueiam só aquela loja, por 15 minutos", async () => {
+  for (let vez = 0; vez < 5; vez++) await validarCupom(LOJA, `00000000000${vez}`, 1000);
+  expect(await validarCupom(LOJA, cupom, 1000)).toEqual({ ok: false, motivo: "bloqueado" });
+  expect(await validarCupom(OUTRA_LOJA, cupom, 1000)).toEqual({ ok: false, motivo: "loja_nao_participa" });
+  await dono.query("UPDATE tentativa_entrada SET bloqueado_ate = now(), ultima_em = now() - interval '15 minutes'");
+  expect(await validarCupom(LOJA, cupom, 1000)).toMatchObject({ ok: true });
+});
+
+it("um cupom aceito zera a contagem de erros", async () => {
+  for (let vez = 0; vez < 4; vez++) await validarCupom(LOJA, `00000000000${vez}`, 1000);
+  await validarCupom(LOJA, cupom, 1000);
+  await validarCupom(LOJA, "000000000009", 1000);
+  expect(await validarCupom(LOJA, cupom, 1000)).toMatchObject({ motivo: "cupom_usado" });
+});
+
+it("a conexão do caixa não lê pessoas nem empresas", async () => {
+  const loja = new pg.Client({ connectionString: inject("urlLoja") });
+  await loja.connect();
+  for (const tabela of ["colaborador", "empresa", "usuario", "registro_auditoria"]) {
+    await expect(loja.query(`SELECT * FROM ${tabela}`)).rejects.toThrow("permission denied");
+  }
+  await expect(loja.query("SELECT colaborador_id FROM cupom")).rejects.toThrow("permission denied");
+  await loja.end();
+});

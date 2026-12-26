@@ -72,7 +72,7 @@ export async function prepararDemonstracao(urlDono, senhas) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.env.DEMONSTRACAO === "1") {
   const conexoes = lerConexoes(process.env);
   if (!conexoes) {
-    console.error("Defina as cinco variáveis BANCO_URL_ do banco da demonstração.");
+    console.error("Defina as seis variáveis BANCO_URL_ do banco da demonstração.");
     process.exit(1);
   }
   const recriou = await prepararDemonstracao(conexoes.urlDono, conexoes.senhas);

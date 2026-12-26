@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatarCentavos, formatarData, formatarDataEHora } from "./formatar";
+import { formatarCentavos, formatarData, formatarDataEHora, lerCentavos } from "./formatar";
 
 // O Intl separa "R$" do número com espaço que não quebra linha.
 const semEspacoFixo = (texto: string) => texto.replace(/\u00a0/g, " ");
@@ -25,3 +25,16 @@ describe("formatarData", () => {
     expect(formatarDataEHora(new Date("2027-01-05T02:59:59Z"))).toMatch(/^04\/01\/2027,? 23:59$/);
   });
 });
+
+it.each([
+  ["100", 10000],
+  ["1.234,56", 123456],
+  ["1234,5", 123450],
+  ["12.50", 1250],
+  ["1.234", 123400],
+  ["R$ 0,99", 99],
+])("lê %s em centavos", (texto, centavos) => expect(lerCentavos(texto)).toBe(centavos));
+
+it.each(["", "0", "0,00", "-5", "abc", "1,234", "1.23,4", "1e5", "99999999999"])("recusa o valor %j", (texto) =>
+  expect(lerCentavos(texto)).toBeNull(),
+);

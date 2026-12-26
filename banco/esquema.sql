@@ -253,7 +253,7 @@ GRANT SELECT,
 GRANT SELECT, INSERT, DELETE ON oferta_loja TO vantae_parceiro;
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
-GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em) ON cupom TO vantae_loja;
+GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em, usado_em) ON cupom TO vantae_loja;
 GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
 
 GRANT SELECT, INSERT, UPDATE ON empresa, usuario, marca, loja, oferta, oferta_loja TO vantae_admin;
@@ -387,7 +387,7 @@ CREATE TRIGGER oferta_mudou AFTER UPDATE OF situacao ON oferta
 
 -- Entrada por código: 5 tentativas erradas bloqueiam por 15 minutos, mesmo pedindo outro código.
 CREATE TABLE tentativa_entrada (
-  chave          bytea PRIMARY KEY CHECK (octet_length(chave) = 32),  -- HMAC do e-mail digitado; nunca o e-mail
+  chave          bytea PRIMARY KEY CHECK (octet_length(chave) = 32),  -- HMAC do e-mail digitado ou da loja; nunca o valor
   erros          int NOT NULL,
   ultima_em      timestamptz NOT NULL,
   bloqueado_ate  timestamptz
@@ -412,8 +412,14 @@ CREATE FUNCTION limpar_tentativas(p_chave bytea) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
   $$ DELETE FROM tentativa_entrada WHERE chave = p_chave $$;
 
-REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) TO vantae_entrada;
+-- Para o caixa, que só conta depois do erro: vários caixas da mesma loja validam ao mesmo tempo.
+CREATE FUNCTION tentativa_bloqueada(p_chave bytea) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+  $$ SELECT EXISTS (SELECT 1 FROM tentativa_entrada WHERE chave = p_chave AND bloqueado_ate > now()) $$;
+
+REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea), tentativa_bloqueada(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) TO vantae_entrada, vantae_loja;
+GRANT EXECUTE ON FUNCTION tentativa_bloqueada(bytea) TO vantae_loja;
 
 -- Tabelas da biblioteca de entrada (Better Auth). Só o papel da entrada as acessa.
 CREATE TABLE sessao (
