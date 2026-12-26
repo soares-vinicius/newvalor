@@ -58,6 +58,8 @@ export PGHOST=localhost PGPORT=5433 PGUSER=postgres PGPASSWORD=local
 export BANCO_URL_TESTE=postgres://postgres:local@localhost:5433/postgres
 ```
 
+Para ligar um assistente de IA, abra `/assistente` no site. Ele precisa alcançar o endereço pela internet, então use o site publicado.
+
 Rota nova precisa usar `rota()` e ganhar um caso em `testes/banco/isolamento.test.ts`; sem isso, o teste falha.
 
 O GitHub roda todos eles em cada pull request. O nome do produto fica em `src/config/produto.ts`.

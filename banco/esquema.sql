@@ -164,7 +164,8 @@ CREATE TABLE registro_auditoria (
                 'loja.cadastrada', 'loja.codigo_trocado',
                 'colaborador.importacao', 'colaborador.desligado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
-                'cupom.gerado', 'cupom.usado')),
+                'cupom.gerado', 'cupom.usado',
+                'assistente.promocoes', 'assistente.relatorio')),
   alvo_id     uuid,
   quantidade  int CHECK (quantidade >= 0)  -- pessoas em uma importação
 );
@@ -518,6 +519,136 @@ CREATE TABLE conta (
 CREATE POLICY entrada_usuario ON usuario FOR SELECT TO vantae_entrada USING (true);
 GRANT SELECT ON usuario, conta TO vantae_entrada;
 GRANT SELECT, INSERT, UPDATE, DELETE ON sessao, verificacao TO vantae_entrada;
+
+-- Autorização do assistente de IA (OAuth 2.1). Nomes e colunas são os da biblioteca, por isso em inglês.
+-- Só o papel da entrada as acessa. Listas ficam em jsonb.
+CREATE TABLE jwks (  -- chaves que assinam os acessos; a privada é gravada cifrada com o ENTRADA_SEGREDO
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "publicKey"   text NOT NULL,
+  "privateKey"  text NOT NULL,
+  "createdAt"   timestamptz NOT NULL,
+  "expiresAt"   timestamptz,
+  alg           text,
+  crv           text
+);
+CREATE TABLE "oauthResource" (  -- o endereço do MCP, gravado quando a aplicação liga
+  id                              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  identifier                      text NOT NULL UNIQUE,
+  name                            text NOT NULL,
+  "accessTokenTtl"                int,
+  "refreshTokenTtl"               int,
+  "signingAlgorithm"              text,
+  "signingKeyId"                  text,
+  "allowedScopes"                 jsonb,
+  "customClaims"                  jsonb,
+  "dpopBoundAccessTokensRequired" boolean,
+  disabled                        boolean,
+  "createdAt"                     timestamptz,
+  "updatedAt"                     timestamptz,
+  "policyVersion"                 int,
+  metadata                        jsonb
+);
+CREATE TABLE "oauthClient" (  -- os assistentes, identificados pelo endereço que publicam
+  id                                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "clientId"                         text NOT NULL UNIQUE,
+  "clientSecret"                     text,
+  "clientDiscoveryId"                text,
+  disabled                           boolean,
+  "skipConsent"                      boolean,
+  "enableEndSession"                 boolean,
+  "subjectType"                      text,
+  scopes                             jsonb,
+  "clientCredentialsScopes"          jsonb,
+  "userId"                           uuid REFERENCES usuario ON DELETE CASCADE,
+  "createdAt"                        timestamptz,
+  "updatedAt"                        timestamptz,
+  name                               text,
+  uri                                text,
+  icon                               text,
+  contacts                           jsonb,
+  tos                                text,
+  policy                             text,
+  "softwareId"                       text,
+  "softwareVersion"                  text,
+  "softwareStatement"                text,
+  "redirectUris"                     jsonb NOT NULL,
+  "postLogoutRedirectUris"           jsonb,
+  "backchannelLogoutUri"             text,
+  "backchannelLogoutSessionRequired" boolean,
+  "tokenEndpointAuthMethod"          text,
+  "applicationType"                  text,
+  jwks                               text,
+  "jwksUri"                          text,
+  "grantTypes"                       jsonb,
+  "responseTypes"                    jsonb,
+  "requirePKCE"                      boolean,
+  "dpopBoundAccessTokens"            boolean,
+  "referenceId"                      text,
+  metadata                           jsonb
+);
+CREATE TABLE "oauthClientResource" (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "clientId"    text NOT NULL REFERENCES "oauthClient" ("clientId") ON DELETE CASCADE,
+  "resourceId"  text NOT NULL REFERENCES "oauthResource" (identifier) ON DELETE CASCADE,
+  metadata      jsonb,
+  "createdAt"   timestamptz
+);
+CREATE INDEX ON "oauthClientResource" ("clientId");
+CREATE TABLE "oauthRefreshToken" (  -- fica vazia: o acesso vence em 1 hora e não se renova sozinho
+  id                         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token                      text NOT NULL UNIQUE,
+  "clientId"                 text NOT NULL REFERENCES "oauthClient" ("clientId") ON DELETE CASCADE,
+  "sessionId"                uuid REFERENCES sessao ON DELETE SET NULL,
+  "userId"                   uuid NOT NULL REFERENCES usuario ON DELETE CASCADE,
+  "referenceId"              text,
+  "authorizationCodeId"      text,
+  resources                  jsonb,
+  "requestedUserInfoClaims"  jsonb,
+  "expiresAt"                timestamptz NOT NULL,
+  "createdAt"                timestamptz NOT NULL,
+  revoked                    timestamptz,
+  "rotatedAt"                timestamptz,
+  "rotationReplayResponse"   text,
+  "rotationReplayExpiresAt"  timestamptz,
+  "authTime"                 timestamptz,
+  confirmation               jsonb,
+  scopes                     jsonb NOT NULL
+);
+CREATE TABLE "oauthAccessToken" (
+  id                         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token                      text NOT NULL UNIQUE,
+  "clientId"                 text NOT NULL REFERENCES "oauthClient" ("clientId") ON DELETE CASCADE,
+  "sessionId"                uuid REFERENCES sessao ON DELETE SET NULL,
+  "userId"                   uuid REFERENCES usuario ON DELETE CASCADE,
+  "referenceId"              text,
+  "authorizationCodeId"      text,
+  resources                  jsonb,
+  "requestedUserInfoClaims"  jsonb,
+  "refreshId"                uuid REFERENCES "oauthRefreshToken" ON DELETE CASCADE,
+  "expiresAt"                timestamptz NOT NULL,
+  "createdAt"                timestamptz NOT NULL,
+  revoked                    timestamptz,
+  confirmation               jsonb,
+  scopes                     jsonb NOT NULL
+);
+CREATE TABLE "oauthConsent" (  -- o que cada pessoa autorizou
+  id                         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "clientId"                 text NOT NULL REFERENCES "oauthClient" ("clientId") ON DELETE CASCADE,
+  "userId"                   uuid REFERENCES usuario ON DELETE CASCADE,
+  "referenceId"              text,
+  resources                  jsonb,
+  "requestedUserInfoClaims"  jsonb,
+  scopes                     jsonb NOT NULL,
+  "createdAt"                timestamptz NOT NULL,
+  "updatedAt"                timestamptz NOT NULL
+);
+CREATE INDEX ON "oauthConsent" ("userId", "clientId");
+CREATE TABLE "oauthClientAssertion" (
+  id           text PRIMARY KEY,
+  "expiresAt"  timestamptz NOT NULL
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON jwks, "oauthResource", "oauthClient", "oauthClientResource", "oauthRefreshToken",
+  "oauthAccessToken", "oauthConsent", "oauthClientAssertion" TO vantae_entrada;
 
 -- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
 CREATE FUNCTION contexto_do_usuario(p_usuario uuid)

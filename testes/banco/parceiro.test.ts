@@ -87,7 +87,7 @@ it("o Parceiro vê só a própria marca e não alcança empresas, pessoas nem cu
   );
   const outras = rows.map(({ tabela }) => tabela).filter((tabela) => !["marca", "loja", "oferta", "oferta_loja"].includes(tabela));
   expect(outras).toEqual(expect.arrayContaining(["empresa", "usuario", "colaborador", "cupom", "registro_auditoria"]));
-  for (const tabela of outras) await expect(linhas(`SELECT 1 FROM ${tabela}`), tabela).rejects.toMatchObject({ code: "42501" });
+  for (const tabela of outras) await expect(linhas(`SELECT 1 FROM "${tabela}"`), tabela).rejects.toMatchObject({ code: "42501" });
 });
 
 it("a loja tem cidade e um código, que só aparece uma vez e fica protegido no banco", async () => {

@@ -22,6 +22,9 @@
     "verificar": "npm run lint && npm run tipos && npm test && npm run build && npm run test:tela"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
+    "@modelcontextprotocol/server": "2.6.0",
     "better-auth": "1.7.32",
     "next": "16.5.3",
     "pg": "8.23.1",

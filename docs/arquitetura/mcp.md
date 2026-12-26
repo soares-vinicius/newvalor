@@ -6,7 +6,7 @@ O MCP (Model Context Protocol) é o padrão que liga assistentes de IA a sistema
 
 | Ferramenta | Quem usa | Escopo | Entrada | Saída |
 |---|---|---|---|---|
-| `vantae_buscar_ofertas` | Colaborador e RH | `ofertas:ler` | `categoria?`, `cidade?`, `limite` (1 a 50, padrão 20), `deslocamento` | `ofertas[]`, `total`, `tem_mais`, `proximo_deslocamento?` |
+| `vantae_buscar_ofertas` | Colaborador e RH | `ofertas:ler` | `categoria?`, `cidade?`, `limite` (1 a 50, padrão 20), `deslocamento` | `ofertas[]`, `total`, `tem_mais`, `proximo_deslocamento?`, `sugestao?` |
 | `vantae_consultar_relatorio` | RH | `relatorios:ler` | `mes` (`AAAA-MM`, mês já fechado) | `mes`, `adesao`, `grupos[]`, `economia_total_centavos` |
 
 As duas têm `readOnlyHint: true`, `destructiveHint: false` e `idempotentHint: true`. Essas marcas só orientam o assistente; quem garante a regra é o servidor.
@@ -72,7 +72,9 @@ sequenceDiagram
 - [Autorização](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization): publica os metadados do recurso protegido e só aceita token emitido para este servidor. Não repassa token a ninguém.
 - `empresa_id` e papel vêm do token. Nunca são parâmetro de ferramenta, porque o assistente poderia trocá-los.
 - A pessoa precisa estar ativa em cada chamada. Token válido de quem foi desligado é recusado.
-- Texto de oferta é dado, não instrução. Ele é cadastrado pela equipe interna e devolvido em campo próprio.
+- Texto de oferta é dado, não instrução. Ele é escrito pelo Parceiro, aprovado pela equipe interna e devolvido em campo próprio.
+- O funcionário só pode autorizar `ofertas:ler`. O RH pode autorizar os dois escopos.
+- O acesso vale 1 hora e não se renova sozinho.
 - Biblioteca: `@modelcontextprotocol/server`, versão 2.
 
 ## Critérios de aceite

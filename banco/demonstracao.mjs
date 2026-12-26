@@ -23,7 +23,9 @@ BEGIN
     RETURN;
   END IF;
   EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('%I', tablename), ', ') || ' CASCADE'
-             FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'demonstracao');
+             FROM pg_tables WHERE schemaname = 'public'
+              -- A aplicação grava estas duas só quando liga; apagar com ela no ar quebraria o assistente.
+              AND tablename NOT IN ('demonstracao', 'oauthResource', 'jwks'));
   ${exemplo}
   UPDATE demonstracao SET preparada_em = now();
 END $recomeco$;
