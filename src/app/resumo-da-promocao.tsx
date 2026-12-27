@@ -1,6 +1,9 @@
+import { Foto } from "@/app/foto";
 import { formatarData } from "@/comum/formatar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
 import type { OfertaNaLista } from "@/ofertas/ofertas";
+import { Etiquetas } from "./etiquetas";
+import estilos from "./resumo-da-promocao.module.css";
 
 const numero = new Intl.NumberFormat("pt-BR");
 
@@ -8,6 +11,16 @@ const numero = new Intl.NumberFormat("pt-BR");
 export function ResumoDaPromocao({ oferta }: { oferta: OfertaNaLista }) {
   return (
     <>
+      {oferta.imagemId && (
+        <div className={estilos.imagem}>
+          <Foto
+            categoria={oferta.categoria}
+            imagemId={oferta.imagemId}
+            descricao={oferta.imagemDescricao || "Imagem da promoção, sem descrição"}
+            sizes="20rem"
+          />
+        </div>
+      )}
       <p>
         {nomeDaCategoria(oferta.categoria)}, {oferta.desconto}% de desconto
       </p>
@@ -17,7 +30,23 @@ export function ResumoDaPromocao({ oferta }: { oferta: OfertaNaLista }) {
       <p>
         Até {numero.format(oferta.limitePorPessoa)} por pessoa, {numero.format(oferta.limiteTotal)} no total
       </p>
+      {oferta.forma === "codigo" && (
+        <p>
+          Código promocional: <strong>{oferta.codigoPromocional}</strong>
+        </p>
+      )}
       <p>Lojas: {oferta.lojas.join("; ")}</p>
+      {oferta.descricao && <p className={estilos.descricao}>{oferta.descricao}</p>}
+      <Etiquetas etiquetas={oferta.etiquetas} />
+      {oferta.publica && (
+        <div className={estilos.busca}>
+          <p>Página aberta a todos, com este texto nos buscadores:</p>
+          <p>
+            <strong>{oferta.tituloBusca || oferta.titulo}</strong>
+          </p>
+          <p>{oferta.descricaoBusca || oferta.descricao || "Sem descrição."}</p>
+        </div>
+      )}
     </>
   );
 }

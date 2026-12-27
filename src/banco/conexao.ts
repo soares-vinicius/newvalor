@@ -1,10 +1,11 @@
 import pg, { type PoolClient } from "pg";
-import type { Contexto, Papel } from "@/acesso/contexto";
+import type { Contexto, Papel, Visitante } from "@/acesso/contexto";
 import { variavel } from "@/config/ambiente";
 
 const conexoes = new Map<string, pg.Pool>();
 
-const VARIAVEIS: Record<Papel, string> = {
+const VARIAVEIS: Record<Papel | Visitante["papel"], string> = {
+  visitante: "BANCO_URL_APP",
   rh: "BANCO_URL_APP",
   colaborador: "BANCO_URL_APP",
   admin: "BANCO_URL_ADMIN",
@@ -12,7 +13,7 @@ const VARIAVEIS: Record<Papel, string> = {
 };
 
 /** Empresas, Parceiros e administração entram no banco com papéis diferentes. */
-function obterConexoes(papel: Papel): pg.Pool {
+function obterConexoes(papel: Papel | Visitante["papel"]): pg.Pool {
   const nome = VARIAVEIS[papel];
   let grupo = conexoes.get(nome);
   if (!grupo) {
@@ -29,7 +30,7 @@ function obterConexoes(papel: Papel): pg.Pool {
  * e o Postgres esconde as linhas de outras empresas e de outras marcas.
  */
 export async function comContexto<T>(
-  contexto: Contexto,
+  contexto: Contexto | Visitante,
   executar: (banco: PoolClient) => Promise<T>,
 ): Promise<T> {
   const banco = await obterConexoes(contexto.papel).connect();
@@ -46,7 +47,7 @@ export async function comContexto<T>(
         contexto.papel,
         "empresaId" in contexto ? contexto.empresaId : "",
         contexto.papel === "colaborador" ? contexto.colaboradorId : "",
-        contexto.usuarioId,
+        "usuarioId" in contexto ? contexto.usuarioId : "",
         contexto.papel === "parceiro" ? contexto.marcaId : "",
       ],
     );

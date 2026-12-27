@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { PoolClient } from "pg";
 import { comContexto } from "@/banco/conexao";
-import type { Contexto, Papel } from "./contexto";
+import { VISITANTE, type Contexto, type Papel, type Visitante } from "./contexto";
 import { obterSessao } from "./sessao";
 
 type Pedido<Parametros> = {
   banco: PoolClient;
-  contexto: Contexto;
+  contexto: Contexto | Visitante;
   parametros: Parametros;
   pedido: NextRequest;
 };
@@ -15,15 +15,16 @@ const recusar = (status: number, erro: string) => NextResponse.json({ erro }, { 
 
 /**
  * Toda rota passa por aqui: confere a sessão e o papel e só entrega o banco já preso à empresa.
+ * Com "visitante" na lista, quem não entrou também é atendido, mas o banco só mostra o que é público.
  * Um objeto vira JSON; um arquivo vem pronto, como Response.
  * Devolver null vira 404, igual para "não existe" e "é de outra empresa".
  */
 export function rota<Parametros>(
-  papeis: readonly Papel[],
+  papeis: readonly (Papel | Visitante["papel"])[],
   responder: (pedido: Pedido<Parametros>) => Promise<object | null>,
 ) {
   return async (pedido: NextRequest, { params }: { params: Promise<Parametros> }) => {
-    const contexto = await obterSessao(pedido.headers);
+    const contexto = (await obterSessao(pedido.headers)) ?? (papeis.includes("visitante") ? VISITANTE : null);
     if (!contexto) return recusar(401, "Entre para continuar.");
     if (!papeis.includes(contexto.papel)) return recusar(403, "Você não tem acesso a esta área.");
 
