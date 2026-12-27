@@ -3,13 +3,14 @@ import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { ResumoDaPromocao } from "@/app/resumo-da-promocao";
-import { listarOfertas, type OfertaNaLista } from "@/ofertas/ofertas";
-import { BotaoDePausa } from "./pausa";
+import { listarOfertas, type OfertaDoParceiro } from "@/ofertas/ofertas";
+import { enderecoPublico } from "@/ofertas/endereco";
+import { BotaoDaPromocao } from "./botao";
 import estilos from "./promocoes.module.css";
 
 export const metadata: Metadata = { title: "Promoções" };
 
-const SITUACOES: Record<OfertaNaLista["situacao"], string> = {
+const SITUACOES: Record<OfertaDoParceiro["situacao"], string> = {
   em_analise: "Em análise pela nossa equipe",
   devolvida: "Devolvida para correção",
   publicada: "No ar",
@@ -37,27 +38,48 @@ export default async function PaginaDePromocoes() {
                 {oferta.vencida && oferta.situacao !== "devolvida" ? "Vencida" : SITUACOES[oferta.situacao]}
               </span>
             </p>
-            {oferta.situacao === "devolvida" && (
-              <>
-                <p className={estilos.motivo}>{oferta.motivo}</p>
-                <p>
-                  <Link
-                    href={`/parceiro/promocoes/${oferta.id}`}
-                    className="link"
-                    aria-label={`Corrigir e reenviar: ${oferta.titulo}`}
-                  >
-                    Corrigir e reenviar
-                  </Link>
-                </p>
-              </>
+            {oferta.edicao && (
+              <p>
+                <strong>
+                  {oferta.edicao.situacao === "devolvida"
+                    ? "Sua mudança foi devolvida para correção."
+                    : "Sua mudança está em análise pela nossa equipe."}
+                </strong>{" "}
+                Até lá, vale o que aparece aqui.
+              </p>
+            )}
+            {(oferta.edicao?.motivo ?? oferta.motivo) && (
+              <p className={estilos.motivo}>{oferta.edicao?.motivo ?? oferta.motivo}</p>
             )}
             <ResumoDaPromocao oferta={oferta} />
-            {!oferta.vencida && (oferta.situacao === "publicada" || oferta.situacao === "pausada") && (
-              <BotaoDePausa ofertaId={oferta.id} titulo={oferta.titulo} pausada={oferta.situacao === "pausada"} />
-            )}
+            <Acoes oferta={oferta} />
           </li>
         ))}
       </ul>
     </Moldura>
+  );
+}
+
+function Acoes({ oferta }: { oferta: OfertaDoParceiro }) {
+  const { id, titulo, situacao, vencida, publica, edicao } = oferta;
+  const devolvida = situacao === "devolvida" || edicao?.situacao === "devolvida";
+  const rotulo = devolvida ? "Corrigir e reenviar" : "Editar";
+  return (
+    <div className={estilos.acoes}>
+      {situacao !== "encerrada" && (
+        <Link href={`/parceiro/promocoes/${id}`} className={`link ${estilos.editar}`} aria-label={`${rotulo}: ${titulo}`}>
+          {rotulo}
+        </Link>
+      )}
+      {!vencida && (situacao === "publicada" || situacao === "pausada") && (
+        <BotaoDaPromocao ofertaId={id} titulo={titulo} acao={situacao === "pausada" ? "retomar" : "pausar"} />
+      )}
+      {edicao && <BotaoDaPromocao ofertaId={id} titulo={titulo} acao="descartar" />}
+      {publica && situacao === "publicada" && !vencida && (
+        <Link href={enderecoPublico(oferta)} className={`link ${estilos.editar}`} aria-label={`Ver página pública: ${titulo}`}>
+          Ver página pública
+        </Link>
+      )}
+    </div>
   );
 }

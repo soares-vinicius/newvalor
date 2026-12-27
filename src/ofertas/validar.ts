@@ -2,26 +2,58 @@ import { hojeEmSaoPaulo } from "@/comum/formatar";
 import { normalizarNome } from "@/comum/nome";
 import { CATEGORIAS } from "./categorias";
 
+export type FormaDeUso = "cupom" | "codigo";
+
 /** O que o Parceiro digitou, ainda como texto. */
 export type CamposDaOferta = {
   titulo: string;
+  descricao: string;
   categoria: string;
   desconto: string;
   validade: string;
+  /** "cupom" ou "codigo". */
+  forma: string;
+  codigoPromocional: string;
   limiteTotal: string;
   limitePorPessoa: string;
+  imagemDescricao: string;
+  /** Separadas por vírgula. */
+  etiquetas: string;
+  /** "sim" ou vazio. */
+  publica: string;
+  tituloBusca: string;
+  descricaoBusca: string;
 };
 export type OfertaValida = {
   titulo: string;
+  descricao: string;
   categoria: string;
   desconto: number;
   /** Último dia em que vale, no horário de São Paulo, como "2027-01-05". */
   validade: string;
+  forma: FormaDeUso;
+  codigoPromocional: string | null;
   limiteTotal: number;
   limitePorPessoa: number;
+  imagemDescricao: string;
+  etiquetas: string[];
+  publica: boolean;
+  tituloBusca: string;
+  descricaoBusca: string;
 };
-export type Motivo = "invalido" | "passado" | "acima_do_total";
-export type ErrosDaOferta = Partial<Record<keyof CamposDaOferta | "lojas", Motivo>>;
+export type Motivo = "invalido" | "passado" | "acima_do_total" | "abaixo_dos_gerados";
+export type ErrosDaOferta = Partial<Record<keyof CamposDaOferta | "lojas" | "imagem", Motivo>>;
+
+export const LIMITES = {
+  descricao: 1000,
+  imagemDescricao: 200,
+  tituloBusca: 60,
+  descricaoBusca: 160,
+  etiquetas: 8,
+  etiqueta: 30,
+  /** Em bytes. O mesmo da coluna no banco. */
+  imagem: 300_000,
+} as const;
 
 export function validarOferta(
   digitado: CamposDaOferta,
@@ -30,24 +62,68 @@ export function validarOferta(
   const titulo = normalizarNome(digitado.titulo);
   const categoria = CATEGORIAS.find(({ valor }) => valor === digitado.categoria)?.valor;
   const desconto = inteiro(digitado.desconto.replace("%", ""), 100);
+  const forma = digitado.forma === "cupom" || digitado.forma === "codigo" ? digitado.forma : null;
   const limiteTotal = inteiro(digitado.limiteTotal, 1_000_000);
-  const limitePorPessoa = inteiro(digitado.limitePorPessoa, 1_000_000);
+  // O código da marca é entregue uma vez só para cada pessoa.
+  const limitePorPessoa = forma === "codigo" ? 1 : inteiro(digitado.limitePorPessoa, 1_000_000);
+  const codigoPromocional = forma === "codigo" ? digitado.codigoPromocional.trim() : null;
+  const etiquetas = lerEtiquetas(digitado.etiquetas);
   const { validade } = digitado;
+  // O navegador envia quebra de linha com dois caracteres; conta como um, igual ao que a pessoa vê.
+  const descricao = digitado.descricao.replace(/\r\n?/g, "\n").trim();
+  const [imagemDescricao, tituloBusca, descricaoBusca] = [digitado.imagemDescricao, digitado.tituloBusca, digitado.descricaoBusca].map(
+    umaLinha,
+  ) as [string, string, string];
 
   const erros: ErrosDaOferta = {};
   if (!titulo) erros.titulo = "invalido";
+  if (descricao.length > LIMITES.descricao) erros.descricao = "invalido";
   if (!categoria) erros.categoria = "invalido";
   if (!desconto) erros.desconto = "invalido";
   if (!dataExiste(validade)) erros.validade = "invalido";
   else if (validade < hoje) erros.validade = "passado";
+  if (!forma) erros.forma = "invalido";
+  if (codigoPromocional !== null && !/^[\p{L}\p{N}._-]{3,30}$/u.test(codigoPromocional)) erros.codigoPromocional = "invalido";
   if (!limiteTotal) erros.limiteTotal = "invalido";
   if (!limitePorPessoa) erros.limitePorPessoa = "invalido";
   else if (limiteTotal && limitePorPessoa > limiteTotal) erros.limitePorPessoa = "acima_do_total";
+  if (imagemDescricao.length > LIMITES.imagemDescricao) erros.imagemDescricao = "invalido";
+  if (etiquetas.length > LIMITES.etiquetas || etiquetas.some((etiqueta) => etiqueta.length > LIMITES.etiqueta)) {
+    erros.etiquetas = "invalido";
+  }
+  if (tituloBusca.length > LIMITES.tituloBusca) erros.tituloBusca = "invalido";
+  if (descricaoBusca.length > LIMITES.descricaoBusca) erros.descricaoBusca = "invalido";
 
-  if (!titulo || !categoria || !desconto || !limiteTotal || !limitePorPessoa || Object.keys(erros).length > 0) {
+  if (!titulo || !categoria || !desconto || !forma || !limiteTotal || !limitePorPessoa || Object.keys(erros).length > 0) {
     return { ok: false, erros };
   }
-  return { ok: true, oferta: { titulo, categoria, desconto, validade, limiteTotal, limitePorPessoa } };
+  return {
+    ok: true,
+    oferta: {
+      titulo,
+      descricao,
+      categoria,
+      desconto,
+      validade,
+      forma,
+      codigoPromocional,
+      limiteTotal,
+      limitePorPessoa,
+      imagemDescricao,
+      etiquetas,
+      publica: digitado.publica === "sim",
+      tituloBusca,
+      descricaoBusca,
+    },
+  };
+}
+
+const umaLinha = (texto: string) => texto.trim().replace(/\s+/g, " ");
+
+/** "#Pizza, família , pizza" vira ["pizza", "família"]. */
+function lerEtiquetas(texto: string): string[] {
+  const limpas = texto.split(/[,\n]/).map((parte) => umaLinha(parte.replaceAll("#", "")).toLocaleLowerCase("pt-BR"));
+  return [...new Set(limpas.filter(Boolean))];
 }
 
 /** Número inteiro de 1 até o máximo, ou null. */

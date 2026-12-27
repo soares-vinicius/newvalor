@@ -10,6 +10,14 @@ const CERTO: CamposDaOferta = {
   validade: "2027-02-28",
   limiteTotal: "100",
   limitePorPessoa: "2",
+  descricao: "",
+  forma: "cupom",
+  codigoPromocional: "",
+  imagemDescricao: "",
+  etiquetas: "",
+  publica: "",
+  tituloBusca: "",
+  descricaoBusca: "",
 };
 const erros = (mudanca: Partial<CamposDaOferta>) => {
   const resultado = validarOferta({ ...CERTO, ...mudanca }, HOJE);
@@ -27,12 +35,20 @@ describe("validarOferta", () => {
         validade: "2027-02-28",
         limiteTotal: 100,
         limitePorPessoa: 2,
+        descricao: "",
+        forma: "cupom",
+        codigoPromocional: null,
+        imagemDescricao: "",
+        etiquetas: [],
+        publica: false,
+        tituloBusca: "",
+        descricaoBusca: "",
       },
     });
   });
 
   it("exige todos os campos", () => {
-    const vazio = { titulo: "", categoria: "", desconto: "", validade: "", limiteTotal: "", limitePorPessoa: "" };
+    const vazio = { ...CERTO, titulo: "", categoria: "", desconto: "", validade: "", limiteTotal: "", limitePorPessoa: "" };
     expect(erros(vazio)).toEqual({
       titulo: "invalido",
       categoria: "invalido",
@@ -56,6 +72,29 @@ describe("validarOferta", () => {
   it("recusa limite por pessoa maior que o total e categoria fora da lista", () => {
     expect(erros({ limitePorPessoa: "101" })).toEqual({ limitePorPessoa: "acima_do_total" });
     expect(erros({ categoria: "qualquer" })).toEqual({ categoria: "invalido" });
+  });
+
+  it("com código promocional, exige o código e entrega um por pessoa", () => {
+    expect(erros({ forma: "codigo" })).toEqual({ codigoPromocional: "invalido" });
+    expect(erros({ forma: "codigo", codigoPromocional: "VANTAE 15" })).toEqual({ codigoPromocional: "invalido" });
+    expect(validarOferta({ ...CERTO, forma: "codigo", codigoPromocional: " VANTAE15 ", limitePorPessoa: "" }, HOJE)).toMatchObject({
+      oferta: { codigoPromocional: "VANTAE15", limitePorPessoa: 1 },
+    });
+    // Código digitado antes de voltar para o cupom do clube não é guardado.
+    expect(validarOferta({ ...CERTO, codigoPromocional: "VANTAE15" }, HOJE)).toMatchObject({ oferta: { codigoPromocional: null } });
+    expect(erros({ forma: "outra" })).toEqual({ forma: "invalido" });
+  });
+
+  it("limpa as etiquetas e recusa o que passa do tamanho", () => {
+    expect(validarOferta({ ...CERTO, etiquetas: "#Pizza, família ,, pizza" }, HOJE)).toMatchObject({
+      oferta: { etiquetas: ["pizza", "família"] },
+    });
+    expect(erros({ etiquetas: "a,b,c,d,e,f,g,h,i" })).toEqual({ etiquetas: "invalido" });
+    expect(erros({ etiquetas: "x".repeat(31), tituloBusca: "x".repeat(61), descricaoBusca: "x".repeat(161) })).toEqual({
+      etiquetas: "invalido",
+      tituloBusca: "invalido",
+      descricaoBusca: "invalido",
+    });
   });
 });
 

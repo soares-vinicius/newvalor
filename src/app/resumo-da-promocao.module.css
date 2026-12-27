@@ -1,0 +1,19 @@
+.imagem {
+  overflow: hidden;
+  aspect-ratio: 8 / 5;
+  max-width: 24rem;
+  margin: 0.5rem 0;
+  border-radius: 0.5rem;
+}
+
+.descricao {
+  margin-top: 0.5rem;
+  white-space: pre-line;
+}
+
+.busca {
+  margin: 0.5rem 0;
+  border: 1px solid var(--linha);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}

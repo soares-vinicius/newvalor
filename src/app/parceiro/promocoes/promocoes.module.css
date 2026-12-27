@@ -18,18 +18,18 @@
   white-space: pre-line;
 }
 
-.lojas {
+.escolhas {
   margin: 0.75rem 0;
   padding: 0;
   border: 0;
 }
 
-.lojas legend {
+.escolhas legend {
   padding: 0;
   font-weight: 600;
 }
 
-.lojas label {
+.escolhas label {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -38,7 +38,7 @@
   font-weight: 400;
 }
 
-.lojas input {
+.escolhas input {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
@@ -51,4 +51,47 @@
 
 .quadro {
   margin-top: 1rem;
+}
+
+.escolhas small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+.parte {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--linha);
+  padding-top: 1.25rem;
+  font-size: 1.125rem;
+}
+
+.previa {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.escondido {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+}
+
+.editar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }

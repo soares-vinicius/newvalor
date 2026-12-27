@@ -3,8 +3,10 @@ import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { ResumoDaPromocao } from "@/app/resumo-da-promocao";
 import { listarEmAnalise } from "@/ofertas/aprovacao";
+import { listarMudancas } from "@/ofertas/mudancas";
 import { Decisao } from "./decisao";
 import { Fila } from "./fila";
+import estilos from "./promocoes.module.css";
 
 export const metadata: Metadata = { title: "Promoções para aprovar" };
 
@@ -20,6 +22,20 @@ export default async function PaginaDeAprovacao() {
             <li key={oferta.id} className="cartao">
               <h2>{oferta.titulo}</h2>
               <p>{oferta.marca}</p>
+              {oferta.antes && (
+                <div className={estilos.mudancas}>
+                  <p>
+                    <strong>Mudança em promoção já aprovada.</strong> A versão atual continua valendo até você aprovar.
+                  </p>
+                  <ul>
+                    {listarMudancas(oferta.antes, oferta).map(({ nome, antes }) => (
+                      <li key={nome}>
+                        {nome}: antes era <q>{antes}</q>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <ResumoDaPromocao oferta={oferta} />
               <Decisao ofertaId={oferta.id} envio={oferta.envio} titulo={oferta.titulo} vencida={oferta.vencida} />
             </li>

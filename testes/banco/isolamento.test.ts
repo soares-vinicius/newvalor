@@ -4,7 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import type { Contexto } from "../../src/acesso/contexto";
 import { encerrarBanco, comContexto } from "../../src/banco/conexao";
-import { apagarDados, AURORA, BRISA, criarDados, PESSOA_AURORA, RH_AURORA } from "./dados";
+import { apagarDados, AURORA, BRISA, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const sessao = vi.hoisted(() => ({ atual: null as Contexto | null }));
 vi.mock("../../src/acesso/sessao", () => ({ obterSessao: async () => sessao.atual }));
@@ -124,6 +124,9 @@ const ROTAS: Record<string, { proprio: Record<string, string>; alheio: Record<st
   },
 };
 
+/** Promoção é igual para todas as empresas, então a imagem dela tem um teste próprio, logo abaixo. */
+const DO_CATALOGO = ["api/imagens/[id]"];
+
 /** Sem sessão por cookie: o acesso vem do assistente de IA, e testes/banco/assistente.test.ts prova o isolamento. */
 const DO_ASSISTENTE = ["api/auth/[...caminho]", "mcp"];
 
@@ -137,7 +140,7 @@ describe("isolamento em toda rota", () => {
   });
 
   it("nenhuma rota fica sem teste de isolamento", () => {
-    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_ASSISTENTE].sort());
+    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_CATALOGO, ...DO_ASSISTENTE].sort());
   });
 
   describe.each(Object.entries(ROTAS))("%s", (rota, { proprio, alheio }) => {
@@ -163,5 +166,40 @@ describe("isolamento em toda rota", () => {
       expect([403, 404]).toContain(resposta.status);
       expect(await resposta.text()).not.toContain("Brisa");
     });
+  });
+});
+
+describe("api/imagens/[id]", () => {
+  const FECHADA = "ffffffff-0000-4000-8000-000000000001";
+  const EM_ANALISE = "ffffffff-0000-4000-8000-000000000002";
+  const ABERTA = "ffffffff-0000-4000-8000-000000000003";
+
+  beforeAll(async () => {
+    await dono.query(`
+      INSERT INTO imagem_da_oferta (id, marca_id, jpeg)
+        SELECT id::uuid, '${MARCA}', '\\xffd8ff' FROM unnest(ARRAY['${FECHADA}', '${EM_ANALISE}', '${ABERTA}']) id;
+      INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao, publica, imagem_id)
+        SELECT '${MARCA}', 'x', 'casa', 5, now(), now() + interval '1 day', 1, 1, situacao::situacao_oferta, publica, imagem::uuid
+          FROM (VALUES ('publicada', false, '${FECHADA}'), ('em_analise', true, '${EM_ANALISE}'), ('publicada', true, '${ABERTA}'))
+               AS v (situacao, publica, imagem)`);
+  });
+
+  async function pedir(contexto: Contexto | null, id: string) {
+    sessao.atual = contexto;
+    const { GET } = await import("../../src/app/api/imagens/[id]/route");
+    return (await GET(new NextRequest("http://localhost/"), { params: Promise.resolve({ id }) })) as Response;
+  }
+
+  it("quem não entrou só recebe a de promoção pública", async () => {
+    const aberta = await pedir(null, ABERTA);
+    expect(aberta.status).toBe(200);
+    expect(aberta.headers.get("content-type")).toBe("image/jpeg");
+    expect((await pedir(null, FECHADA)).status).toBe(404);
+    expect((await pedir(null, EM_ANALISE)).status).toBe(404);
+  });
+
+  it.each([RH_AURORA, PESSOA_AURORA])("$papel não recebe a que a equipe ainda não aprovou", async (contexto) => {
+    expect((await pedir(contexto, FECHADA)).status).toBe(200);
+    expect((await pedir(contexto, EM_ANALISE)).status).toBe(404);
   });
 });

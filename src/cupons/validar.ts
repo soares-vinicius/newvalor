@@ -46,7 +46,7 @@ export async function validarCupom(codigoDaLoja: string, codigoDoCupom: string, 
   const codigo = limparCodigoDoCupom(codigoDoCupom);
   // Lida antes do uso: depois dele, uma falha aqui esconderia do caixa um cupom já aceito.
   const promocao = await banco.query<{ titulo: string; desconto: number }>(
-    `SELECT o.titulo, o.desconto_percent AS desconto FROM cupom c JOIN oferta o ON o.id = c.oferta_id WHERE c.codigo = $1`,
+    `SELECT o.titulo, c.desconto_percent AS desconto FROM cupom c JOIN oferta o ON o.id = c.oferta_id WHERE c.codigo = $1`,
     [codigo],
   );
   try {
