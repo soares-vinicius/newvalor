@@ -52,8 +52,8 @@ async function usar(categoria: string, de: number, ate: number, quando = "2026-1
   const id = oferta.rows[0]!.id;
   await dono.query("INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) VALUES ($1, $2, $3)", [id, LOJA, MARCA]);
   await dono.query(
-    `INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em, situacao, usado_em, loja_id, economia_centavos)
-     SELECT c.empresa_id, c.id, $2, gen_random_uuid()::text, $5::timestamptz, 'usado', $5::timestamptz, $6, 100
+    `INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, expira_em, situacao, usado_em, loja_id, economia_centavos)
+     SELECT c.empresa_id, c.id, $2, gen_random_uuid()::text, 10, $5::timestamptz, 'usado', $5::timestamptz, $6, 100
        FROM colaborador c, generate_series($3::int, $4::int) n
       WHERE c.empresa_id = $1 AND c.email = 'p' || n || '@teste.example'`,
     [empresa, id, de, ate, quando, LOJA],

@@ -19,6 +19,20 @@ export function Caixa() {
   useEffect(() => {
     if (aceito) titulo.current?.focus();
   }, [aceito]);
+  // O QR code do cupom abre esta tela com o código no fim do endereço. Ele sai de lá para não valer para o próximo cliente.
+  const formulario = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const lerCupom = () => {
+      const cupom = new URLSearchParams(window.location.hash.slice(1)).get("cupom");
+      const campo = formulario.current?.elements.namedItem("cupom");
+      if (!cupom || !(campo instanceof HTMLInputElement)) return;
+      campo.value = cupom.slice(0, 20);
+      window.history.replaceState(null, "", window.location.pathname);
+    };
+    lerCupom();
+    window.addEventListener("hashchange", lerCupom);
+    return () => window.removeEventListener("hashchange", lerCupom);
+  }, []);
   return (
     <>
       <div role="status">
@@ -42,7 +56,7 @@ export function Caixa() {
           </div>
         )}
       </div>
-      <form action={enviar} className="formulario" noValidate>
+      <form ref={formulario} action={enviar} className="formulario" noValidate>
         <Campos campos={CAMPOS} dados={dados} erros={erros} />
         <button className="botao" disabled={enviando}>
           {enviando ? "Aguarde…" : "Validar cupom"}

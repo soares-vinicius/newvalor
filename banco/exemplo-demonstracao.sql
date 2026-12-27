@@ -50,3 +50,14 @@ WITH e AS (
 )
 INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
 SELECT empresa_id, id, email, convert_to(email, 'UTF8') FROM u WHERE papel = 'colaborador';
+
+-- Uma promoção com tudo preenchido, aberta também para quem não entrou.
+UPDATE oferta
+   SET descricao = E'Vale para o prato principal, de segunda a sexta, das 11h às 15h.\nNão inclui bebidas nem sobremesa.',
+       etiquetas = '{almoço,massas,família}', publica = true,
+       descricao_busca = '15% de desconto no almoço da Cantina Exemplo, de segunda a sexta, para quem é do clube.'
+ WHERE titulo = '15% no almoço';
+
+-- Uma marca que usa o próprio código, em vez do cupom do clube.
+UPDATE oferta SET forma = 'codigo', codigo_promocional = 'VANTAE15', etiquetas = '{roupas,coleção nova}'
+ WHERE titulo = '15% na coleção nova';

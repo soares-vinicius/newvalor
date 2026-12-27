@@ -4,12 +4,13 @@ import { COLUNAS_DA_LISTA, type OfertaNaLista, type SituacaoDaOferta } from "./o
 
 export type OfertaDaEquipe = OfertaNaLista & { marca: string; marcaAtiva: boolean };
 
-/** Todas as promoções de todas as marcas, por marca. */
+/** Todas as promoções de todas as marcas, por marca. Mudança à espera de aprovação aparece só na fila. */
 export async function listarTodas(contexto: ContextoAdmin): Promise<OfertaDaEquipe[]> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<OfertaDaEquipe>(
       `SELECT ${COLUNAS_DA_LISTA}, m.nome AS marca, m.situacao = 'ativa' AS "marcaAtiva"
-         FROM oferta o JOIN marca m ON m.id = o.marca_id ORDER BY lower(m.nome), o.inicio DESC, o.titulo`,
+         FROM oferta o JOIN marca m ON m.id = o.marca_id
+        WHERE o.edicao_de IS NULL ORDER BY lower(m.nome), o.inicio DESC, o.titulo`,
     ),
   );
   return rows;
