@@ -111,6 +111,7 @@ CREATE TABLE oferta (
   emitidos           int NOT NULL DEFAULT 0,
   situacao           situacao_oferta NOT NULL DEFAULT 'em_analise',
   motivo_devolucao   text,
+  publicada_em       timestamptz,             -- primeira vez no ar; retomar uma pausa não faz dela uma novidade
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
   descricao          text NOT NULL DEFAULT '' CHECK (length(descricao) <= 1000),
   etiquetas          text[] NOT NULL DEFAULT '{}' CHECK (cardinality(etiquetas) <= 8),
@@ -165,6 +166,24 @@ CREATE TABLE cupom (
 );
 -- Dois cliques simultâneos geram um só cupom em aberto.
 CREATE UNIQUE INDEX cupom_um_aberto ON cupom (oferta_id, colaborador_id) WHERE situacao = 'gerado';
+
+-- O que a pessoa marcou. Só ela vê: diz do que ela gosta, e o RH não pode saber.
+CREATE TABLE favorito_oferta (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  oferta_id       uuid NOT NULL REFERENCES oferta ON DELETE CASCADE,
+  criado_em       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (colaborador_id, oferta_id),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+CREATE TABLE favorito_marca (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  marca_id        uuid NOT NULL REFERENCES marca ON DELETE CASCADE,
+  avisar_desde    timestamptz,  -- vazio: sem avisos. É novidade a promoção que entrou no ar depois disto
+  PRIMARY KEY (colaborador_id, marca_id),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
 
 -- Uso e economia que o RH enxerga. O banco recusa grupo com menos de 10 pessoas.
 CREATE TABLE relatorio_mensal (
@@ -231,6 +250,8 @@ ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE favorito_oferta    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE favorito_marca     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes_fechado        ENABLE ROW LEVEL SECURITY;
@@ -250,6 +271,10 @@ CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
 CREATE POLICY app_cupom ON cupom TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_favorito_oferta ON favorito_oferta TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_favorito_marca ON favorito_marca TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_relatorio ON relatorio_mensal FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
@@ -303,6 +328,8 @@ GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
 GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
+GRANT SELECT, INSERT, DELETE ON favorito_oferta, favorito_marca TO vantae_app;
+GRANT UPDATE (avisar_desde) ON favorito_marca TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 
 GRANT SELECT ON marca TO vantae_parceiro;
@@ -492,6 +519,8 @@ BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
   DELETE FROM sessao WHERE usuario_id = NEW.usuario_id;
   DELETE FROM troca_de_email WHERE colaborador_id = NEW.id;
+  DELETE FROM favorito_oferta WHERE colaborador_id = NEW.id;
+  DELETE FROM favorito_marca WHERE colaborador_id = NEW.id;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.desligado', NEW.id);
   RETURN NEW;
@@ -516,6 +545,15 @@ BEGIN
 END $$;
 CREATE TRIGGER oferta_do_parceiro BEFORE UPDATE OR DELETE ON oferta
   FOR EACH ROW WHEN (current_user = 'vantae_parceiro') EXECUTE FUNCTION conferir_mudanca_do_parceiro();
+
+-- Os avisos dependem desta data, então ela não fica por conta de quem publica.
+CREATE FUNCTION marcar_publicacao() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.publicada_em := coalesce(NEW.publicada_em, now());
+  RETURN NEW;
+END $$;
+CREATE TRIGGER oferta_publicada BEFORE INSERT OR UPDATE OF situacao ON oferta
+  FOR EACH ROW WHEN (NEW.situacao = 'publicada') EXECUTE FUNCTION marcar_publicacao();
 
 -- As lojas também fazem parte do que a equipe aprovou.
 CREATE FUNCTION conferir_lojas_do_parceiro() RETURNS trigger LANGUAGE plpgsql AS $$

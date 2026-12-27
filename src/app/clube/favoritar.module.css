@@ -1,0 +1,52 @@
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--azul);
+  border-radius: 1.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--superficie);
+  color: var(--azul);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.botao:hover {
+  background: #e9edf4;
+}
+
+.botao[aria-pressed="true"] {
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: #fff;
+}
+
+.compacto {
+  width: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.desenho {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.botao[aria-pressed="true"] .desenho {
+  fill: var(--dourado);
+  stroke: var(--dourado);
+}
+
+.falha {
+  max-width: 14rem;
+  background: var(--superficie);
+  color: var(--erro);
+  font-size: 0.875rem;
+}

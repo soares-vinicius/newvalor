@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { buscarCondicoes, buscarOfertas, type Filtro } from "../../src/ofertas/buscar";
-import { apagarDados, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
+import { apagarDados, BRISA, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
 const INATIVA = "cccccccc-0000-4000-8000-000000000009";
@@ -95,6 +95,88 @@ it("filtra por categoria e por cidade, sem diferenciar maiúsculas", async () =>
   expect(await titulos({ cidade: " santos " })).toEqual(["A", "B"]);
   expect(await titulos({ categoria: "moda", cidade: "Santos" })).toEqual(["B"]);
   expect(await titulos({ categoria: "não existe" })).toEqual(["A", "B", "C"]);
+});
+
+it("perto da pessoa: só as cidades próximas, da mais próxima para a mais distante", async () => {
+  await criar({ titulo: "Longe", cidades: ["Manaus"] });
+  await criar({ titulo: "Segunda", cidades: ["Campinas"] });
+  await criar({ titulo: "Primeira", cidades: ["Campinas", "Manaus", "Santos"] });
+  await criar({ titulo: "Também segunda", categoria: "moda", cidades: ["Campinas"] });
+  const perto = ["santos", "Campinas"];
+  const { ofertas, total, filtro } = await buscarOfertas(PESSOA_AURORA, { perto });
+  expect({ total, filtro }).toEqual({ total: 3, filtro: { perto } });
+  expect(ofertas[0]).toMatchObject({ titulo: "Primeira", cidades: ["Santos", "Campinas", "Manaus"] });
+  expect(await titulos({ perto, categoria: "moda" })).toEqual(["Também segunda"]);
+  // A cidade escolhida na lista vale mais, e lista vazia é o mesmo que não filtrar.
+  expect(await titulos({ perto, cidade: "Manaus" })).toEqual(["Longe", "Primeira"]);
+  expect(await titulos({ perto: ["", "\0"] })).toHaveLength(4);
+
+  const vazia = await buscarOfertas(PESSOA_AURORA, { perto: ["Santos"], categoria: "moda" });
+  expect(vazia.alternativas).toEqual([{ perto: ["Santos"], total: 1 }, { categoria: "moda", total: 1 }, { total: 4 }]);
+});
+
+it("busca por nome, loja ou categoria, sem diferenciar acento nem maiúscula", async () => {
+  const outra = "cccccccc-0000-4000-8000-000000000008";
+  await dono.query("INSERT INTO marca (id, nome) VALUES ($1, 'Pão & Café 100%')", [outra]);
+  await criar({ titulo: "Almoço da SEMANA", categoria: "alimentacao" });
+  await criar({ titulo: "Café coado", categoria: "alimentacao", marca: outra });
+  await criar({ titulo: "Frutas" });
+  expect(await titulos({ busca: " semana ALMOCO " })).toEqual(["Almoço da SEMANA"]);
+  expect(await titulos({ busca: "mercado exemplo" })).toEqual(["Almoço da SEMANA", "Frutas"]);
+  expect(await titulos({ busca: "alimentação" })).toEqual(["Almoço da SEMANA", "Café coado"]);
+  // Sinais que o banco trata como curinga são texto comum aqui.
+  expect(await titulos({ busca: "100%" })).toEqual(["Café coado"]);
+  expect(await titulos({ busca: "_" })).toEqual([]);
+  expect(await titulos({ busca: " \0 " })).toHaveLength(3);
+
+  expect(await titulos({ marca: "pão & café 100%" })).toEqual(["Café coado"]);
+  expect((await buscarOfertas(PESSOA_AURORA, { busca: "frutas" })).marcas).toEqual(["Mercado Exemplo", "Pão & Café 100%"]);
+  expect((await buscarOfertas(PESSOA_AURORA, { busca: "frutas", marca: "Pão & Café 100%", ordem: "antigas" })).alternativas).toEqual([
+    { marca: "Pão & Café 100%", ordem: "antigas", total: 1 },
+    { busca: "frutas", ordem: "antigas", total: 1 },
+    { ordem: "antigas", total: 3 },
+  ]);
+});
+
+it("marca a promoção que a pessoa já pegou, só para ela", async () => {
+  const id = await criar({ titulo: "Válida" });
+  const situacao = async (quem = PESSOA_AURORA) => {
+    const [oferta] = (await buscarOfertas(quem, {})).ofertas;
+    expect((await buscarCondicoes(quem, id))!.situacao).toBe(oferta!.situacao);
+    return oferta!.situacao;
+  };
+  expect(await situacao()).toBeNull();
+  await comContexto(PESSOA_AURORA, (banco) => banco.query("SELECT gerar_cupom($1)", [id]));
+  expect(await situacao()).toBe("ativada");
+  expect(await situacao(RH_AURORA)).toBeNull();
+  const colega = { ...PESSOA_AURORA, empresaId: BRISA.empresa, usuarioId: BRISA.colaborador, colaboradorId: BRISA.colaborador };
+  expect(await situacao(colega)).toBeNull();
+
+  // Vencido sem uso: a pessoa pode ativar outra vez.
+  await dono.query("UPDATE cupom SET expira_em = now()");
+  expect(await situacao()).toBeNull();
+  await dono.query("UPDATE cupom SET situacao = 'usado', usado_em = now(), economia_centavos = 1, loja_id = (SELECT loja_id FROM oferta_loja)");
+  expect(await situacao()).toBe("usada");
+  await dono.query("UPDATE oferta SET limite_por_pessoa = 2");
+  expect(await situacao()).toBeNull();
+});
+
+it("ordena por data, desconto e nome", async () => {
+  await criar({ titulo: "Banana", mudanca: "desconto_percent = 30, inicio = now() - interval '3 days'" });
+  await criar({ titulo: "Água", mudanca: "desconto_percent = 5, inicio = now() - interval '1 day'", cidades: ["Campinas"] });
+  await criar({ titulo: "abacaxi", mudanca: "desconto_percent = 20, inicio = now() - interval '2 days'" });
+  const emOrdem = async (filtro: Filtro) => (await buscarOfertas(PESSOA_AURORA, filtro)).ofertas.map(({ titulo }) => titulo);
+  expect(await emOrdem({})).toEqual(["Água", "abacaxi", "Banana"]);
+  expect(await emOrdem({ ordem: "novas" })).toEqual(["Água", "abacaxi", "Banana"]);
+  expect(await emOrdem({ ordem: "antigas" })).toEqual(["Banana", "abacaxi", "Água"]);
+  expect(await emOrdem({ ordem: "maior-desconto" })).toEqual(["Banana", "abacaxi", "Água"]);
+  expect(await emOrdem({ ordem: "menor-desconto" })).toEqual(["Água", "abacaxi", "Banana"]);
+  expect(await emOrdem({ ordem: "a-z" })).toEqual(["abacaxi", "Água", "Banana"]);
+  expect(await emOrdem({ ordem: "z-a" })).toEqual(["Banana", "Água", "abacaxi"]);
+  // Perto da pessoa, a distância manda, a não ser que ela escolha outra ordem.
+  const perto = ["Santos", "Campinas"];
+  expect(await emOrdem({ perto })).toEqual(["abacaxi", "Banana", "Água"]);
+  expect(await emOrdem({ perto, ordem: "novas" })).toEqual(["Água", "abacaxi", "Banana"]);
 });
 
 it("busca vazia sugere só o que tem resultado", async () => {
