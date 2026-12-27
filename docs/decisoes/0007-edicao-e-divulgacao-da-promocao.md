@@ -17,6 +17,7 @@ O Parceiro precisa editar a própria oferta a qualquer momento, com imagem, cód
 
 ## Consequências
 
-- A equipe confere toda mudança, e a fila mostra o valor antigo de cada dado alterado.
+- A equipe também edita, com o mesmo formulário, e a mudança dela na promoção já aprovada vale na hora. Se houver um pedido do Parceiro esperando, é ele que ela ajusta e aplica.
+- A equipe confere toda mudança do Parceiro, e a fila mostra o valor antigo de cada dado alterado.
 - Editar a categoria muda também a categoria dos cupons do mês ainda aberto no relatório.
 - Com muitas imagens, o banco cresce; um serviço de arquivos pode entrar depois sem mudar as telas.

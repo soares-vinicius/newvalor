@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import type { ContextoParceiro } from "@/acesso/contexto";
+import type { ContextoAdmin, ContextoParceiro } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { guardarImagem, imagemAceita, type MudancaDaImagem } from "./imagem";
@@ -93,7 +93,8 @@ export async function enviarOferta(
   lojas: string[],
   imagem: MudancaDaImagem = "manter",
 ): Promise<ResultadoDoEnvio> {
-  return conferirEGravar(contexto, digitado, lojas, imagem, async () => ({ imagemId: null, gravar: criar(null) }));
+  const transacao: Transacao = (executar) => comContexto(contexto, executar);
+  return conferirEGravar(transacao, digitado, lojas, imagem, async () => ({ imagemId: null, gravar: criar(null) }));
 }
 
 /** Grava uma linha nova; com edicaoDe, é uma mudança pedida em uma promoção que já existe. */
@@ -117,23 +118,58 @@ const reescrever = (ofertaId: string) => async (banco: PoolClient, oferta: Ofert
   return ofertaId;
 };
 
+/** O Parceiro já vem preso à própria marca. A equipe passa a agir na marca da promoção, só nesta transação. */
+function naMarcaDaOferta<T>(
+  contexto: ContextoParceiro | ContextoAdmin,
+  ofertaId: string,
+  executar: (banco: PoolClient) => Promise<T>,
+): Promise<T> {
+  return comContexto(contexto, async (banco) => {
+    if (contexto.papel === "admin") {
+      await banco.query("SELECT set_config('app.marca_id', marca_id::text, true) FROM oferta WHERE id::text = $1", [
+        semNulo(ofertaId),
+      ]);
+    }
+    return executar(banco);
+  });
+}
+
+/** Resumo do conteúdo de uma oferta. Muda a cada edição, mas não quando alguém gera um cupom. */
+const VERSAO = "md5((to_jsonb(oferta) - 'emitidos')::text)";
+
+/** O que a equipe está editando: a mudança pendente, se houver, ou a própria promoção. Null se não existe. */
+export async function buscarVersao(contexto: ContextoAdmin, ofertaId: string): Promise<string | null> {
+  const { rows } = await comContexto(contexto, (banco) =>
+    banco.query<{ versao: string }>(
+      `SELECT ${VERSAO} AS versao FROM oferta WHERE id::text = $1 OR edicao_de::text = $1 ORDER BY edicao_de NULLS LAST LIMIT 1`,
+      [semNulo(ofertaId)],
+    ),
+  );
+  return rows[0]?.versao ?? null;
+}
+
 /**
  * Muda uma promoção em qualquer situação, menos encerrada. A que a equipe ainda não aprovou muda na hora e volta para a fila.
  * A já aprovada continua no ar como está, e a mudança espera a equipe em outra linha.
+ * Quando é a própria equipe que edita, a mudança na já aprovada vale na hora, e "versao" é a que a pessoa leu:
+ * se outra pessoa mudou algo nesse meio-tempo, nada é gravado.
  */
 export async function editarOferta(
-  contexto: ContextoParceiro,
+  contexto: ContextoParceiro | ContextoAdmin,
   ofertaId: string,
   digitado: CamposDaOferta,
   lojas: string[],
   imagem: MudancaDaImagem = "manter",
+  versao?: string,
 ): Promise<ResultadoDoEnvio> {
-  return conferirEGravar(contexto, digitado, lojas, imagem, async (banco) => {
-    type Linha = { id: string; situacao: SituacaoDaOferta; forma: FormaDeUso; emitidos: number; imagemId: string | null };
+  const daEquipe = contexto.papel === "admin";
+  const naMarca: Transacao = (executar) => naMarcaDaOferta(contexto, ofertaId, executar);
+  return conferirEGravar(naMarca, digitado, lojas, imagem, async (banco) => {
+    type Linha = { id: string; versao: string; situacao: SituacaoDaOferta; forma: FormaDeUso; emitidos: number; imagemId: string | null };
     const buscar = async (condicao: string) =>
       (
         await banco.query<Linha>(
-          `SELECT id, situacao, forma, emitidos, imagem_id AS "imagemId" FROM oferta
+          `SELECT id, ${VERSAO} AS versao, situacao, forma, emitidos, imagem_id AS "imagemId" FROM oferta
             WHERE marca_id = ctx_marca() AND ${condicao} FOR UPDATE`,
           [semNulo(ofertaId)],
         )
@@ -141,16 +177,30 @@ export async function editarOferta(
     const atual = await buscar("id::text = $1 AND edicao_de IS NULL");
     if (!atual || atual.situacao === "encerrada") return null;
     if (atual.situacao === "em_analise" || atual.situacao === "devolvida") {
-      return { imagemId: atual.imagemId, gravar: reescrever(atual.id) };
+      if (daEquipe && atual.versao !== versao) return null;
+      return { imagemId: atual.imagemId, gravar: reescrever(atual.id), concluir: daEquipe ? registrarEdicao : undefined };
     }
     const pendente = await buscar("edicao_de::text = $1");
+    if (daEquipe && (pendente ?? atual).versao !== versao) return null;
     return {
       imagemId: (pendente ?? atual).imagemId,
       noAr: atual,
       gravar: pendente ? reescrever(pendente.id) : criar(atual.id),
+      concluir: daEquipe ? aplicarNaHora : undefined,
     };
   });
 }
+
+async function registrarEdicao(banco: PoolClient, ofertaId: string): Promise<void> {
+  await banco.query("INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES (ctx_ator(), 'oferta.alterada', $1)", [ofertaId]);
+}
+
+async function aplicarNaHora(banco: PoolClient, edicaoId: string): Promise<void> {
+  const { rows } = await banco.query<{ ok: boolean }>("SELECT aplicar_edicao(id, envio) AS ok FROM oferta WHERE id = $1", [edicaoId]);
+  if (!rows[0]?.ok) throw new Error("A mudança da equipe não foi aplicada.");
+}
+
+type Transacao = <T>(executar: (banco: PoolClient) => Promise<T>) => Promise<T>;
 
 type Destino = {
   /** A imagem de agora, para quando a pessoa não escolheu outra. */
@@ -158,10 +208,12 @@ type Destino = {
   /** Só em uma mudança de promoção já aprovada. */
   noAr?: { forma: FormaDeUso; emitidos: number };
   gravar: (banco: PoolClient, oferta: OfertaValida, imagemId: string | null) => Promise<string>;
+  /** Roda por último, com as lojas já gravadas. */
+  concluir?: (banco: PoolClient, ofertaId: string) => Promise<void>;
 };
 
 async function conferirEGravar(
-  contexto: ContextoParceiro,
+  transacao: Transacao,
   digitado: CamposDaOferta,
   lojas: string[],
   imagem: MudancaDaImagem,
@@ -169,7 +221,7 @@ async function conferirEGravar(
 ): Promise<ResultadoDoEnvio> {
   const conferida = validarOferta(digitado);
   const escolhidas = [...new Set(lojas.map(semNulo))];
-  return comContexto(contexto, async (banco) => {
+  return transacao(async (banco) => {
     const { rows } = await banco.query<{ id: string }>(
       "SELECT id FROM loja WHERE marca_id = ctx_marca() AND id::text = ANY($1)",
       [escolhidas],
@@ -196,6 +248,7 @@ async function conferirEGravar(
       "INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT $1, unnest($2::uuid[]), ctx_marca()",
       [ofertaId, rows.map(({ id }) => id)],
     );
+    await destino.concluir?.(banco, ofertaId);
     return { ok: true };
   });
 }
@@ -212,9 +265,12 @@ export type OfertaParaEditar = {
   pendente: boolean;
 };
 
-/** Null se não é desta marca ou se foi encerrada. */
-export async function buscarParaEditar(contexto: ContextoParceiro, ofertaId: string): Promise<OfertaParaEditar | null> {
-  const { rows } = await comContexto(contexto, (banco) =>
+/** Null se foi encerrada ou, para o Parceiro, se não é da marca dele. */
+export async function buscarParaEditar(
+  contexto: ContextoParceiro | ContextoAdmin,
+  ofertaId: string,
+): Promise<OfertaParaEditar | null> {
+  const { rows } = await naMarcaDaOferta(contexto, ofertaId, (banco) =>
     banco.query<CamposDaOferta & Omit<OfertaParaEditar, "campos">>(
       `SELECT v.titulo, v.descricao, v.categoria, v.desconto_percent::text AS desconto,
               to_char(v.fim AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS validade,

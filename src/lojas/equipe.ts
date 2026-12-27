@@ -17,6 +17,18 @@ export async function listarLojasDaMarca(contexto: ContextoAdmin, marcaId: strin
   return rows;
 }
 
+/** Lojas da marca de uma promoção, para a equipe escolher onde ela vale. */
+export async function listarLojasDaOferta(contexto: ContextoAdmin, ofertaId: string): Promise<Loja[]> {
+  const { rows } = await comContexto(contexto, (banco) =>
+    banco.query<Loja>(
+      `SELECT l.id, l.nome, l.cidade FROM loja l JOIN oferta o ON o.marca_id = l.marca_id
+        WHERE o.id::text = $1 ORDER BY l.cidade, l.nome`,
+      [semNulo(ofertaId)],
+    ),
+  );
+  return rows;
+}
+
 /** Corrige nome e cidade. O código do atendente continua o mesmo. */
 export async function editarLoja(
   contexto: ContextoAdmin,

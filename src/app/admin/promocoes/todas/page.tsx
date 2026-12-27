@@ -45,6 +45,11 @@ export default async function PaginaDeTodasAsPromocoes() {
                 <span className={situacao === "No ar" ? "etiqueta etiqueta-ativa" : "etiqueta"}>{situacao}</span>
               </p>
               <ResumoDaPromocao oferta={oferta} />
+              {oferta.situacao !== "encerrada" && (
+                <Link href={`/admin/promocoes/${oferta.id}`} className={`link ${estilos.editar}`} aria-label={`Editar: ${oferta.titulo}`}>
+                  Editar
+                </Link>
+              )}
               <ControlesDaPromocao
                 ofertaId={oferta.id}
                 titulo={oferta.titulo}
