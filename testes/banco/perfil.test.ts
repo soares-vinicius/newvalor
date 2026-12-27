@@ -66,12 +66,12 @@ const PERFIS: [Contexto, string, string | null, string | null, boolean][] = [
 ];
 
 it.each(PERFIS)("$papel vê, preenche e apaga só o próprio perfil", async (contexto, email, organizacao, cnpj, comCpf) => {
-  const vazio = { dados: VAZIO, email, organizacao, cnpj, finalDoCpf: null, foto: null };
+  const vazio = { dados: VAZIO, email, organizacao, cnpj, finalDoCpf: null, foto: null, conferidoEm: null };
   expect(await buscarPerfil(contexto)).toEqual(vazio);
   expect(await salvarPerfil(contexto, COMPLETO)).toEqual({ ok: true, dados: COMPLETO });
   expect(await guardarCpf(contexto, CPF)).toBe(comCpf);
   expect(await guardarFoto(contexto, FOTO)).toBe(true);
-  expect(await buscarPerfil(contexto)).toEqual({ dados: COMPLETO, email, organizacao, cnpj, finalDoCpf: comCpf ? CPF.slice(-2) : null, foto: FOTO });
+  expect(await buscarPerfil(contexto)).toEqual({ dados: COMPLETO, email, organizacao, cnpj, finalDoCpf: comCpf ? CPF.slice(-2) : null, foto: FOTO, conferidoEm: null });
   expect((await dono.query("SELECT usuario_id FROM perfil")).rows).toEqual([{ usuario_id: contexto.usuarioId }]);
   expect((await dono.query("SELECT id FROM usuario WHERE nome <> ''")).rows).toEqual([{ id: contexto.usuarioId }]);
 

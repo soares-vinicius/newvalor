@@ -106,12 +106,25 @@ describe("no banco da demonstração", () => {
   it("quem entra não vê o que a visita anterior escreveu no perfil", async () => {
     vi.stubEnv("DEMONSTRACAO", "1");
     await dono.query("UPDATE usuario SET nome = 'Visita'");
-    await dono.query("INSERT INTO perfil (usuario_id, telefone) SELECT id, '11912345678' FROM usuario");
+    await dono.query("INSERT INTO perfil (usuario_id, telefone) SELECT id, '11912345678' FROM usuario ON CONFLICT DO NOTHING");
     await entrarNaDemonstracao("rh", SEM_COOKIE);
     const doRh = "u.email = 'rh@aurora.example'";
     const sobrou = `SELECT 1 FROM usuario u LEFT JOIN perfil p ON p.usuario_id = u.id WHERE (u.nome <> '' OR p.usuario_id IS NOT NULL)`;
     expect((await dono.query(`${sobrou} AND ${doRh}`)).rowCount).toBe(0);
     expect((await dono.query(`${sobrou} AND NOT ${doRh}`)).rowCount).toBeGreaterThan(0);
+  });
+
+  it("quando o RH entra, os funcionários voltam ao perfil inventado", async () => {
+    vi.stubEnv("DEMONSTRACAO", "1");
+    await dono.query("UPDATE usuario SET nome = 'Visita' WHERE papel = 'colaborador'");
+    await dono.query("DELETE FROM perfil");
+    await dono.query("INSERT INTO perfil (usuario_id, telefone) SELECT id, '11912345678' FROM usuario");
+    await entrarNaDemonstracao("rh", SEM_COOKIE);
+    const { rows } = await dono.query(
+      "SELECT DISTINCT u.nome, p.telefone FROM usuario u LEFT JOIN perfil p ON p.usuario_id = u.id WHERE u.papel = 'colaborador' ORDER BY 1",
+    );
+    expect(rows).toContainEqual({ nome: "Ana Exemplo", telefone: "11900000000" });
+    expect(rows.filter(({ nome, telefone }) => nome === "Visita" || telefone === "11912345678")).toEqual([]);
   });
 
   it("nenhuma outra conta entra, e sem a variável ninguém entra", async () => {

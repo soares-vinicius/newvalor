@@ -1,5 +1,6 @@
 import type pg from "pg";
 import type { ContextoAdmin, ContextoDeEmpresa, ContextoParceiro } from "../../src/acesso/contexto";
+import { VERSAO_DOS_TERMOS } from "../../src/termos/texto";
 
 export const AURORA = {
   empresa: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -31,7 +32,7 @@ export async function criarDados(dono: pg.Client) {
       INSERT INTO usuario (id, email, papel, empresa_id)
         VALUES ('${colaborador}', 'pessoa@${dominio}', 'colaborador', '${empresa}');
       INSERT INTO colaborador (id, usuario_id, empresa_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
-        VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now(), 'teste');
+        VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now(), '${VERSAO_DOS_TERMOS}');
       INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, expira_em)
         VALUES ('${empresa}', '${colaborador}', '${OFERTA}', 'TESTE${nome}', 10, now() + interval '1 day');
       INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo, avisada_em)

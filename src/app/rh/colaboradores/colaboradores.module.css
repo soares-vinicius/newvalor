@@ -11,9 +11,8 @@
 }
 
 .busca {
-  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  max-width: 32rem;
+  max-width: 48rem;
 }
 
 .busca label {
@@ -47,7 +46,52 @@
 }
 
 .pessoa {
+  display: grid;
+  justify-items: start;
   flex: 1 1 100%;
+}
+
+.paginas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: 32rem;
+}
+
+.empresa {
+  margin-bottom: 1rem;
+}
+
+.ficha {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.ficha h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.125rem;
+}
+
+.dados {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.dados dt {
+  color: var(--texto-suave);
+}
+
+.dados dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.foto {
+  border-radius: 50%;
 }
 
 .quadro {
@@ -57,6 +101,10 @@
 @media (min-width: 48rem) {
   .topo h1 {
     flex: 1 1 auto;
+  }
+
+  .busca {
+    grid-template-columns: minmax(0, 1fr) 14rem auto;
   }
 
   .pessoa {

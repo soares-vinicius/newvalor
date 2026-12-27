@@ -81,7 +81,8 @@ CREATE TABLE troca_de_email (
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
--- O que a pessoa escreve sobre si, tudo opcional. Só ela lê e muda, pelas funções do perfil: nenhum papel tem permissão aqui.
+-- O que a pessoa escreve sobre si, tudo opcional. Só ela muda. O RH da empresa dela lê, depois que ela aceita os termos
+-- que dizem isso. Tudo passa pelas funções do perfil: nenhum papel tem permissão aqui.
 CREATE TABLE perfil (
   usuario_id   uuid PRIMARY KEY REFERENCES usuario ON DELETE CASCADE,
   telefone     text NOT NULL DEFAULT '' CHECK (telefone ~ '^([0-9]{10,11})?$'),
@@ -93,7 +94,9 @@ CREATE TABLE perfil (
   cidade       text NOT NULL DEFAULT '' CHECK (length(cidade) <= 120),
   uf           text NOT NULL DEFAULT '' CHECK (uf ~ '^([A-Z]{2})?$'),
   cpf_cifrado  bytea CHECK (octet_length(cpf_cifrado) = 39),  -- cifrado com chave fora do banco; ver src/perfil/cifra.ts
-  foto         bytea CHECK (octet_length(foto) <= 200000)     -- JPEG já reduzido no aparelho da pessoa
+  foto         bytea CHECK (octet_length(foto) <= 200000),    -- JPEG já reduzido no aparelho da pessoa
+  mudado_em    timestamptz NOT NULL DEFAULT now(),
+  conferido_em timestamptz                                    -- quando o RH validou; qualquer mudança apaga
 );
 
 -- Pedido da própria pessoa para trocar de e-mail. Vale por 10 minutos e 5 palpites.
@@ -245,7 +248,7 @@ CREATE TABLE registro_auditoria (
   acao        text NOT NULL CHECK (acao IN (
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
-                'colaborador.importacao', 'colaborador.desligado',
+                'colaborador.importacao', 'colaborador.desligado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
                 'oferta.alterada',
@@ -468,11 +471,11 @@ CREATE FUNCTION ctx_usuario() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER 
 $$;
 CREATE FUNCTION meu_perfil()
 RETURNS TABLE (nome text, email text, organizacao text, cnpj text, telefone text, cep text, rua text, numero text,
-               complemento text, bairro text, cidade text, uf text, cpf_cifrado bytea, foto bytea)
+               complemento text, bairro text, cidade text, uf text, cpf_cifrado bytea, foto bytea, conferido_em timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT u.nome, u.email, coalesce(e.nome, m.nome), CASE WHEN u.papel = 'rh' THEN e.cnpj END, coalesce(p.telefone, ''), coalesce(p.cep, ''), coalesce(p.rua, ''),
          coalesce(p.numero, ''), coalesce(p.complemento, ''), coalesce(p.bairro, ''), coalesce(p.cidade, ''),
-         coalesce(p.uf, ''), p.cpf_cifrado, p.foto
+         coalesce(p.uf, ''), p.cpf_cifrado, p.foto, p.conferido_em
     FROM usuario u LEFT JOIN empresa e ON e.id = u.empresa_id LEFT JOIN marca m ON m.id = u.marca_id
     LEFT JOIN perfil p ON p.usuario_id = u.id
    WHERE u.id = ctx_usuario()
@@ -498,6 +501,48 @@ LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
   INSERT INTO perfil (usuario_id, foto) SELECT id, p_foto FROM ctx_usuario() id WHERE id IS NOT NULL
   ON CONFLICT (usuario_id) DO UPDATE SET foto = p_foto
 $$;
+
+-- Quando a pessoa muda algo, o RH confere de novo.
+CREATE FUNCTION desfazer_conferencia() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.conferido_em := NULL;
+  NEW.mudado_em := clock_timestamp();
+  RETURN NEW;
+END $$;
+CREATE TRIGGER perfil_mudou BEFORE UPDATE ON perfil
+  FOR EACH ROW WHEN (NEW.conferido_em IS NOT DISTINCT FROM OLD.conferido_em) EXECUTE FUNCTION desfazer_conferencia();
+
+-- Os perfis que o RH pode ler: os da própria empresa, e só de quem aceitou a versão dos termos que avisa disso.
+-- Perfil vazio não aparece, para ficar igual ao de quem não aceitou ou nunca entrou.
+CREATE FUNCTION perfis_da_empresa(p_versao text)
+RETURNS TABLE (colaborador_id uuid, usuario_id uuid, nome text, telefone text, cep text, rua text, numero text,
+               complemento text, bairro text, cidade text, uf text, cpf_cifrado bytea, foto bytea,
+               mudado_em timestamptz, conferido_em timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT c.id, u.id, u.nome, p.telefone, p.cep, p.rua, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
+         p.cpf_cifrado, p.foto, p.mudado_em, p.conferido_em
+    FROM colaborador c JOIN usuario u ON u.id = c.usuario_id JOIN perfil p ON p.usuario_id = u.id
+   WHERE ctx_papel() = 'rh' AND c.empresa_id = ctx_empresa() AND c.situacao = 'ativo' AND c.termos_versao = p_versao
+     AND (concat(u.nome, p.telefone, p.cep, p.rua, p.numero, p.complemento, p.bairro, p.cidade, p.uf) <> ''
+          OR p.cpf_cifrado IS NOT NULL OR p.foto IS NOT NULL)
+$$;
+-- p_lido é o mudado_em que o RH tinha na tela: se a pessoa mudou algo depois, a conferência não vale.
+CREATE FUNCTION conferir_perfil(p_colaborador text, p_versao text, p_lido text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador uuid;
+BEGIN
+  UPDATE perfil p SET conferido_em = now()
+    FROM perfis_da_empresa(p_versao) v
+   WHERE v.usuario_id = p.usuario_id AND v.colaborador_id::text = p_colaborador
+     AND p.conferido_em IS NULL AND p.mudado_em::text = p_lido
+  RETURNING v.colaborador_id INTO v_colaborador;
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (ctx_empresa(), ctx_ator(), 'colaborador.perfil_conferido', v_colaborador);
+  RETURN true;
+END $$;
+REVOKE EXECUTE ON FUNCTION perfis_da_empresa(text), conferir_perfil(text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION perfis_da_empresa(text), conferir_perfil(text, text, text) TO vantae_app;
 
 -- A pessoa troca o próprio e-mail: precisa do código enviado ao atual e do enviado ao novo.
 CREATE FUNCTION pedir_minha_troca(p_email text, p_codigos bytea) RETURNS void
@@ -939,9 +984,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON jwks, "oauthResource", "oauthClient", "o
 
 -- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
 CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
-RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_aceitos boolean, marca_id uuid)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_versao text, marca_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT u.papel, u.empresa_id, c.id, c.situacao = 'ativo', u.marca_id
+  SELECT u.papel, u.empresa_id, c.id, c.termos_versao, u.marca_id
     FROM usuario u
     LEFT JOIN empresa e ON e.id = u.empresa_id
     LEFT JOIN marca m ON m.id = u.marca_id

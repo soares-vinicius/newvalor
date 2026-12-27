@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import { segredo } from "@/config/ambiente";
 
+export const ERRO_DO_CPF = "O CPF não é válido. Confira os 11 números.";
+
 function digito(base: string): number {
   const soma = [...base].reduce((total, numero, i) => total + Number(numero) * (base.length + 1 - i), 0);
   return ((soma * 10) % 11) % 10;
@@ -17,7 +19,9 @@ export function normalizarCpf(digitado: string): string | null {
   return cpf === `${base}${primeiro}${digito(`${base}${primeiro}`)}` ? cpf : null;
 }
 
-/** O CPF só sai daqui assim. A empresa entra na conta para que duas empresas não possam cruzar pessoas. */
+export const formatarCpf = (cpf: string): string => cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+
+/** No cadastro, o CPF só é gravado assim. A empresa entra na conta para que duas empresas não possam cruzar pessoas. */
 export function protegerCpf(cpf: string, empresaId: string): Buffer {
   return createHmac("sha256", segredo("CPF_SEGREDO")).update(`${empresaId}:${cpf}`).digest();
 }

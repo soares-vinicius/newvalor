@@ -1,11 +1,12 @@
 import type pg from "pg";
 import type { Contexto } from "@/acesso/contexto";
+import { VERSAO_DOS_TERMOS } from "@/termos/texto";
 
 type Linha = {
   papel: "colaborador" | "rh" | "admin" | "parceiro";
   empresa_id: string | null;
   colaborador_id: string | null;
-  termos_aceitos: boolean | null;
+  termos_versao: string | null;
   marca_id: string | null;
 };
 
@@ -23,7 +24,8 @@ export async function buscarContexto(banco: pg.Pool, usuarioId: string): Promise
       usuarioId,
       empresaId: linha.empresa_id,
       colaboradorId: linha.colaborador_id,
-      termosAceitos: linha.termos_aceitos === true,
+      // Texto novo pede aceite novo.
+      termosAceitos: linha.termos_versao === VERSAO_DOS_TERMOS,
     };
   }
   return null;
