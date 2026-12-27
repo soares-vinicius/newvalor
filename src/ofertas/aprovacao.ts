@@ -7,7 +7,7 @@ export type OfertaEmAnalise = OfertaNaLista & {
   marca: string;
   envio: number;
   /** Como está a promoção no ar, quando o pedido é de mudança. */
-  antes: ConteudoDaOferta | null;
+  antes: (ConteudoDaOferta & { id: string }) | null;
 };
 
 /** Fila da equipe, da mais antiga para a mais nova. Marca inativa e mudança em promoção encerrada ficam de fora. */

@@ -4,7 +4,15 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { Campos } from "@/app/campos";
 import type { Ficha } from "@/colaboradores/ficha";
 import { JanelaDeDesligar } from "../janela-de-desligar";
-import { desligarDaFicha, mudarEmail, validarCpf, validarPerfil, type EstadoDoCpf, type EstadoDoEmail } from "./acoes";
+import {
+  desligarDaFicha,
+  mudarEmail,
+  reativarDaFicha,
+  validarCpf,
+  validarPerfil,
+  type EstadoDoCpf,
+  type EstadoDoEmail,
+} from "./acoes";
 
 export function EmailDaPessoa({ ficha }: { ficha: Ficha }) {
   const [estado, enviar, enviando] = useActionState<EstadoDoEmail, FormData>(mudarEmail.bind(null, ficha.id), { email: "" });
@@ -80,16 +88,16 @@ export function Desligamento({ ficha }: { ficha: Ficha }) {
   const janela = useRef<HTMLDialogElement>(null);
   const mensagem = useRef<HTMLParagraphElement>(null);
 
-  const aoConfirmar = () =>
+  const mudarAcesso = (mudar: (id: string) => Promise<boolean>) =>
     iniciar(async () => {
       try {
-        await desligarDaFicha(ficha.id);
+        await mudar(ficha.id);
         setErro(undefined);
       } catch {
         setErro("Não foi possível concluir. Confira a internet e tente de novo.");
       }
       janela.current?.close();
-      // O botão que abriu a janela some; o foco vai para o resultado.
+      // O botão usado some; o foco vai para o resultado.
       mensagem.current?.focus();
     });
 
@@ -98,12 +106,19 @@ export function Desligamento({ ficha }: { ficha: Ficha }) {
       <p ref={mensagem} role="status" tabIndex={-1} className={erro ? "erro" : undefined}>
         {erro ?? (ficha.desligada ? "Esta pessoa foi desligada e não tem mais acesso." : "Esta pessoa tem acesso ao clube.")}
       </p>
-      {!ficha.desligada && (
+      {ficha.desligada ? (
+        <div className="formulario">
+          <p>Se a pessoa voltou à empresa, reative. Ela entra com o mesmo e-mail e aceita os termos de novo.</p>
+          <button className="botao" disabled={ocupado} onClick={() => mudarAcesso(reativarDaFicha)}>
+            {ocupado ? "Aguarde…" : "Reativar o acesso"}
+          </button>
+        </div>
+      ) : (
         <button className="botao-de-texto" onClick={() => janela.current?.showModal()}>
           Desligar esta pessoa
         </button>
       )}
-      <JanelaDeDesligar ref={janela} email={ficha.email} ocupado={ocupado} aoConfirmar={aoConfirmar} />
+      <JanelaDeDesligar ref={janela} email={ficha.email} ocupado={ocupado} aoConfirmar={() => mudarAcesso(desligarDaFicha)} />
     </>
   );
 }

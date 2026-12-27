@@ -252,7 +252,7 @@ CREATE TABLE registro_auditoria (
                 'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
-                'colaborador.importacao', 'colaborador.desligado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
+                'colaborador.importacao', 'colaborador.desligado', 'colaborador.reativado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
                 'oferta.alterada',
@@ -385,6 +385,7 @@ GRANT SELECT,
   ON oferta TO vantae_parceiro;
 GRANT SELECT, INSERT (oferta_id, loja_id, marca_id), DELETE ON oferta_loja TO vantae_parceiro;
 GRANT SELECT, INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_parceiro;
+GRANT INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_admin;  -- a equipe também edita a promoção
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
 GRANT SELECT (id, empresa_id, oferta_id, codigo, desconto_percent, situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
@@ -696,6 +697,18 @@ END $$;
 CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
   EXECUTE FUNCTION encerrar_acesso_do_desligado();
+
+-- Quem volta à empresa: o RH reativa, e a pessoa aceita os termos de novo ao entrar.
+CREATE FUNCTION registrar_reativacao() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.reativado', NEW.id);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER colaborador_reativado AFTER UPDATE OF situacao ON colaborador
+  FOR EACH ROW WHEN (OLD.situacao = 'desligado' AND NEW.situacao <> 'desligado')
+  EXECUTE FUNCTION registrar_reativacao();
 
 -- O Parceiro não aprova a própria promoção. A que já foi aprovada ele só pausa e retoma: para mudar o resto,
 -- grava uma edição, que é outra linha. O que está em análise muda com um novo envio, para a equipe não aprovar sem ler.

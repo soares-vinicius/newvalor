@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirPapel } from "@/acesso/exigir";
 import { ERRO_DO_CPF } from "@/colaboradores/cpf";
-import { desligarColaborador } from "@/colaboradores/desligar";
+import { desligarColaborador, reativarColaborador } from "@/colaboradores/desligar";
 import { conferirCpf, corrigirCpf } from "@/colaboradores/ficha";
 import { corrigirEmail } from "@/colaboradores/importar";
 import { campo } from "@/comum/formulario";
@@ -71,4 +71,10 @@ export async function desligarDaFicha(id: string): Promise<boolean> {
   const desligou = await desligarColaborador(await exigirPapel("rh"), String(id));
   revalidatePath("/rh/colaboradores/[id]", "page");
   return desligou;
+}
+
+export async function reativarDaFicha(id: string): Promise<boolean> {
+  const reativou = await reativarColaborador(await exigirPapel("rh"), String(id));
+  revalidatePath("/rh/colaboradores/[id]", "page");
+  return reativou;
 }

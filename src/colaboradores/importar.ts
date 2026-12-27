@@ -23,7 +23,7 @@ type Funcao = "conferir_colaboradores" | "importar_colaboradores";
 const ERRO_DO_EMAIL = "Confira o e-mail. Exemplo: nome@empresa.com.br";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
-  desligada: "Esta pessoa foi desligada e continua sem acesso.",
+  desligada: "Esta pessoa foi desligada. Se ela voltou, reative o acesso na ficha dela.",
   // Não diz onde o e-mail está em uso: pode ser em outra empresa.
   email_em_uso: "Este e-mail não pode ser usado. Peça outro à pessoa.",
 };

@@ -89,6 +89,19 @@ test("a equipe edita marca e loja, e encerra uma promoção", async ({ page, bro
   await page.getByRole("link", { name: "Ver todas as promoções" }).click();
   const item = page.getByRole("listitem").filter({ hasText: titulo });
   await expect(item.getByText("No ar")).toBeVisible();
+
+  await item.getByRole("link", { name: `Editar: ${titulo}` }).click();
+  await expect(page.getByText("A mudança vale assim que você salvar.")).toBeVisible();
+  await page.getByLabel("Desconto em %").fill("0");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Use um número inteiro de 1 a 100.")).toBeVisible();
+  await expect(page.getByLabel("Desconto em %")).toBeFocused();
+  await page.getByLabel("Desconto em %").fill("35");
+  await semRolagemLateral(page);
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(item.getByText("Outros, 35% de desconto")).toBeVisible();
+  await expect(item.getByText("No ar")).toBeVisible();
+
   await item.getByRole("button", { name: "Pausar" }).click();
   await expect(item.getByText("Pausada", { exact: true })).toBeVisible();
   await item.getByRole("button", { name: "Encerrar" }).click();
@@ -137,7 +150,7 @@ test("a equipe edita e suspende uma empresa, e o RH perde o acesso", async ({ pa
 
 test("só a equipe abre as páginas de Admin", async ({ page }) => {
   await entrar(page, "parceiro@cantina.example");
-  for (const alheia of ["/admin/equipe", "/admin/promocoes/todas", "/admin/empresas/x", "/admin/marcas/x", "/admin/marcas/x/lojas/y"]) {
+  for (const alheia of ["/admin/equipe", "/admin/promocoes/todas", "/admin/promocoes/x", "/admin/empresas/x", "/admin/marcas/x", "/admin/marcas/x/lojas/y"]) {
     expect((await page.goto(alheia))?.status(), alheia).toBe(404);
   }
 });

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import type { ContextoAdmin } from "../../src/acesso/contexto";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { buscarParaEditar, editarEmpresa, mudarSituacaoDaEmpresa } from "../../src/empresas/editar-empresa";
@@ -12,7 +12,8 @@ import { darAcesso, listarEquipe, retirarAcesso } from "../../src/equipe/equipe"
 import { editarLoja, listarLojasDaMarca } from "../../src/lojas/equipe";
 import { buscarParaEditar as buscarMarca, editarMarca } from "../../src/marcas/marcas";
 import { listarTodas, mudarOferta } from "../../src/ofertas/equipe";
-import { retomarOferta } from "../../src/ofertas/ofertas";
+import { listarEmAnalise } from "../../src/ofertas/aprovacao";
+import { buscarParaEditar as buscarOferta, buscarVersao, editarOferta, retomarOferta } from "../../src/ofertas/ofertas";
 import { ADMIN, apagarDados, AURORA, criarDados, MARCA, OFERTA, PARCEIRO, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -211,6 +212,74 @@ it("a mudança que espera aprovação não aparece como outra promoção", async
     SELECT marca_id, 'Título pedido', categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, id
       FROM oferta WHERE id = '${OFERTA}'`);
   expect((await listarTodas(ADMIN)).map(({ id }) => id)).toEqual([OFERTA]);
+});
+
+describe("a equipe edita o conteúdo da promoção", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const abrir = async () => ({ ...(await buscarOferta(ADMIN, OFERTA))!, versao: (await buscarVersao(ADMIN, OFERTA))! });
+  const noAr = async () =>
+    (await dono.query("SELECT titulo, desconto_percent AS desconto, situacao, emitidos FROM oferta WHERE edicao_de IS NULL")).rows;
+  beforeEach(async () => {
+    await dono.query(`INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) VALUES ('${OFERTA}', '${LOJA}', '${MARCA}');
+      UPDATE oferta SET emitidos = 2; DELETE FROM registro_auditoria`);
+  });
+
+  it("na promoção do ar, a mudança vale na hora e o cupom gerado mantém o desconto", async () => {
+    const { campos, lojas, versao } = await abrir();
+    const novos = { ...campos, titulo: "25% na compra", desconto: "25", descricao: "Texto da equipe" };
+    expect(await editarOferta(ADMIN, OFERTA, novos, lojas, JPEG, versao)).toEqual({ ok: true });
+    expect(await noAr()).toEqual([{ titulo: "25% na compra", desconto: 25, situacao: "publicada", emitidos: 2 }]);
+    expect(await listarEmAnalise(ADMIN)).toEqual([]);
+    expect((await dono.query("SELECT DISTINCT desconto_percent AS desconto FROM cupom")).rows).toEqual([{ desconto: 10 }]);
+    expect((await dono.query("SELECT marca_id FROM imagem_da_oferta")).rows).toEqual([{ marca_id: MARCA }]);
+    expect((await acoes()).at(-1)).toEqual({ ator: `admin:${ADMIN.usuarioId}`, acao: "oferta.alterada" });
+  });
+
+  it("aplica a mudança que o Parceiro pediu, com os ajustes da equipe", async () => {
+    const { campos, lojas } = await abrir();
+    await editarOferta(PARCEIRO, OFERTA, { ...campos, titulo: "Pedido", desconto: "30" }, lojas);
+    const pedido = await abrir();
+    expect(pedido).toMatchObject({ pendente: true, campos: { titulo: "Pedido", desconto: "30" } });
+    const ajustado = { ...pedido.campos, titulo: "Ajustado" };
+    expect(await editarOferta(ADMIN, OFERTA, ajustado, pedido.lojas, "manter", pedido.versao)).toEqual({ ok: true });
+    expect(await noAr()).toMatchObject([{ titulo: "Ajustado", desconto: 30 }]);
+    expect((await dono.query("SELECT count(*)::int AS n FROM oferta")).rows).toEqual([{ n: 1 }]);
+  });
+
+  it("não apaga o que outra pessoa mudou depois que a equipe abriu a tela", async () => {
+    const { campos, lojas, versao } = await abrir();
+    await editarOferta(PARCEIRO, OFERTA, { ...campos, titulo: "Pedido" }, lojas);
+    const salvar = (lida?: string) => editarOferta(ADMIN, OFERTA, { ...campos, titulo: "Antigo" }, lojas, "manter", lida);
+    expect(await salvar(versao)).toEqual({ ok: false, indisponivel: true });
+    expect(await salvar()).toEqual({ ok: false, indisponivel: true });
+    expect(await abrir()).toMatchObject({ campos: { titulo: "Pedido" } });
+  });
+
+  it("um cupom gerado com a tela aberta não atrapalha", async () => {
+    const { campos, lojas, versao } = await abrir();
+    await dono.query("UPDATE oferta SET emitidos = emitidos + 1");
+    expect(await editarOferta(ADMIN, OFERTA, campos, lojas, "manter", versao)).toEqual({ ok: true });
+  });
+
+  it("a que espera aprovação muda e continua na fila; a encerrada não se edita", async () => {
+    await dono.query("DELETE FROM cupom; UPDATE oferta SET situacao = 'em_analise'; DELETE FROM registro_auditoria");
+    const { campos, lojas, versao } = await abrir();
+    expect(await editarOferta(ADMIN, OFERTA, { ...campos, titulo: "Revisado" }, lojas, "manter", versao)).toEqual({ ok: true });
+    expect(await noAr()).toMatchObject([{ titulo: "Revisado", situacao: "em_analise" }]);
+    expect(await feitas()).toEqual(["oferta.alterada"]);
+    await dono.query("UPDATE oferta SET situacao = 'encerrada'");
+    expect(await buscarOferta(ADMIN, OFERTA)).toBeNull();
+    const versaoFinal = (await buscarVersao(ADMIN, OFERTA))!;
+    expect(await editarOferta(ADMIN, OFERTA, campos, lojas, "manter", versaoFinal)).toEqual({ ok: false, indisponivel: true });
+  });
+
+  it("recusa loja de outra marca", async () => {
+    const { campos, versao } = await abrir();
+    const outra = "cccccccc-0000-4000-8000-000000000009";
+    await dono.query(`INSERT INTO marca (id, nome) VALUES ('${outra}', 'Outra');
+      INSERT INTO loja (id, marca_id, nome, cidade, codigo_hash) VALUES ('${outra}', '${outra}', 'Alheia', 'Santos', 'y')`);
+    expect(await editarOferta(ADMIN, OFERTA, campos, [outra], "manter", versao)).toEqual({ ok: false, erros: { lojas: "invalido" } });
+  });
 });
 
 it.each([RH_AURORA, PESSOA_AURORA, PARCEIRO])("o banco impede $papel de fazer o que é da equipe", async (contexto) => {

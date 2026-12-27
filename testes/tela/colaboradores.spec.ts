@@ -257,7 +257,7 @@ test("o RH valida o CPF e o perfil que a pessoa preencheu", async ({ page, brows
   await expect(gil.getByText("Ele validou seus dados em")).toBeVisible();
 });
 
-test("na ficha, o RH pede e cancela a troca de e-mail e desliga a pessoa", async ({ page }) => {
+test("na ficha, o RH pede e cancela a troca de e-mail, desliga a pessoa e reativa o acesso", async ({ page }) => {
   const marca = Date.now();
   const email = `ivo-${marca}@aurora.example`;
   await entrar(page, "rh@aurora.example");
@@ -284,6 +284,14 @@ test("na ficha, o RH pede e cancela a troca de e-mail e desliga a pessoa", async
   await page.getByRole("button", { name: "Desligar e bloquear" }).click();
   await expect(page.getByText("Esta pessoa foi desligada e não tem mais acesso.")).toBeFocused();
   await expect(page.getByLabel("CPF do documento")).toHaveCount(0);
+  await semRolagemLateral(page);
+
+  await page.getByRole("button", { name: "Reativar o acesso" }).press("Enter");
+  await expect(page.getByText("Esta pessoa tem acesso ao clube.")).toBeFocused();
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  await entrar(page, email);
+  await expect(page.getByRole("button", { name: "Aceitar e ativar minha conta" })).toBeVisible();
 });
 
 test("o RH vê o CNPJ da empresa e quem entra como RH", async ({ page }) => {

@@ -44,6 +44,9 @@ export default async function PaginaDeAprovacao() {
                 </div>
               )}
               <ResumoDaPromocao oferta={oferta} />
+              <Link href={`/admin/promocoes/${oferta.antes?.id ?? oferta.id}`} className={`link ${daEquipe.editar}`} aria-label={`Editar: ${oferta.titulo}`}>
+                Editar
+              </Link>
               <Decisao ofertaId={oferta.id} envio={oferta.envio} titulo={oferta.titulo} vencida={oferta.vencida} />
             </li>
           ))}
