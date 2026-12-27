@@ -79,7 +79,7 @@ const COM_FILTRO = `${VALIDAS}
          SELECT 1 FROM unnest($4::text[]) palavra
           WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria, o.descricao, array_to_string(o.etiquetas, ' '))")}, palavra) = 0)`;
 
-/** Posição da cidade pedida mais próxima. Sem filtro de lugar, é igual para todas. */
+/** Posição da cidade pedida mais próxima. Percorre as lojas de cada promoção: use só quando houver "perto". */
 const MAIS_PERTO = `(
   SELECT min(p.posicao) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
     JOIN unnest($2::text[]) WITH ORDINALITY p (cidade, posicao) ON lower(p.cidade) = lower(l.cidade)
@@ -118,11 +118,16 @@ export async function buscarOfertas(
     ...(ordem && { ordem }),
   };
 
+  const ordenacao = ordem ? ORDENACAO[ordem] : perto.length > 0 ? `${MAIS_PERTO}, ${ORDENACAO.novas}` : ORDENACAO.novas;
+
   return comContexto(contexto, async (banco) => {
     const total = await contar(banco, filtro);
     const { rows: ofertas } = await banco.query<OfertaNoCatalogo>(
-      `SELECT ${COLUNAS} ${COM_FILTRO}
-        ORDER BY ${ordem ? ORDENACAO[ordem] : `${MAIS_PERTO}, ${ORDENACAO.novas}`}, o.id LIMIT $5 OFFSET $6`,
+      // Escolhe a página antes de montar os cartões: assim o banco não monta os das páginas puladas.
+      `SELECT ${COLUNAS}
+         FROM (SELECT o.id, row_number() OVER (ORDER BY ${ordenacao}, o.id) AS posicao ${COM_FILTRO}
+                ORDER BY posicao LIMIT $5 OFFSET $6) pagina
+         JOIN oferta o ON o.id = pagina.id JOIN marca m ON m.id = o.marca_id ORDER BY pagina.posicao`,
       [...parametros(filtro), limite, deslocamento],
     );
     const { rows: cidades } = await banco.query<{ cidade: string }>(
