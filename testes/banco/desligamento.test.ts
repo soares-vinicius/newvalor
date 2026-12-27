@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import type { ContextoRh } from "../../src/acesso/contexto";
 import { encerrarBanco } from "../../src/banco/conexao";
 import { desligarColaborador } from "../../src/colaboradores/desligar";
-import { listarColaboradores, PESSOAS_POR_LISTA } from "../../src/colaboradores/listar";
+import { listarColaboradores, PESSOAS_POR_LISTA, type Situacao } from "../../src/colaboradores/listar";
 import { apagarDados, AURORA, BRISA, criarDados } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -66,24 +66,43 @@ it.each([
 
 it("a lista traz só a própria empresa, busca por parte do e-mail e não revela quem ativou a conta", async () => {
   expect(await listarColaboradores(RH)).toEqual({
-    busca: "",
+    filtro: { busca: "", situacao: "todas", pagina: 1 },
     total: 1,
-    pessoas: [{ id: AURORA.colaborador, email: "pessoa@aurora.example", desligada: false }],
+    paginas: 1,
+    pessoas: [{ id: AURORA.colaborador, email: "pessoa@aurora.example", nome: "", desligada: false, emailAConfirmar: true, perfilAConferir: false }],
   });
-  expect((await listarColaboradores(RH, " PESSOA@ ")).total).toBe(1);
-  expect((await listarColaboradores(RH, "pessoa@\0")).total).toBe(1);
-  for (const busca of ["brisa", "%", "_"]) expect((await listarColaboradores(RH, busca)).total).toBe(0);
+  expect((await listarColaboradores(RH, { busca: " PESSOA@ " })).total).toBe(1);
+  expect((await listarColaboradores(RH, { busca: "pessoa@\0" })).total).toBe(1);
+  for (const busca of ["brisa", "%", "_"]) expect((await listarColaboradores(RH, { busca })).total).toBe(0);
 });
 
-it("a lista grande é cortada, informa o total e deixa os desligados no fim", async () => {
+it("a lista grande mostra todas as pessoas, em páginas, com os desligados no fim", async () => {
   await dono.query(
     `INSERT INTO colaborador (empresa_id, email, cpf_hmac)
      SELECT $1, 'p' || lpad(n::text, 3, '0') || '@aurora.example', int4send(n) FROM generate_series(1, 60) n`,
     [AURORA.empresa],
   );
   await dono.query("UPDATE colaborador SET situacao = 'desligado' WHERE email = 'p001@aurora.example'");
-  const lista = await listarColaboradores(RH);
-  expect(lista.total).toBe(61);
-  expect(lista.pessoas).toHaveLength(PESSOAS_POR_LISTA);
-  expect(lista.pessoas.some(({ desligada }) => desligada)).toBe(false);
+  const primeira = await listarColaboradores(RH);
+  expect(primeira).toMatchObject({ total: 61, paginas: 2 });
+  expect(primeira.pessoas).toHaveLength(PESSOAS_POR_LISTA);
+  const segunda = await listarColaboradores(RH, { pagina: 2 });
+  expect(segunda.pessoas).toHaveLength(11);
+  expect(segunda.pessoas.at(-1)).toMatchObject({ email: "p001@aurora.example", desligada: true });
+  expect(new Set([...primeira.pessoas, ...segunda.pessoas].map(({ id }) => id)).size).toBe(61);
+  expect((await listarColaboradores(RH, { pagina: 99 })).filtro.pagina).toBe(2);
+  expect((await listarColaboradores(RH, { pagina: -1 })).filtro.pagina).toBe(1);
+});
+
+it("o filtro separa quem tem acesso, quem foi desligado e quem tem e-mail a confirmar", async () => {
+  await dono.query(
+    `INSERT INTO colaborador (empresa_id, email, cpf_hmac, situacao)
+     VALUES ($1, 'fora@aurora.example', '\\x02', 'desligado'), ($1, 'dentro@aurora.example', '\\x03', 'convidado')`,
+    [AURORA.empresa],
+  );
+  const emails = async (situacao: Situacao) => (await listarColaboradores(RH, { situacao })).pessoas.map(({ email }) => email);
+  expect(await emails("com_acesso")).toEqual(["dentro@aurora.example", "pessoa@aurora.example"]);
+  expect(await emails("desligadas")).toEqual(["fora@aurora.example"]);
+  expect(await emails("email_a_confirmar")).toEqual(["pessoa@aurora.example"]);
+  expect(await emails("toString" as Situacao)).toHaveLength(3);
 });

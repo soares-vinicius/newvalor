@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { entrar, semRolagemLateral } from "./apoio";
 
 const PERFIS = [
-  { email: "ana@aurora.example", paginas: ["Promoções", "Meus cupons", "Assistente de IA"] },
+  { email: "ana@aurora.example", paginas: ["Promoções", "Favoritos", "Meus cupons", "Assistente de IA"] },
   { email: "rh@aurora.example", paginas: ["Promoções", "Colaboradores", "Painel", "Assistente de IA"] },
   { email: "parceiro@cantina.example", paginas: ["Lojas", "Promoções"] },
-  { email: "admin@vantae.example", paginas: ["Empresas", "Marcas", "Promoções"] },
+  { email: "admin@vantae.example", paginas: ["Empresas", "Marcas", "Promoções", "Equipe"] },
 ];
 
 const menu = (page: Page) => page.getByRole("navigation", { name: "Menu" });

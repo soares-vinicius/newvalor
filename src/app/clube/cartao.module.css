@@ -33,6 +33,17 @@
   left: 0.75rem;
 }
 
+.situacao {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  border-radius: 1rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--verde);
+  color: #fff;
+  font-size: 0.875rem;
+}
+
 .texto {
   display: flex;
   flex: 1;
@@ -81,6 +92,14 @@
 
 .texto > :nth-last-child(2) {
   margin-bottom: 0.75rem;
+}
+
+/* Fica acima da área de toque do cartão. */
+.cartao > form {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
 }
 
 .abrir {

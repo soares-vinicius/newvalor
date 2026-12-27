@@ -3,13 +3,16 @@ import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { listarColaboradores } from "@/colaboradores/listar";
+import { formatarCnpj } from "@/empresas/cnpj";
+import { buscarMinhaEmpresa } from "@/empresas/minha-empresa";
 import estilos from "./colaboradores.module.css";
 import { ListaDePessoas } from "./lista";
 
 export const metadata: Metadata = { title: "Colaboradores" };
 
 export default async function PaginaDeColaboradores() {
-  const lista = await listarColaboradores(await exigirPapel("rh"));
+  const contexto = await exigirPapel("rh");
+  const [lista, empresa] = await Promise.all([listarColaboradores(contexto), buscarMinhaEmpresa(contexto)]);
   return (
     <Moldura papel="rh" atual="colaboradores">
       <div className={estilos.topo}>
@@ -21,6 +24,12 @@ export default async function PaginaDeColaboradores() {
           Importar colaboradores
         </Link>
       </div>
+      <p className={estilos.empresa}>
+        {empresa.nome}, CNPJ {formatarCnpj(empresa.cnpj)}.{" "}
+        <Link href="/rh/empresa" className="link">
+          Dados da empresa
+        </Link>
+      </p>
       <ListaDePessoas inicial={lista} />
     </Moldura>
   );

@@ -15,7 +15,7 @@ export async function buscarAceite(contexto: ContextoColaborador): Promise<Aceit
 }
 
 /**
- * Ativa a conta e grava quando e qual texto a pessoa aceitou. Repetir não muda o primeiro aceite.
+ * Ativa a conta e grava quando e qual texto a pessoa aceitou. Repetir a mesma versão não muda a data.
  * Devolve false se a versão lida não é a atual: a pessoa precisa ler o texto novo.
  */
 export async function aceitarTermos(contexto: ContextoColaborador, versaoLida: string): Promise<boolean> {
@@ -23,7 +23,7 @@ export async function aceitarTermos(contexto: ContextoColaborador, versaoLida: s
   await comContexto(contexto, (banco) =>
     banco.query(
       `UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = now(), termos_versao = $1
-        WHERE empresa_id = ctx_empresa() AND id = ctx_colaborador() AND situacao = 'convidado'`,
+        WHERE empresa_id = ctx_empresa() AND id = ctx_colaborador() AND situacao <> 'desligado' AND termos_versao IS DISTINCT FROM $1`,
       [versaoLida],
     ),
   );

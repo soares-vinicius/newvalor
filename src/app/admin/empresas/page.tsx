@@ -3,7 +3,7 @@ import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { formatarCnpj } from "@/empresas/cnpj";
 import { listarEmpresas } from "@/empresas/listar-empresas";
-import { BotaoDeConvite, FormularioDeEmpresa } from "./formulario";
+import { AcoesDaEmpresa, FormularioDeEmpresa } from "./formulario";
 
 export const metadata: Metadata = { title: "Empresas" };
 
@@ -23,13 +23,19 @@ export default async function PaginaDeEmpresas() {
             {empresas.map((empresa) => (
               <li key={empresa.id} className="cartao">
                 <h3>{empresa.nome}</h3>
+                <p>
+                  <span className={empresa.ativa ? "etiqueta etiqueta-ativa" : "etiqueta"}>
+                    {empresa.ativa ? "Ativa" : "Suspensa"}
+                  </span>
+                </p>
                 <p>CNPJ {formatarCnpj(empresa.cnpj)}</p>
-                {empresa.emailDoRh && (
-                  <>
-                    <p>RH: {empresa.emailDoRh}</p>
-                    <BotaoDeConvite empresaId={empresa.id} nome={empresa.nome} />
-                  </>
-                )}
+                {empresa.emailDoRh && <p>RH: {empresa.emailDoRh}</p>}
+                <AcoesDaEmpresa
+                  empresaId={empresa.id}
+                  nome={empresa.nome}
+                  ativa={empresa.ativa}
+                  temRh={!!empresa.emailDoRh}
+                />
               </li>
             ))}
           </ul>

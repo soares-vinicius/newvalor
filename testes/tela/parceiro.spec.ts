@@ -8,6 +8,7 @@ test("a equipe convida o Parceiro, ele cadastra uma loja, e inativar a marca cor
   await page.getByRole("link", { name: "Marcas" }).click();
 
   await page.getByLabel("Nome da marca").fill("cantina exemplo");
+  await page.getByLabel("CNPJ").fill("11.222.333/0001-81");
   await page.getByLabel("E-mail do Parceiro").fill("sem-arroba");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Confira o e-mail.")).toBeVisible();

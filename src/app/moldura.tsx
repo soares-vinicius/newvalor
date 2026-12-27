@@ -13,7 +13,12 @@ const ASSISTENTE: Pagina = { icone: "assistente", endereco: "/assistente", rotul
 
 /** No máximo quatro por perfil: é o que cabe na barra do celular. */
 const PAGINAS: Record<Papel, Pagina[]> = {
-  colaborador: [PROMOCOES, { icone: "cupons", endereco: "/clube/cupons", rotulo: "Meus cupons" }, ASSISTENTE],
+  colaborador: [
+    PROMOCOES,
+    { icone: "favoritos", endereco: "/clube/favoritos", rotulo: "Favoritos" },
+    { icone: "cupons", endereco: "/clube/cupons", rotulo: "Meus cupons" },
+    ASSISTENTE,
+  ],
   rh: [
     PROMOCOES,
     { icone: "colaboradores", endereco: "/rh/colaboradores", rotulo: "Colaboradores" },
@@ -28,6 +33,7 @@ const PAGINAS: Record<Papel, Pagina[]> = {
     { icone: "empresas", endereco: "/admin/empresas", rotulo: "Empresas" },
     { icone: "marcas", endereco: "/admin/marcas", rotulo: "Marcas" },
     { icone: "promocoes", endereco: "/admin/promocoes", rotulo: "Promoções" },
+    { icone: "equipe", endereco: "/admin/equipe", rotulo: "Equipe" },
   ],
 };
 
@@ -56,9 +62,17 @@ export function Moldura({ papel, atual, estreita, children }: Props) {
             ))}
           </nav>
         )}
-        <form action={sair}>
-          <button className={estilos.sair}>Sair</button>
-        </form>
+        <div className={estilos.conta}>
+          {papel && (
+            <Link href="/perfil" className={estilos.perfil} aria-current={atual === "perfil" ? "page" : undefined}>
+              <Icone nome="perfil" tamanho={22} />
+              Meu perfil
+            </Link>
+          )}
+          <form action={sair}>
+            <button className={estilos.sair}>Sair</button>
+          </form>
+        </div>
       </header>
       <main className={estreita ? `${estilos.conteudo} ${estilos.estreita}` : estilos.conteudo}>{children}</main>
     </div>

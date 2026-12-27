@@ -2,7 +2,8 @@ import type { ContextoRh } from "@/acesso/contexto";
 import { registrarImportacao } from "@/auditoria/registrar";
 import { comContexto } from "@/banco/conexao";
 import { normalizarEmail } from "@/comum/email";
-import { normalizarCpf, protegerCpf } from "./cpf";
+import { semNulo } from "@/comum/texto";
+import { ERRO_DO_CPF, normalizarCpf, protegerCpf } from "./cpf";
 import { lerPlanilha, type LinhaComErro } from "./ler-planilha";
 import { avisarTrocas } from "./troca-de-email";
 
@@ -18,6 +19,8 @@ export type ResultadoDaImportacao = { ok: true; resumo: Resumo } | { ok: false; 
 
 type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso" | "a_confirmar";
 type Funcao = "conferir_colaboradores" | "importar_colaboradores";
+
+const ERRO_DO_EMAIL = "Confira o e-mail. Exemplo: nome@empresa.com.br";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
   desligada: "Esta pessoa foi desligada e continua sem acesso.",
@@ -37,7 +40,7 @@ async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao
   const planilha = lerPlanilha(bytes);
   if (!planilha.ok) return planilha;
   const { validas } = planilha;
-  const situacoes = await aplicar(contexto, validas, funcao);
+  const situacoes = await aplicar(contexto, validas.map(protegida(contexto)), funcao);
   if (!situacoes) {
     return { ok: false, motivo: "A lista mudou durante a gravação, e nada foi salvo. Confira o arquivo de novo." };
   }
@@ -73,25 +76,52 @@ export async function cadastrarColaborador(contexto: ContextoRh, dados: DadosDaP
     return {
       ok: false,
       erros: {
-        ...(!email && { email: "Confira o e-mail. Exemplo: nome@empresa.com.br" }),
-        ...(!cpf && { cpf: "O CPF não é válido. Confira os 11 números." }),
+        ...(!email && { email: ERRO_DO_EMAIL }),
+        ...(!cpf && { cpf: ERRO_DO_CPF }),
       },
     };
   }
-  const situacao = (await aplicar(contexto, [{ email, cpf }], "importar_colaboradores"))?.[0];
+  const situacao = (await aplicar(contexto, [{ email, cpf }].map(protegida(contexto)), "importar_colaboradores"))?.[0];
   if (!situacao || situacao === "email_em_uso") return { ok: false, erros: { email: RECUSAS.email_em_uso } };
   if (situacao === "desligada") return { ok: false, erros: { cpf: RECUSAS.desligada } };
   return { ok: true, situacao };
 }
 
+/**
+ * Corrige o e-mail de quem já está na lista, sem pedir o CPF de novo. Valem as regras da planilha: quem já tem acesso
+ * precisa confirmar. Informar o e-mail atual cancela o pedido que estiver aberto. Null: a pessoa não é desta empresa.
+ */
+export async function corrigirEmail(
+  contexto: ContextoRh,
+  id: string,
+  digitado: string,
+): Promise<{ ok: true; situacao: "atualizada" | "a_confirmar" | "igual" } | { ok: false; erro: string } | null> {
+  const email = normalizarEmail(digitado);
+  if (!email) return { ok: false, erro: ERRO_DO_EMAIL };
+  const { rows } = await comContexto(contexto, (banco) =>
+    banco.query<{ cpf: Buffer }>("SELECT cpf_hmac AS cpf FROM colaborador WHERE empresa_id = ctx_empresa() AND id::text = $1", [
+      semNulo(id),
+    ]),
+  );
+  if (!rows[0]) return null;
+  const situacao = (await aplicar(contexto, [{ email, cpf: rows[0].cpf }], "importar_colaboradores"))?.[0];
+  if (situacao === "atualizada" || situacao === "a_confirmar" || situacao === "igual") return { ok: true, situacao };
+  return { ok: false, erro: RECUSAS[situacao ?? "email_em_uso"] ?? RECUSAS.email_em_uso! };
+}
+
+type PessoaProtegida = { email: string; cpf: Buffer };
+const protegida =
+  (contexto: ContextoRh) =>
+  ({ email, cpf }: DadosDaPessoa): PessoaProtegida => ({ email, cpf: protegerCpf(cpf, contexto.empresaId) });
+
 /** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails, e nada foi salvo. */
-async function aplicar(contexto: ContextoRh, pessoas: DadosDaPessoa[], funcao: Funcao): Promise<Situacao[] | null> {
+async function aplicar(contexto: ContextoRh, pessoas: PessoaProtegida[], funcao: Funcao): Promise<Situacao[] | null> {
   let situacoes: Situacao[];
   try {
     situacoes = await comContexto(contexto, async (banco) => {
       const { rows } = await banco.query<{ situacao: Situacao }>(`SELECT * FROM ${funcao}($1, $2) ORDER BY posicao`, [
         pessoas.map(({ email }) => email),
-        pessoas.map(({ cpf }) => protegerCpf(cpf, contexto.empresaId)),
+        pessoas.map(({ cpf }) => cpf),
       ]);
       const situacoes = rows.map(({ situacao }) => situacao);
       if (funcao === "importar_colaboradores") {

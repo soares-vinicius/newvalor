@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { ResumoDaPromocao } from "@/app/resumo-da-promocao";
 import { listarEmAnalise } from "@/ofertas/aprovacao";
 import { listarMudancas } from "@/ofertas/mudancas";
+import daEquipe from "../admin.module.css";
 import { Decisao } from "./decisao";
 import { Fila } from "./fila";
 import estilos from "./promocoes.module.css";
@@ -15,6 +17,11 @@ export default async function PaginaDeAprovacao() {
   return (
     <Moldura papel="admin" atual="promocoes" estreita>
       <h1>Promoções para aprovar</h1>
+      <p>
+        <Link href="/admin/promocoes/todas" className={`link ${daEquipe.editar}`}>
+          Ver todas as promoções
+        </Link>
+      </p>
       <Fila>
         {ofertas.length === 0 && <p>Nenhuma promoção esperando.</p>}
         <ul className="cartoes">

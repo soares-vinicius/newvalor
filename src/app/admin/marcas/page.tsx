@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
+import { formatarCnpj } from "@/empresas/cnpj";
 import { listarMarcas } from "@/marcas/marcas";
 import { AcoesDaMarca, FormularioDeMarca } from "./formulario";
 
@@ -19,13 +20,14 @@ export default async function PaginaDeMarcas() {
           <h2>Marcas cadastradas</h2>
           {marcas.length === 0 && <p>Nenhuma marca ainda.</p>}
           <ul className="cartoes">
-            {marcas.map(({ id, nome, ativa, emailDoParceiro, lojas }) => (
+            {marcas.map(({ id, nome, cnpj, ativa, emailDoParceiro, lojas }) => (
               <li key={id} className="cartao">
                 <h3>{nome}</h3>
                 <p>
                   <span className={ativa ? "etiqueta etiqueta-ativa" : "etiqueta"}>{ativa ? "Ativa" : "Inativa"}</span>{" "}
                   {lojas === 1 ? "1 loja" : `${lojas} lojas`}
                 </p>
+                <p>{cnpj ? `CNPJ ${formatarCnpj(cnpj)}` : "CNPJ ainda não informado"}</p>
                 {emailDoParceiro && <p>Parceiro: {emailDoParceiro}</p>}
                 <AcoesDaMarca marcaId={id} nome={nome} ativa={ativa} />
               </li>

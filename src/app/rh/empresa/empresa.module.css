@@ -1,0 +1,38 @@
+.quadro {
+  margin: 1rem 0;
+}
+
+.quadro h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+}
+
+.numeros {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.numeros > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.numeros dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.emails {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nota {
+  margin-bottom: 1rem;
+  color: var(--texto-suave);
+}

@@ -52,12 +52,12 @@ const acoes = async () => (await dono.query("SELECT ator, acao FROM registro_aud
 const usuarioDe = async (email: string) => (await dono.query("SELECT id FROM usuario WHERE email = $1", [email])).rows[0].id;
 
 it("a equipe cadastra a marca, e o Parceiro convidado entra preso a ela", async () => {
-  expect(await cadastrarMarca(ADMIN, { nome: "  Cantina   Exemplo ", emailDoParceiro: "Dono@cantina.example" })).toEqual({
+  expect(await cadastrarMarca(ADMIN, { nome: "  Cantina   Exemplo ", cnpj: "11.222.333/0001-81", emailDoParceiro: "Dono@cantina.example" })).toEqual({
     ok: true,
     conviteEnviado: true,
   });
   const marca = (await listarMarcas(ADMIN)).find(({ nome }) => nome === "Cantina Exemplo")!;
-  expect(marca).toMatchObject({ ativa: true, emailDoParceiro: "dono@cantina.example", lojas: 0 });
+  expect(marca).toMatchObject({ cnpj: "11222333000181", ativa: true, emailDoParceiro: "dono@cantina.example", lojas: 0 });
   expect(await caixa()).toContain("http://localhost:3000/entrar");
   expect(await acoes()).toEqual([{ ator: `admin:${ADMIN.usuarioId}`, acao: "marca.cadastrada" }]);
 
@@ -66,9 +66,9 @@ it("a equipe cadastra a marca, e o Parceiro convidado entra preso a ela", async 
 });
 
 it("recusa nome e e-mail inválidos ou repetidos, sem deixar marca pela metade", async () => {
-  const erros = async (nome: string, emailDoParceiro: string) =>
-    (await cadastrarMarca(ADMIN, { nome, emailDoParceiro })) as { erros?: unknown };
-  expect((await erros(" ", "x")).erros).toEqual({ nome: "invalido", emailDoParceiro: "invalido" });
+  const erros = async (nome: string, emailDoParceiro: string, cnpj = "11.222.333/0001-81") =>
+    (await cadastrarMarca(ADMIN, { nome, cnpj, emailDoParceiro })) as { erros?: unknown };
+  expect((await erros(" ", "x", "11.222.333/0001-82")).erros).toEqual({ nome: "invalido", cnpj: "invalido", emailDoParceiro: "invalido" });
   expect((await erros("MERCADO exemplo", "novo@mercado.example")).erros).toEqual({ nome: "repetido" });
   expect((await erros("Nova", "rh@aurora.example")).erros).toEqual({ emailDoParceiro: "repetido" });
   expect(await listarMarcas(ADMIN)).toHaveLength(2);
@@ -144,7 +144,7 @@ it("inativar a marca esconde as ofertas e corta o Parceiro na hora; reativar dev
 });
 
 it.each([RH_AURORA, PESSOA_AURORA])("o banco impede $papel de cadastrar marca ou loja", async (contexto) => {
-  const dados = { nome: "Nova", emailDoParceiro: "novo@nova.example" };
+  const dados = { nome: "Nova", cnpj: "11222333000181", emailDoParceiro: "novo@nova.example" };
   await expect(cadastrarMarca(contexto as unknown as ContextoAdmin, dados)).rejects.toMatchObject({ code: "42501" });
   const loja = cadastrarLoja(contexto as unknown as ContextoParceiro, { nome: "Centro", cidade: "Santos" });
   await expect(loja).rejects.toMatchObject({ code: "42501" });

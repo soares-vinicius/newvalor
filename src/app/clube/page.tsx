@@ -10,7 +10,9 @@ import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { formatarCentavos } from "@/comum/formatar";
 import { listarUsos } from "@/cupons/cupons";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
+import { contarNovas } from "@/favoritos/favoritos";
 import { buscarOfertas } from "@/ofertas/buscar";
+import { buscarPerfil } from "@/perfil/perfil";
 import { Catalogo, POR_PAGINA } from "./catalogo";
 import estilos from "./clube.module.css";
 
@@ -24,16 +26,26 @@ export default async function PaginaDoClube({ searchParams }: Props) {
   if (contexto.papel === "admin") redirect("/admin/empresas");
   if (contexto.papel === "parceiro") redirect("/parceiro");
   exigirTermos(contexto);
-  const { categoria, cidade, pagina: paginaPedida } = await searchParams;
+  const { busca, loja, categoria, cidade, perto, ordem, pagina: paginaPedida } = await searchParams;
   const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
-  const [empresa, catalogo, troca, economia] = await Promise.all([
+  const [empresa, catalogo, troca, economia, novas, perfil] = await Promise.all([
     comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
-    buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade) }, {
-      limite: POR_PAGINA,
-      deslocamento: (pagina - 1) * POR_PAGINA,
-    }),
+    buscarOfertas(
+      contexto,
+      {
+        busca: texto(busca),
+        marca: texto(loja),
+        categoria: texto(categoria),
+        cidade: texto(cidade),
+        perto: [perto ?? []].flat(),
+        ordem: texto(ordem),
+      },
+      { limite: POR_PAGINA, deslocamento: (pagina - 1) * POR_PAGINA },
+    ),
     contexto.papel === "colaborador" ? buscarTroca(contexto) : null,
     contexto.papel === "colaborador" ? listarUsos(contexto) : null,
+    contexto.papel === "colaborador" ? contarNovas(contexto) : 0,
+    buscarPerfil(contexto),
   ]);
 
   return (
@@ -41,7 +53,9 @@ export default async function PaginaDoClube({ searchParams }: Props) {
       <div className={estilos.boasVindas}>
         <div>
           <h1>Promoções</h1>
-          <p>Você entrou pela {empresa?.nome}.</p>
+          <p>
+            {perfil?.dados.nome && `Olá, ${perfil.dados.nome}! `}Você entrou pela {empresa?.nome}.
+          </p>
         </div>
         {economia && (
           <p className={estilos.economia}>
@@ -58,7 +72,15 @@ export default async function PaginaDoClube({ searchParams }: Props) {
           </Link>
         </p>
       )}
-      <Catalogo dados={catalogo} pagina={pagina} />
+      {novas > 0 && (
+        <p className={estilos.aviso}>
+          {novas === 1 ? "1 promoção nova" : `${novas} promoções novas`} nas suas lojas favoritas.{" "}
+          <Link href="/clube/favoritos" className="link">
+            Ver novidades
+          </Link>
+        </p>
+      )}
+      <Catalogo dados={catalogo} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
       {contexto.papel === "colaborador" && (
         <p className={estilos.dados}>
           <Link href="/termos" className="link">

@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { exigirPapel } from "@/acesso/exigir";
 import { campo } from "@/comum/formulario";
-import { cadastrarEmpresa, type CampoDaEmpresa, type DadosDaEmpresa } from "@/empresas/cadastrar-empresa";
+import { cadastrarEmpresa, type CampoDaEmpresa, type DadosDaEmpresa, type ErrosDaEmpresa } from "@/empresas/cadastrar-empresa";
 import { reenviarConvite } from "@/empresas/convite";
+import { editarEmpresa, mudarSituacaoDaEmpresa } from "@/empresas/editar-empresa";
 
 export type EstadoDoCadastro = {
   dados: DadosDaEmpresa;
@@ -24,18 +25,20 @@ const TEXTOS: Record<CampoDaEmpresa, Record<"invalido" | "repetido", string>> = 
   },
 };
 
+const lerDados = (formulario: FormData): DadosDaEmpresa => ({
+  nome: campo(formulario, "nome"),
+  cnpj: campo(formulario, "cnpj"),
+  emailDoRh: campo(formulario, "emailDoRh"),
+});
+
+const emTexto = (erros: ErrosDaEmpresa): EstadoDoCadastro["erros"] =>
+  Object.fromEntries(Object.entries(erros).map(([nome, motivo]) => [nome, TEXTOS[nome as CampoDaEmpresa][motivo]]));
+
 export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Promise<EstadoDoCadastro> {
   const contexto = await exigirPapel("admin");
-  const dados = {
-    nome: campo(formulario, "nome"),
-    cnpj: campo(formulario, "cnpj"),
-    emailDoRh: campo(formulario, "emailDoRh"),
-  };
+  const dados = lerDados(formulario);
   const resultado = await cadastrarEmpresa(contexto, dados);
-  if (!resultado.ok) {
-    const erros = Object.entries(resultado.erros).map(([nome, motivo]) => [nome, TEXTOS[nome as CampoDaEmpresa][motivo]]);
-    return { dados, erros: Object.fromEntries(erros) };
-  }
+  if (!resultado.ok) return { dados, erros: emTexto(resultado.erros) };
   revalidatePath("/admin/empresas");
   return {
     dados: { nome: "", cnpj: "", emailDoRh: "" },
@@ -46,11 +49,41 @@ export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Prom
   };
 }
 
-export type EstadoDoConvite = { texto: string; falhou: boolean } | null;
-
-export async function reenviar(_: EstadoDoConvite, formulario: FormData): Promise<EstadoDoConvite> {
+export async function editar(_: EstadoDoCadastro, formulario: FormData): Promise<EstadoDoCadastro> {
   const contexto = await exigirPapel("admin");
-  return (await reenviarConvite(contexto, campo(formulario, "empresaId")))
-    ? { texto: "Convite reenviado.", falhou: false }
-    : { texto: "O convite não saiu. Tente de novo.", falhou: true };
+  const dados = lerDados(formulario);
+  const resultado = await editarEmpresa(contexto, campo(formulario, "empresaId"), dados);
+  if (!resultado.ok) {
+    if ("inexistente" in resultado) return { dados, erros: {}, aviso: "Esta empresa não existe mais. Volte para a lista." };
+    return { dados, erros: emTexto(resultado.erros) };
+  }
+  revalidatePath("/admin/empresas", "layout");
+  if (resultado.conviteEnviado === undefined) return { dados, erros: {}, aviso: "Mudanças salvas." };
+  return {
+    dados,
+    erros: {},
+    aviso: resultado.conviteEnviado
+      ? `Mudanças salvas. Convite enviado para ${dados.emailDoRh.trim()}, e o RH anterior já saiu.`
+      : "Mudanças salvas, e o RH anterior já saiu, mas o convite não foi enviado. Use “Reenviar convite” na lista.",
+  };
+}
+
+export type EstadoDaEmpresa = { texto: string; falhou: boolean } | null;
+
+export async function agir(_: EstadoDaEmpresa, formulario: FormData): Promise<EstadoDaEmpresa> {
+  const contexto = await exigirPapel("admin");
+  const empresaId = campo(formulario, "empresaId");
+  const acao = campo(formulario, "acao");
+  if (acao === "convite") {
+    return (await reenviarConvite(contexto, empresaId))
+      ? { texto: "Convite reenviado.", falhou: false }
+      : { texto: "O convite não saiu. Tente de novo.", falhou: true };
+  }
+  if (acao !== "suspender" && acao !== "reativar") return null;
+  await mudarSituacaoDaEmpresa(contexto, empresaId, acao === "reativar");
+  revalidatePath("/admin/empresas");
+  return {
+    texto: acao === "reativar" ? "Empresa ativa de novo." : "Empresa suspensa: RH e funcionários sem acesso.",
+    falhou: false,
+  };
 }

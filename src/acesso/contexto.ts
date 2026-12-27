@@ -1,7 +1,7 @@
 /** Quem faz o pedido. Vem sempre da sessão, nunca de parâmetro enviado pela pessoa. */
 export type ContextoRh = { papel: "rh"; usuarioId: string; empresaId: string };
 
-/** Sem aceitar os termos, a pessoa só abre a página dos termos. */
+/** Sem aceitar a versão atual dos termos, a pessoa só abre a página dos termos. */
 export type ContextoColaborador = {
   papel: "colaborador";
   usuarioId: string;

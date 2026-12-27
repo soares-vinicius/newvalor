@@ -60,13 +60,54 @@
 }
 
 .filtros {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
-  max-width: 32rem;
+}
+
+.filtros .busca {
+  grid-column: 1 / -1;
 }
 
 .filtros label {
   margin-top: 0;
+}
+
+.proximo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.proximo button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.proximo button[aria-pressed="true"] {
+  --icone-frente: #fff;
+
+  background: var(--destaque);
+  color: #fff;
+}
+
+.proximo p {
+  flex: 1 1 16rem;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.proximo [role="status"] {
+  flex-basis: 100%;
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.proximo [role="status"]:empty {
+  display: none;
 }
 
 .total {
@@ -117,6 +158,14 @@
 
   .economia {
     text-align: right;
+  }
+
+  .filtros {
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+  }
+
+  .filtros .busca {
+    grid-column: auto;
   }
 
   .categorias {

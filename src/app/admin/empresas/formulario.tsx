@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Campos } from "@/app/campos";
-import { cadastrar, reenviar, type EstadoDoCadastro } from "./acoes";
-import estilos from "./empresas.module.css";
+import type { DadosDaEmpresa } from "@/empresas/cadastrar-empresa";
+import estilos from "../admin.module.css";
+import { agir, cadastrar, editar, type EstadoDoCadastro } from "./acoes";
 
 const INICIO: EstadoDoCadastro = { dados: { nome: "", cnpj: "", emailDoRh: "" }, erros: {} };
 
@@ -27,14 +29,38 @@ export function FormularioDeEmpresa() {
   );
 }
 
-export function BotaoDeConvite({ empresaId, nome }: { empresaId: string; nome: string }) {
-  const [estado, enviar, enviando] = useActionState(reenviar, null);
+export function FormularioDeEdicao({ empresaId, dados }: { empresaId: string; dados: DadosDaEmpresa }) {
+  const [estado, enviar, enviando] = useActionState(editar, { dados, erros: {} });
   return (
-    <form action={enviar} className={estilos.convite}>
+    <form action={enviar} className="formulario" noValidate>
       <input type="hidden" name="empresaId" value={empresaId} />
-      <button className="botao-de-texto" disabled={enviando} aria-label={`Reenviar convite para ${nome}`}>
-        Reenviar convite
+      <Campos campos={CAMPOS} dados={estado.dados} erros={estado.erros} />
+      <p className={estilos.ajuda}>Trocar o e-mail do RH passa o acesso para outra pessoa. A atual sai na hora.</p>
+      <button className="botao" disabled={enviando}>
+        {enviando ? "Aguarde…" : "Salvar"}
       </button>
+      <p role="status">{estado.aviso}</p>
+    </form>
+  );
+}
+
+type AcoesProps = { empresaId: string; nome: string; ativa: boolean; temRh: boolean };
+
+export function AcoesDaEmpresa({ empresaId, nome, ativa, temRh }: AcoesProps) {
+  const [estado, enviar, enviando] = useActionState(agir, null);
+  const botao = (acao: string, rotulo: string, descricao = `${rotulo}: ${nome}`) => (
+    <button name="acao" value={acao} className="botao-de-texto" disabled={enviando} aria-label={descricao}>
+      {rotulo}
+    </button>
+  );
+  return (
+    <form action={enviar} className={estilos.acoes}>
+      <input type="hidden" name="empresaId" value={empresaId} />
+      <Link href={`/admin/empresas/${empresaId}`} className={`link ${estilos.editar}`} aria-label={`Editar: ${nome}`}>
+        Editar
+      </Link>
+      {ativa && temRh && botao("convite", "Reenviar convite", `Reenviar convite para ${nome}`)}
+      {ativa ? botao("suspender", "Suspender") : botao("reativar", "Reativar")}
       <span role="status" className={estado?.falhou ? "erro" : undefined}>
         {estado?.texto}
       </span>

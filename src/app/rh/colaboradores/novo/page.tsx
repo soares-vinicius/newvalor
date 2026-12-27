@@ -12,7 +12,7 @@ export default async function PaginaDeNovaPessoa() {
   return (
     <Moldura papel="rh" atual="colaboradores" estreita>
       <h1>Cadastrar uma pessoa</h1>
-      <p>O CPF serve só para não cadastrar a mesma pessoa duas vezes. O número não fica guardado.</p>
+      <p>O CPF identifica a pessoa e evita cadastro repetido. O número que você digita aqui não fica guardado.</p>
       <div className={`cartao ${estilos.quadro}`}>
         <FormularioDePessoa />
       </div>

@@ -31,7 +31,9 @@ CREATE TABLE empresa (
 CREATE TABLE marca (
   id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   nome      text NOT NULL,
-  situacao  situacao_marca NOT NULL DEFAULT 'ativa'
+  situacao  situacao_marca NOT NULL DEFAULT 'ativa',
+  -- Mesmo formato da empresa. Repete quando uma empresa tem várias marcas; fica vazio até a equipe preencher.
+  cnpj      text CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$')
 );
 CREATE UNIQUE INDEX marca_nome ON marca (lower(nome));
 
@@ -41,8 +43,9 @@ CREATE TABLE usuario (
   papel       papel_usuario NOT NULL,
   empresa_id  uuid REFERENCES empresa,
   marca_id    uuid REFERENCES marca,
-  -- As quatro colunas abaixo são exigidas pela biblioteca de entrada. O nome fica vazio: não é coletado.
-  nome              text NOT NULL DEFAULT '',
+  -- As quatro colunas abaixo são exigidas pela biblioteca de entrada.
+  -- O nome é opcional e só a própria pessoa escreve. Sem números, para ninguém guardar um CPF aqui.
+  nome              text NOT NULL DEFAULT '' CHECK (length(nome) <= 120 AND nome !~ '[0-9]'),
   email_verificado  boolean NOT NULL DEFAULT true,  -- só o código recebido por e-mail deixa entrar
   criado_em         timestamptz NOT NULL DEFAULT now(),
   atualizado_em     timestamptz NOT NULL DEFAULT now(),
@@ -80,6 +83,33 @@ CREATE TABLE troca_de_email (
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
+-- O que a pessoa escreve sobre si, tudo opcional. Só ela muda. O RH da empresa dela lê, depois que ela aceita os termos
+-- que dizem isso. Tudo passa pelas funções do perfil: nenhum papel tem permissão aqui.
+CREATE TABLE perfil (
+  usuario_id   uuid PRIMARY KEY REFERENCES usuario ON DELETE CASCADE,
+  telefone     text NOT NULL DEFAULT '' CHECK (telefone ~ '^([0-9]{10,11})?$'),
+  cep          text NOT NULL DEFAULT '' CHECK (cep ~ '^([0-9]{8})?$'),
+  rua          text NOT NULL DEFAULT '' CHECK (length(rua) <= 120),
+  numero       text NOT NULL DEFAULT '' CHECK (length(numero) <= 10),
+  complemento  text NOT NULL DEFAULT '' CHECK (length(complemento) <= 120),
+  bairro       text NOT NULL DEFAULT '' CHECK (length(bairro) <= 120),
+  cidade       text NOT NULL DEFAULT '' CHECK (length(cidade) <= 120),
+  uf           text NOT NULL DEFAULT '' CHECK (uf ~ '^([A-Z]{2})?$'),
+  cpf_cifrado  bytea CHECK (octet_length(cpf_cifrado) = 39),  -- cifrado com chave fora do banco; ver src/perfil/cifra.ts
+  foto         bytea CHECK (octet_length(foto) <= 200000),    -- JPEG já reduzido no aparelho da pessoa
+  mudado_em    timestamptz NOT NULL DEFAULT now(),
+  conferido_em timestamptz                                    -- quando o RH validou; qualquer mudança apaga
+);
+
+-- Pedido da própria pessoa para trocar de e-mail. Vale por 10 minutos e 5 palpites.
+CREATE TABLE troca_do_proprio_email (
+  usuario_id  uuid PRIMARY KEY REFERENCES usuario ON DELETE CASCADE,
+  email_novo  text NOT NULL CHECK (email_novo = lower(email_novo)),
+  codigos     bytea NOT NULL CHECK (octet_length(codigos) = 32),  -- HMAC dos dois códigos juntos
+  expira_em   timestamptz NOT NULL,
+  erros       int NOT NULL DEFAULT 0
+);
+
 CREATE TABLE loja (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   marca_id     uuid NOT NULL REFERENCES marca,
@@ -111,6 +141,7 @@ CREATE TABLE oferta (
   emitidos           int NOT NULL DEFAULT 0,
   situacao           situacao_oferta NOT NULL DEFAULT 'em_analise',
   motivo_devolucao   text,
+  publicada_em       timestamptz,             -- primeira vez no ar; retomar uma pausa não faz dela uma novidade
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
   descricao          text NOT NULL DEFAULT '' CHECK (length(descricao) <= 1000),
   etiquetas          text[] NOT NULL DEFAULT '{}' CHECK (cardinality(etiquetas) <= 8),
@@ -166,6 +197,24 @@ CREATE TABLE cupom (
 -- Dois cliques simultâneos geram um só cupom em aberto.
 CREATE UNIQUE INDEX cupom_um_aberto ON cupom (oferta_id, colaborador_id) WHERE situacao = 'gerado';
 
+-- O que a pessoa marcou. Só ela vê: diz do que ela gosta, e o RH não pode saber.
+CREATE TABLE favorito_oferta (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  oferta_id       uuid NOT NULL REFERENCES oferta ON DELETE CASCADE,
+  criado_em       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (colaborador_id, oferta_id),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+CREATE TABLE favorito_marca (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  marca_id        uuid NOT NULL REFERENCES marca ON DELETE CASCADE,
+  avisar_desde    timestamptz,  -- vazio: sem avisos. É novidade a promoção que entrou no ar depois disto
+  PRIMARY KEY (colaborador_id, marca_id),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
 -- Uso e economia que o RH enxerga. O banco recusa grupo com menos de 10 pessoas.
 CREATE TABLE relatorio_mensal (
   empresa_id         uuid NOT NULL REFERENCES empresa,
@@ -199,10 +248,12 @@ CREATE TABLE registro_auditoria (
   -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
   ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
+                'empresa.editada', 'empresa.suspensa', 'empresa.reativada', 'marca.editada', 'loja.editada',
+                'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
-                'colaborador.importacao', 'colaborador.desligado',
-                'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
+                'colaborador.importacao', 'colaborador.desligado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
+                'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
                 'oferta.alterada',
                 'cupom.gerado', 'cupom.usado',
@@ -230,7 +281,11 @@ ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE perfil             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE troca_do_proprio_email ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE favorito_oferta    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE favorito_marca     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes_fechado        ENABLE ROW LEVEL SECURITY;
@@ -250,6 +305,10 @@ CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
 CREATE POLICY app_cupom ON cupom TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_favorito_oferta ON favorito_oferta TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_favorito_marca ON favorito_marca TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_relatorio ON relatorio_mensal FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
@@ -285,6 +344,9 @@ CREATE POLICY loja_cupom ON cupom TO vantae_loja USING (true);
 CREATE POLICY loja_auditoria ON registro_auditoria FOR INSERT TO vantae_loja WITH CHECK (true);
 CREATE POLICY admin_empresa     ON empresa            TO vantae_admin USING (true);
 CREATE POLICY admin_usuario     ON usuario            TO vantae_admin USING (true);
+-- Quem é funcionário só perde o acesso pelo RH, e ninguém da equipe retira o próprio: sempre sobra um Admin.
+CREATE POLICY admin_retira_acesso ON usuario AS RESTRICTIVE FOR DELETE TO vantae_admin
+  USING (papel <> 'colaborador' AND id <> nullif(current_setting('app.usuario_id', true), '')::uuid);
 CREATE POLICY admin_colaborador ON colaborador        TO vantae_admin USING (true);
 CREATE POLICY admin_cupom       ON cupom              TO vantae_admin USING (true);
 CREATE POLICY admin_relatorio   ON relatorio_mensal   TO vantae_admin USING (true);
@@ -297,12 +359,16 @@ CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (tru
 CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
-GRANT SELECT ON empresa, usuario, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT ON empresa, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+-- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
+GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
 GRANT SELECT ON imagem_da_oferta TO vantae_app, vantae_admin;
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
 GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
+GRANT SELECT, INSERT, DELETE ON favorito_oferta, favorito_marca TO vantae_app;
+GRANT UPDATE (avisar_desde) ON favorito_marca TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 
 GRANT SELECT ON marca TO vantae_parceiro;
@@ -324,8 +390,11 @@ GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
 GRANT SELECT (id, empresa_id, oferta_id, codigo, desconto_percent, situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
 GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
 
-GRANT SELECT, INSERT, UPDATE ON empresa, usuario, marca, loja, oferta, oferta_loja TO vantae_admin;
+GRANT SELECT, INSERT, UPDATE ON empresa, marca, loja, oferta, oferta_loja TO vantae_admin;
+-- Sem o nome: só a própria pessoa o vê.
+GRANT SELECT (id, email, papel, empresa_id, marca_id, criado_em), INSERT, UPDATE ON usuario TO vantae_admin;
 GRANT DELETE ON oferta, oferta_loja TO vantae_admin;  -- aplicar_edicao apaga o pedido já aplicado
+GRANT DELETE ON usuario TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
@@ -401,6 +470,129 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION meus_cupons(), meus_usos() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION meus_cupons(), meus_usos() TO vantae_app;
+
+-- Perfil de quem está pedindo. Estas funções rodam com o dono das tabelas porque nenhum papel lê a tabela perfil
+-- nem o nome de outra pessoa. Quem é a pessoa vem sempre do contexto.
+CREATE FUNCTION ctx_usuario() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT id FROM usuario
+   WHERE id = nullif(current_setting('app.usuario_id', true), '')::uuid AND papel::text = ctx_papel()
+$$;
+CREATE FUNCTION meu_perfil()
+RETURNS TABLE (nome text, email text, organizacao text, cnpj text, telefone text, cep text, rua text, numero text,
+               complemento text, bairro text, cidade text, uf text, cpf_cifrado bytea, foto bytea, conferido_em timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.nome, u.email, coalesce(e.nome, m.nome), CASE u.papel WHEN 'rh' THEN e.cnpj WHEN 'parceiro' THEN m.cnpj END, coalesce(p.telefone, ''), coalesce(p.cep, ''), coalesce(p.rua, ''),
+         coalesce(p.numero, ''), coalesce(p.complemento, ''), coalesce(p.bairro, ''), coalesce(p.cidade, ''),
+         coalesce(p.uf, ''), p.cpf_cifrado, p.foto, p.conferido_em
+    FROM usuario u LEFT JOIN empresa e ON e.id = u.empresa_id LEFT JOIN marca m ON m.id = u.marca_id
+    LEFT JOIN perfil p ON p.usuario_id = u.id
+   WHERE u.id = ctx_usuario()
+$$;
+CREATE FUNCTION salvar_meu_perfil(p_nome text, p_telefone text, p_cep text, p_rua text, p_numero text,
+                                  p_complemento text, p_bairro text, p_cidade text, p_uf text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  UPDATE usuario SET nome = p_nome, atualizado_em = now() WHERE id = ctx_usuario();
+  INSERT INTO perfil (usuario_id, telefone, cep, rua, numero, complemento, bairro, cidade, uf)
+  SELECT id, p_telefone, p_cep, p_rua, p_numero, p_complemento, p_bairro, p_cidade, p_uf FROM ctx_usuario() id WHERE id IS NOT NULL
+  ON CONFLICT (usuario_id) DO UPDATE
+     SET telefone = p_telefone, cep = p_cep, rua = p_rua, numero = p_numero, complemento = p_complemento,
+         bairro = p_bairro, cidade = p_cidade, uf = p_uf
+$$;
+-- NULL apaga. Quem entra por uma empresa ou marca se identifica pelo CNPJ dela, não pelo próprio CPF.
+CREATE FUNCTION guardar_meu_cpf(p_cifrado bytea) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  INSERT INTO perfil (usuario_id, cpf_cifrado) SELECT id, p_cifrado FROM ctx_usuario() id WHERE id IS NOT NULL AND ctx_papel() IN ('colaborador', 'admin')
+  ON CONFLICT (usuario_id) DO UPDATE SET cpf_cifrado = p_cifrado
+$$;
+CREATE FUNCTION guardar_minha_foto(p_foto bytea) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  INSERT INTO perfil (usuario_id, foto) SELECT id, p_foto FROM ctx_usuario() id WHERE id IS NOT NULL
+  ON CONFLICT (usuario_id) DO UPDATE SET foto = p_foto
+$$;
+
+-- Quando a pessoa muda algo, o RH confere de novo.
+CREATE FUNCTION desfazer_conferencia() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.conferido_em := NULL;
+  NEW.mudado_em := clock_timestamp();
+  RETURN NEW;
+END $$;
+CREATE TRIGGER perfil_mudou BEFORE UPDATE ON perfil
+  FOR EACH ROW WHEN (NEW.conferido_em IS NOT DISTINCT FROM OLD.conferido_em) EXECUTE FUNCTION desfazer_conferencia();
+
+-- Os perfis que o RH pode ler: os da própria empresa, e só de quem aceitou a versão dos termos que avisa disso.
+-- Perfil vazio não aparece, para ficar igual ao de quem não aceitou ou nunca entrou.
+CREATE FUNCTION perfis_da_empresa(p_versao text)
+RETURNS TABLE (colaborador_id uuid, usuario_id uuid, nome text, telefone text, cep text, rua text, numero text,
+               complemento text, bairro text, cidade text, uf text, cpf_cifrado bytea, foto bytea,
+               mudado_em timestamptz, conferido_em timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT c.id, u.id, u.nome, p.telefone, p.cep, p.rua, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
+         p.cpf_cifrado, p.foto, p.mudado_em, p.conferido_em
+    FROM colaborador c JOIN usuario u ON u.id = c.usuario_id JOIN perfil p ON p.usuario_id = u.id
+   WHERE ctx_papel() = 'rh' AND c.empresa_id = ctx_empresa() AND c.situacao = 'ativo' AND c.termos_versao = p_versao
+     AND (concat(u.nome, p.telefone, p.cep, p.rua, p.numero, p.complemento, p.bairro, p.cidade, p.uf) <> ''
+          OR p.cpf_cifrado IS NOT NULL OR p.foto IS NOT NULL)
+$$;
+-- p_lido é o mudado_em que o RH tinha na tela: se a pessoa mudou algo depois, a conferência não vale.
+CREATE FUNCTION conferir_perfil(p_colaborador text, p_versao text, p_lido text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador uuid;
+BEGIN
+  UPDATE perfil p SET conferido_em = now()
+    FROM perfis_da_empresa(p_versao) v
+   WHERE v.usuario_id = p.usuario_id AND v.colaborador_id::text = p_colaborador
+     AND p.conferido_em IS NULL AND p.mudado_em::text = p_lido
+  RETURNING v.colaborador_id INTO v_colaborador;
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (ctx_empresa(), ctx_ator(), 'colaborador.perfil_conferido', v_colaborador);
+  RETURN true;
+END $$;
+REVOKE EXECUTE ON FUNCTION perfis_da_empresa(text), conferir_perfil(text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION perfis_da_empresa(text), conferir_perfil(text, text, text) TO vantae_app;
+
+-- A pessoa troca o próprio e-mail: precisa do código enviado ao atual e do enviado ao novo.
+CREATE FUNCTION pedir_minha_troca(p_email text, p_codigos bytea) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  INSERT INTO troca_do_proprio_email (usuario_id, email_novo, codigos, expira_em)
+  SELECT id, p_email, p_codigos, now() + interval '10 minutes' FROM ctx_usuario() id WHERE id IS NOT NULL
+  ON CONFLICT (usuario_id) DO UPDATE
+     SET email_novo = p_email, codigos = p_codigos, expira_em = now() + interval '10 minutes', erros = 0
+$$;
+CREATE FUNCTION confirmar_minha_troca(p_email text, p_codigos bytea) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_usuario uuid := ctx_usuario(); v_colaborador uuid; v_confere boolean;
+BEGIN
+  -- Trava a pessoa antes do pedido: um desligamento simultâneo espera ou vence.
+  SELECT id INTO v_colaborador FROM colaborador WHERE usuario_id = v_usuario AND situacao <> 'desligado' FOR UPDATE;
+  IF NOT FOUND AND ctx_papel() = 'colaborador' THEN RETURN 'codigo_invalido'; END IF;
+  -- Conta o palpite antes de responder. Depois de 5, só um pedido novo.
+  UPDATE troca_do_proprio_email SET erros = erros + 1
+   WHERE usuario_id = v_usuario AND email_novo = p_email AND expira_em > now() AND erros < 5
+  RETURNING codigos = p_codigos INTO v_confere;
+  IF v_confere IS NOT TRUE THEN RETURN 'codigo_invalido'; END IF;
+  DELETE FROM troca_do_proprio_email WHERE usuario_id = v_usuario;
+  BEGIN
+    UPDATE usuario SET email = p_email, atualizado_em = now() WHERE id = v_usuario;
+  EXCEPTION WHEN unique_violation THEN
+    RETURN 'email_em_uso';
+  END;
+  UPDATE colaborador SET email = p_email WHERE id = v_colaborador;
+  DELETE FROM troca_de_email WHERE colaborador_id = v_colaborador;
+  DELETE FROM sessao WHERE usuario_id = v_usuario;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  SELECT empresa_id, ctx_ator(), CASE WHEN v_colaborador IS NULL THEN 'usuario.email_trocado' ELSE 'colaborador.email_trocado' END,
+         coalesce(v_colaborador, v_usuario)
+    FROM usuario WHERE id = v_usuario;
+  RETURN 'trocado';
+END $$;
+REVOKE EXECUTE ON FUNCTION ctx_usuario(), meu_perfil(), guardar_meu_cpf(bytea), guardar_minha_foto(bytea),
+  salvar_meu_perfil(text, text, text, text, text, text, text, text, text),
+  pedir_minha_troca(text, bytea), confirmar_minha_troca(text, bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION meu_perfil(), guardar_meu_cpf(bytea), guardar_minha_foto(bytea),
+  salvar_meu_perfil(text, text, text, text, text, text, text, text, text),
+  pedir_minha_troca(text, bytea), confirmar_minha_troca(text, bytea) TO vantae_app, vantae_admin, vantae_parceiro;
 
 -- A aplicação confere antes o código do atendente e limita as tentativas.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
@@ -492,6 +684,11 @@ BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
   DELETE FROM sessao WHERE usuario_id = NEW.usuario_id;
   DELETE FROM troca_de_email WHERE colaborador_id = NEW.id;
+  DELETE FROM favorito_oferta WHERE colaborador_id = NEW.id;
+  DELETE FROM favorito_marca WHERE colaborador_id = NEW.id;
+  DELETE FROM troca_do_proprio_email WHERE usuario_id = NEW.usuario_id;
+  DELETE FROM perfil WHERE usuario_id = NEW.usuario_id;
+  UPDATE usuario SET nome = '' WHERE id = NEW.usuario_id;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.desligado', NEW.id);
   RETURN NEW;
@@ -516,6 +713,15 @@ BEGIN
 END $$;
 CREATE TRIGGER oferta_do_parceiro BEFORE UPDATE OR DELETE ON oferta
   FOR EACH ROW WHEN (current_user = 'vantae_parceiro') EXECUTE FUNCTION conferir_mudanca_do_parceiro();
+
+-- Os avisos dependem desta data, então ela não fica por conta de quem publica.
+CREATE FUNCTION marcar_publicacao() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.publicada_em := coalesce(NEW.publicada_em, now());
+  RETURN NEW;
+END $$;
+CREATE TRIGGER oferta_publicada BEFORE INSERT OR UPDATE OF situacao ON oferta
+  FOR EACH ROW WHEN (NEW.situacao = 'publicada') EXECUTE FUNCTION marcar_publicacao();
 
 -- As lojas também fazem parte do que a equipe aprovou.
 CREATE FUNCTION conferir_lojas_do_parceiro() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -786,9 +992,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON jwks, "oauthResource", "oauthClient", "o
 
 -- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
 CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
-RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_aceitos boolean, marca_id uuid)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_versao text, marca_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT u.papel, u.empresa_id, c.id, c.situacao = 'ativo', u.marca_id
+  SELECT u.papel, u.empresa_id, c.id, c.termos_versao, u.marca_id
     FROM usuario u
     LEFT JOIN empresa e ON e.id = u.empresa_id
     LEFT JOIN marca m ON m.id = u.marca_id
