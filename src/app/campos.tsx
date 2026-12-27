@@ -5,8 +5,10 @@ import { useEffect, useRef } from "react";
 export type Campo<Nome extends string> = {
   nome: Nome;
   rotulo: string;
-  tipo?: "text" | "email" | "date";
+  tipo?: "text" | "email" | "date" | "tel";
   teclado?: "numeric" | "decimal";
+  /** O que o navegador pode sugerir. Só em campo sobre a própria pessoa. */
+  preenchimento?: string;
   /** Com opções, o campo vira uma lista de escolha. */
   opcoes?: readonly { valor: string; rotulo: string }[];
 };
@@ -26,7 +28,7 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
 
   return (
     <div ref={grupo}>
-      {campos.map(({ nome, rotulo, tipo = "text", teclado, opcoes }) => {
+      {campos.map(({ nome, rotulo, tipo = "text", teclado, preenchimento = "off", opcoes }) => {
         const erro = erros[nome];
         const comuns = {
           id: nome,
@@ -39,7 +41,8 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
           <div key={nome}>
             <label htmlFor={nome}>{rotulo}</label>
             {opcoes ? (
-              <select {...comuns}>
+              // Depois do envio, o React volta a lista para a escolha com que ela nasceu. A chave a recria com a atual.
+              <select key={dados[nome]} {...comuns} autoComplete={preenchimento}>
                 <option value="">Escolha</option>
                 {opcoes.map(({ valor, rotulo: texto }) => (
                   <option key={valor} value={valor}>
@@ -48,7 +51,7 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
                 ))}
               </select>
             ) : (
-              <input {...comuns} type={tipo} inputMode={teclado} autoComplete="off" />
+              <input {...comuns} type={tipo} inputMode={teclado} autoComplete={preenchimento} />
             )}
             {erro && (
               <p id={`erro-${nome}`} className="erro">

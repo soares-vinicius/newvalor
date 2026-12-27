@@ -11,6 +11,7 @@ import { formatarCentavos } from "@/comum/formatar";
 import { listarUsos } from "@/cupons/cupons";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { buscarOfertas } from "@/ofertas/buscar";
+import { buscarPerfil } from "@/perfil/perfil";
 import { Catalogo, POR_PAGINA } from "./catalogo";
 import estilos from "./clube.module.css";
 
@@ -26,7 +27,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
   exigirTermos(contexto);
   const { categoria, cidade, pagina: paginaPedida } = await searchParams;
   const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
-  const [empresa, catalogo, troca, economia] = await Promise.all([
+  const [empresa, catalogo, troca, economia, perfil] = await Promise.all([
     comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
     buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade) }, {
       limite: POR_PAGINA,
@@ -34,6 +35,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
     }),
     contexto.papel === "colaborador" ? buscarTroca(contexto) : null,
     contexto.papel === "colaborador" ? listarUsos(contexto) : null,
+    buscarPerfil(contexto),
   ]);
 
   return (
@@ -41,7 +43,9 @@ export default async function PaginaDoClube({ searchParams }: Props) {
       <div className={estilos.boasVindas}>
         <div>
           <h1>Promoções</h1>
-          <p>Você entrou pela {empresa?.nome}.</p>
+          <p>
+            {perfil?.dados.nome && `Olá, ${perfil.dados.nome}! `}Você entrou pela {empresa?.nome}.
+          </p>
         </div>
         {economia && (
           <p className={estilos.economia}>

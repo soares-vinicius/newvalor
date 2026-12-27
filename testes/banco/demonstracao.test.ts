@@ -103,6 +103,17 @@ describe("no banco da demonstração", () => {
     expect(entradas).not.toContain(null);
   });
 
+  it("quem entra não vê o que a visita anterior escreveu no perfil", async () => {
+    vi.stubEnv("DEMONSTRACAO", "1");
+    await dono.query("UPDATE usuario SET nome = 'Visita'");
+    await dono.query("INSERT INTO perfil (usuario_id, telefone) SELECT id, '11912345678' FROM usuario");
+    await entrarNaDemonstracao("rh", SEM_COOKIE);
+    const doRh = "u.email = 'rh@aurora.example'";
+    const sobrou = `SELECT 1 FROM usuario u LEFT JOIN perfil p ON p.usuario_id = u.id WHERE (u.nome <> '' OR p.usuario_id IS NOT NULL)`;
+    expect((await dono.query(`${sobrou} AND ${doRh}`)).rowCount).toBe(0);
+    expect((await dono.query(`${sobrou} AND NOT ${doRh}`)).rowCount).toBeGreaterThan(0);
+  });
+
   it("nenhuma outra conta entra, e sem a variável ninguém entra", async () => {
     expect(await entrarNaDemonstracao("rh", SEM_COOKIE)).toBeNull();
     vi.stubEnv("DEMONSTRACAO", "1");

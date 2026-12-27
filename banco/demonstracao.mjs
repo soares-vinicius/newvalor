@@ -19,6 +19,9 @@ CREATE FUNCTION recomecar_demonstracao(p_email text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $recomeco$
 BEGIN
   PERFORM 1 FROM demonstracao FOR UPDATE;  -- um recomeço por vez
+  -- Todas as visitas usam as mesmas contas: quem entra não vê o que a visita anterior escreveu sobre si.
+  DELETE FROM perfil p USING usuario u WHERE u.id = p.usuario_id AND u.email = p_email;
+  UPDATE usuario SET nome = '' WHERE email = p_email AND nome <> '';
   IF EXISTS (SELECT 1 FROM demonstracao WHERE preparada_em > now() - interval '24 hours')
      AND EXISTS (SELECT 1 FROM usuario u, contexto_do_usuario(u.id) WHERE u.email = p_email) THEN
     RETURN;
