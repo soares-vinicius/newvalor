@@ -100,7 +100,7 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   await expect(telaDoCaio).toHaveURL(/\/clube$/);
 
   await page.getByRole("link", { name: "Ver colaboradores" }).click();
-  await page.getByLabel("Buscar por e-mail").fill(email);
+  await page.getByLabel("Buscar por nome ou e-mail").fill(email);
   await page.keyboard.press("Enter");
   await expect(page.getByText("1 pessoa encontrada.")).toBeVisible();
   expect(page.url()).not.toContain("caio");
@@ -198,4 +198,100 @@ test("a troca de e-mail pedida pelo RH só vale depois que a pessoa confirma", a
   await eva.getByRole("button", { name: "Aceitar e ativar minha conta" }).click();
   await expect(eva.getByText("Você entrou pela")).toBeVisible();
   await expect(eva.getByRole("link", { name: "Ver o pedido" })).toHaveCount(0);
+});
+
+test("o RH valida o CPF e o perfil que a pessoa preencheu", async ({ page, browser }) => {
+  const marca = Date.now();
+  const email = `gil-${marca}@aurora.example`;
+  const [certo, errado] = [cpfDeTeste((marca + 71) % 1e9), cpfDeTeste((marca + 72) % 1e9)];
+  await entrar(page, "rh@aurora.example");
+  await page.goto("/rh/colaboradores/novo");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("CPF").fill(errado);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`${email} já pode entrar`)).toBeVisible();
+
+  const abrirFicha = async () => {
+    await page.goto("/rh/colaboradores");
+    await page.getByLabel("Buscar por nome ou e-mail").fill(email);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("1 pessoa encontrada.")).toBeVisible();
+    await page.getByRole("link", { name: email }).click();
+  };
+  await abrirFicha();
+  await expect(page.getByText("Nenhum dado para mostrar.")).toBeVisible();
+  await semRolagemLateral(page);
+
+  const gil = await (await browser.newContext()).newPage();
+  await entrar(gil, email);
+  await gil.getByRole("button", { name: "Aceitar e ativar minha conta" }).click();
+  await expect(gil.getByText("Você entrou pela")).toBeVisible();
+  await gil.goto("/perfil");
+  await expect(gil.getByText("O RH da sua empresa vê o que você preencher aqui")).toBeVisible();
+  await gil.getByLabel("Nome", { exact: true }).fill("Gil Exemplo");
+  await gil.keyboard.press("Enter");
+  await expect(gil.getByText("Dados salvos.")).toBeVisible();
+  await gil.getByRole("textbox", { name: "CPF", exact: true }).fill(certo);
+  await gil.keyboard.press("Enter");
+  await expect(gil.getByText("CPF salvo.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Gil Exemplo" })).toBeVisible();
+  await expect(page.getByText("Diferente do que está no cadastro")).toBeVisible();
+  await semRolagemLateral(page);
+
+  const cpf = page.getByLabel("CPF do documento");
+  await cpf.fill(certo);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Este CPF é diferente do que está no cadastro.")).toBeVisible();
+  await expect(cpf).toBeFocused();
+  await page.getByRole("button", { name: "Usar este CPF no cadastro" }).press("Enter");
+  await expect(page.getByText("CPF corrigido no cadastro.")).toBeVisible();
+  await expect(page.getByText("Igual ao do cadastro")).toBeVisible();
+  await expect(cpf).toHaveValue("");
+  expect(page.url()).not.toContain(certo);
+
+  await page.getByRole("button", { name: "Validar os dados" }).press("Enter");
+  await expect(page.getByText("Dados validados em")).toBeVisible();
+  await gil.reload();
+  await expect(gil.getByText("Ele validou seus dados em")).toBeVisible();
+});
+
+test("na ficha, o RH pede e cancela a troca de e-mail e desliga a pessoa", async ({ page }) => {
+  const marca = Date.now();
+  const email = `ivo-${marca}@aurora.example`;
+  await entrar(page, "rh@aurora.example");
+  await page.goto("/rh/colaboradores/novo");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("CPF").fill(cpfDeTeste((marca + 91) % 1e9));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`${email} já pode entrar`)).toBeVisible();
+  await page.goto("/rh/colaboradores");
+  await page.getByLabel("Buscar por nome ou e-mail").fill(email);
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: email }).click();
+
+  await page.getByLabel("Novo e-mail").fill(`novo.${email}`);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Pedido enviado.")).toBeVisible();
+  await expect(page.getByText("à espera da confirmação")).toBeVisible();
+  await semRolagemLateral(page);
+  await page.getByRole("button", { name: "Cancelar a troca" }).press("Enter");
+  await expect(page.getByText("Nenhuma troca está em aberto.")).toBeVisible();
+  await expect(page.getByText("à espera da confirmação")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Desligar esta pessoa" }).press("Enter");
+  await page.getByRole("button", { name: "Desligar e bloquear" }).click();
+  await expect(page.getByText("Esta pessoa foi desligada e não tem mais acesso.")).toBeFocused();
+  await expect(page.getByLabel("CPF do documento")).toHaveCount(0);
+});
+
+test("o RH vê o CNPJ da empresa e quem entra como RH", async ({ page }) => {
+  await entrar(page, "rh@aurora.example");
+  await page.goto("/rh/colaboradores");
+  await page.getByRole("link", { name: "Dados da empresa" }).click();
+  await expect(page.getByRole("heading", { name: "Empresa Aurora" })).toBeVisible();
+  await expect(page.getByText("CNPJ 11.222.333/0001-81")).toBeVisible();
+  await expect(page.getByText("rh@aurora.example")).toBeVisible();
+  await semRolagemLateral(page);
 });

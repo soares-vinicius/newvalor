@@ -60,8 +60,8 @@ it("corrige o CPF, registra quem mudou e recusa o de outra pessoa", async () => 
   expect(await corrigirCpf(RH, id, BIA.cpf)).toBe("de_outra_pessoa");
   expect(await corrigirCpf(RH, id, "123")).toBe("invalido");
   expect(await conferirCpf(RH, id, NOVO)).toBe("confere");
-  const { rows } = await dono.query("SELECT ator, acao, quantidade FROM registro_auditoria");
-  expect(rows).toEqual([{ ator: `rh:${AURORA.rh}`, acao: "colaborador.importacao", quantidade: 1 }]);
+  const { rows } = await dono.query("SELECT ator, acao, alvo_id FROM registro_auditoria");
+  expect(rows).toEqual([{ ator: `rh:${AURORA.rh}`, acao: "colaborador.cpf_corrigido", alvo_id: id }]);
 });
 
 it("o e-mail novo espera a confirmação da pessoa, e informar o atual cancela o pedido", async () => {

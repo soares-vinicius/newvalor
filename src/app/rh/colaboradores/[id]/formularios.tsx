@@ -4,7 +4,7 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { Campos } from "@/app/campos";
 import type { Ficha } from "@/colaboradores/ficha";
 import { JanelaDeDesligar } from "../janela-de-desligar";
-import { desligarDaFicha, mudarEmail, validarCpf, type EstadoDoCpf, type EstadoDoEmail } from "./acoes";
+import { desligarDaFicha, mudarEmail, validarCpf, validarPerfil, type EstadoDoCpf, type EstadoDoEmail } from "./acoes";
 
 export function EmailDaPessoa({ ficha }: { ficha: Ficha }) {
   const [estado, enviar, enviando] = useActionState<EstadoDoEmail, FormData>(mudarEmail.bind(null, ficha.id), { email: "" });
@@ -33,6 +33,22 @@ export function EmailDaPessoa({ ficha }: { ficha: Ficha }) {
         <p role="status">{estado.aviso}</p>
       </form>
     </>
+  );
+}
+
+export function ValidacaoDoPerfil({ id, lido, conferidoEm }: { id: string; lido: string; conferidoEm: string | null }) {
+  const [estado, enviar, enviando] = useActionState(validarPerfil.bind(null, id, lido), {});
+  return (
+    <form action={enviar} className="formulario">
+      {!conferidoEm && (
+        <button className="botao" disabled={enviando}>
+          {enviando ? "Aguarde…" : "Validar os dados"}
+        </button>
+      )}
+      <p role="status" className={estado.erro && "erro"}>
+        {conferidoEm ? `Dados validados em ${conferidoEm}.` : estado.erro}
+      </p>
+    </form>
   );
 }
 

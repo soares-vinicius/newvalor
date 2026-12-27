@@ -14,17 +14,19 @@ export type Perfil = {
   /** Só os dois últimos números. O CPF inteiro não sai do servidor. */
   finalDoCpf: string | null;
   foto: Buffer | null;
+  /** Quando o RH validou. Null também se a pessoa mudou algo depois. */
+  conferidoEm: Date | null;
 };
 
-type Linha = DadosDoPerfil & { email: string; organizacao: string | null; cnpj: string | null; cpf_cifrado: Buffer | null; foto: Buffer | null };
+type Linha = DadosDoPerfil & { email: string; organizacao: string | null; cnpj: string | null; cpf_cifrado: Buffer | null; foto: Buffer | null; conferido_em: Date | null };
 
-/** O perfil de quem está pedindo. Não há como pedir o de outra pessoa. */
+/** O perfil de quem está pedindo. O RH lê o dos funcionários por src/perfil/para-o-rh.ts. */
 export async function buscarPerfil(contexto: Contexto): Promise<Perfil | null> {
   const { rows } = await comContexto(contexto, (banco) => banco.query<Linha>("SELECT * FROM meu_perfil()"));
   if (!rows[0]) return null;
-  const { email, organizacao, cnpj, cpf_cifrado, foto, ...dados } = rows[0];
+  const { email, organizacao, cnpj, cpf_cifrado, foto, conferido_em, ...dados } = rows[0];
   const cpf = cpf_cifrado && decifrarCpf(cpf_cifrado, contexto.usuarioId);
-  return { dados, email, organizacao, cnpj, finalDoCpf: cpf ? cpf.slice(-2) : null, foto };
+  return { dados, email, organizacao, cnpj, finalDoCpf: cpf ? cpf.slice(-2) : null, foto, conferidoEm: conferido_em };
 }
 
 export async function salvarPerfil(

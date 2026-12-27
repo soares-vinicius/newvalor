@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { NextRequest } from "next/server";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it, vi } from "vitest";
@@ -61,6 +62,20 @@ it("grava a data e a versão, só para quem aceitou, e repetir não muda a data"
   await aceitarTermos(PESSOA, VERSAO_DOS_TERMOS);
   expect(await buscarAceite(PESSOA)).toEqual(primeiro);
   expect(await situacaoDe(BRISA.colaborador)).toEqual({ situacao: "convidado", termos_versao: null });
+});
+
+it("texto novo pede aceite novo, sem perder a conta", async () => {
+  await dono.query("UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = '2026-12-26', termos_versao = '2026-12-26' WHERE id = $1", [
+    AURORA.colaborador,
+  ]);
+  expect(await buscarContexto(entrada, AURORA.colaborador)).toEqual(PESSOA);
+  await aceitarTermos(PESSOA, VERSAO_DOS_TERMOS);
+  expect(await situacaoDe(AURORA.colaborador)).toEqual({ situacao: "ativo", termos_versao: VERSAO_DOS_TERMOS });
+  expect(await buscarContexto(entrada, AURORA.colaborador)).toEqual({ ...PESSOA, termosAceitos: true });
+});
+
+it("as contas de exemplo já aceitaram a versão atual", async () => {
+  expect(await readFile("banco/exemplo.sql", "utf8")).toContain(`'${VERSAO_DOS_TERMOS}'`);
 });
 
 it("não aceita uma versão diferente da que está no ar", async () => {

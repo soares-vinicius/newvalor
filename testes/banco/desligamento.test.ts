@@ -69,7 +69,7 @@ it("a lista traz só a própria empresa, busca por parte do e-mail e não revela
     filtro: { busca: "", situacao: "todas", pagina: 1 },
     total: 1,
     paginas: 1,
-    pessoas: [{ id: AURORA.colaborador, email: "pessoa@aurora.example", desligada: false, emailAConfirmar: true }],
+    pessoas: [{ id: AURORA.colaborador, email: "pessoa@aurora.example", nome: "", desligada: false, emailAConfirmar: true, perfilAConferir: false }],
   });
   expect((await listarColaboradores(RH, { busca: " PESSOA@ " })).total).toBe(1);
   expect((await listarColaboradores(RH, { busca: "pessoa@\0" })).total).toBe(1);

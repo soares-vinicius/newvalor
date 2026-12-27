@@ -12,13 +12,13 @@ import estilos from "./termos.module.css";
 
 export const metadata: Metadata = { title: "Como usamos seus dados" };
 
-const dataDaVersao = (versao: string) => formatarData(new Date(`${versao}T12:00:00Z`));
+const dataDaVersao = (versao: string) => formatarData(new Date(`${versao.slice(0, 10)}T12:00:00Z`));
 
 export default async function PaginaDosTermos({ searchParams }: { searchParams: Promise<{ mudou?: string }> }) {
   const contexto = await obterSessao(await headers());
   const colaborador = contexto?.papel === "colaborador" ? contexto : null;
   const aceite = colaborador && (await buscarAceite(colaborador));
-  const falta = colaborador && !aceite;
+  const falta = colaborador && !colaborador.termosAceitos;
   const troca = falta && (await buscarTroca(colaborador));
   const { mudou } = await searchParams;
 
@@ -31,7 +31,13 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
           O RH pediu para trocar seu e-mail. <Link href="/clube/email" className="link">Ver o pedido</Link>
         </p>
       )}
-      {falta && <p>Leia antes de começar. Leva um minuto, e você decide se aceita.</p>}
+      {falta && !aceite && <p>Leia antes de começar. Leva um minuto, e você decide se aceita.</p>}
+      {falta && aceite && (
+        <p role="alert">
+          O texto mudou desde o seu aceite. Agora o RH da sua empresa vê o que você escreve no perfil, inclusive o que já
+          está lá. Isso só acontece se você aceitar.
+        </p>
+      )}
       {TERMOS.map(({ titulo, itens }) => (
         <section key={titulo}>
           <h2>{titulo}</h2>
@@ -48,11 +54,11 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
       {falta && (
         <form action={aceitar}>
           <input type="hidden" name="versao" value={VERSAO_DOS_TERMOS} />
-          <button className="botao">Aceitar e ativar minha conta</button>
+          <button className="botao">{aceite ? "Aceitar e continuar" : "Aceitar e ativar minha conta"}</button>
           <p className={estilos.nota}>Se preferir não aceitar agora, toque em “Sair”, no início da página.</p>
         </form>
       )}
-      {aceite && (
+      {aceite && !falta && (
         <p>
           Você aceitou a versão de {dataDaVersao(aceite.versao)} em {formatarDataEHora(aceite.em)}.
         </p>

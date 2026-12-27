@@ -7,6 +7,7 @@ import { desligarColaborador } from "@/colaboradores/desligar";
 import { conferirCpf, corrigirCpf } from "@/colaboradores/ficha";
 import { corrigirEmail } from "@/colaboradores/importar";
 import { campo } from "@/comum/formulario";
+import { validarPerfilDaPessoa } from "@/perfil/para-o-rh";
 
 const NAO_ENCONTRADA = "Esta pessoa não está mais na lista ou já foi desligada.";
 
@@ -35,7 +36,10 @@ export async function validarCpf(id: string, _: EstadoDoCpf, formulario: FormDat
   const cpf = campo(formulario, "cpf");
   if (campo(formulario, "acao") === "corrigir") {
     const resultado = await corrigirCpf(contexto, String(id), cpf);
-    if (resultado === "corrigido") return { cpf: "", aviso: "CPF corrigido no cadastro." };
+    if (resultado === "corrigido") {
+      revalidatePath("/rh/colaboradores/[id]", "page"); // os dados do perfil dizem se o CPF é igual ao do cadastro
+      return { cpf: "", aviso: "CPF corrigido no cadastro." };
+    }
     const erros = {
       invalido: ERRO_DO_CPF,
       de_outra_pessoa: "Este CPF já é de outra pessoa da sua lista. Confira o número.",
@@ -53,6 +57,14 @@ export async function validarCpf(id: string, _: EstadoDoCpf, formulario: FormDat
     case "nao_encontrada":
       return { cpf, erro: NAO_ENCONTRADA };
   }
+}
+
+export type EstadoDaValidacao = { erro?: string };
+
+export async function validarPerfil(id: string, lido: string): Promise<EstadoDaValidacao> {
+  const validou = await validarPerfilDaPessoa(await exigirPapel("rh"), String(id), String(lido));
+  revalidatePath("/rh/colaboradores/[id]", "page");
+  return validou ? {} : { erro: "A pessoa mudou os dados enquanto você lia. Confira de novo." };
 }
 
 export async function desligarDaFicha(id: string): Promise<boolean> {

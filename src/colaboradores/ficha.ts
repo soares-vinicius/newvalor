@@ -1,5 +1,5 @@
 import type { ContextoRh } from "@/acesso/contexto";
-import { registrarImportacao } from "@/auditoria/registrar";
+import { registrarCpfCorrigido } from "@/auditoria/registrar";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { normalizarCpf, protegerCpf } from "./cpf";
@@ -50,8 +50,7 @@ export async function corrigirCpf(contexto: ContextoRh, id: string, digitado: st
         [semNulo(id), protegerCpf(cpf, contexto.empresaId)],
       );
       if (rowCount !== 1) return "nao_encontrada";
-      // Na auditoria, mudar o cadastro de uma pessoa conta como importação de uma pessoa, igual ao cadastro sem planilha.
-      await registrarImportacao(banco, 1);
+      await registrarCpfCorrigido(banco, id);
       return "corrigido";
     });
   } catch (erro) {

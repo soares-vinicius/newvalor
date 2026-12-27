@@ -17,21 +17,30 @@ CREATE TABLE demonstracao (versao text NOT NULL, preparada_em timestamptz NOT NU
 -- Volta aos dados de exemplo se passaram 24 horas ou se alguém tirou o acesso da conta pedida.
 CREATE FUNCTION recomecar_demonstracao(p_email text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $recomeco$
+DECLARE v_apagar uuid[];
 BEGIN
   PERFORM 1 FROM demonstracao FOR UPDATE;  -- um recomeço por vez
   -- Todas as visitas usam as mesmas contas: quem entra não vê o que a visita anterior escreveu sobre si.
-  DELETE FROM perfil p USING usuario u WHERE u.id = p.usuario_id AND u.email = p_email;
-  UPDATE usuario SET nome = '' WHERE email = p_email AND nome <> '';
-  IF EXISTS (SELECT 1 FROM demonstracao WHERE preparada_em > now() - interval '24 hours')
-     AND EXISTS (SELECT 1 FROM usuario u, contexto_do_usuario(u.id) WHERE u.email = p_email) THEN
-    RETURN;
-  END IF;
-  EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('%I', tablename), ', ') || ' CASCADE'
+  -- O RH vê o perfil dos funcionários, então a entrada dele também apaga o que as visitas escreveram neles.
+  SELECT array_agg(u.id) INTO v_apagar FROM usuario u
+   WHERE u.email = p_email
+      OR (u.papel = 'colaborador' AND EXISTS (SELECT 1 FROM usuario r WHERE r.email = p_email AND r.papel = 'rh'));
+  DELETE FROM perfil WHERE usuario_id = ANY (v_apagar);
+  UPDATE usuario SET nome = '' WHERE id = ANY (v_apagar) AND nome <> '';
+  IF NOT EXISTS (SELECT 1 FROM demonstracao WHERE preparada_em > now() - interval '24 hours')
+     OR NOT EXISTS (SELECT 1 FROM usuario u, contexto_do_usuario(u.id) WHERE u.email = p_email) THEN
+    EXECUTE (SELECT 'TRUNCATE ' || string_agg(format('%I', tablename), ', ') || ' CASCADE'
              FROM pg_tables WHERE schemaname = 'public'
               -- A aplicação grava estas duas só quando liga; apagar com ela no ar quebraria o assistente.
               AND tablename NOT IN ('demonstracao', 'oauthResource', 'jwks'));
   ${exemplo}
   UPDATE demonstracao SET preparada_em = now();
+  END IF;
+  -- Um perfil inventado, para o RH ter o que conferir.
+  INSERT INTO perfil (usuario_id, telefone, cep, rua, numero, bairro, cidade, uf)
+  SELECT id, '11900000000', '01001000', 'Rua Exemplo', '10', 'Centro', 'São Paulo', 'SP' FROM usuario WHERE email = 'ana@aurora.example'
+  ON CONFLICT DO NOTHING;
+  IF FOUND THEN UPDATE usuario SET nome = 'Ana Exemplo' WHERE email = 'ana@aurora.example'; END IF;
 END $recomeco$;
 REVOKE EXECUTE ON FUNCTION recomecar_demonstracao(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION recomecar_demonstracao(text) TO vantae_entrada;`;

@@ -1,7 +1,10 @@
 import { NOME_PRODUTO } from "@/config/produto";
 
-/** Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-27";
+/**
+ * Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite, e todos precisam aceitar de novo.
+ * É a data, com um número no fim se o texto mudar duas vezes no mesmo dia. Mude também em banco/exemplo.sql.
+ */
+export const VERSAO_DOS_TERMOS = "2026-12-27.2";
 
 // Cada frase descreve o que o sistema faz hoje. Se o sistema mudar, o texto muda junto.
 export const TERMOS = [
@@ -19,7 +22,7 @@ export const TERMOS = [
     titulo: "Para que usamos",
     itens: [
       "Confirmar que você faz parte da empresa.",
-      "Mostrar seu perfil para você e chamar você pelo nome. O telefone, o endereço, a foto e o CPF do perfil não têm outro uso.",
+      "Mostrar seu perfil para você e para o RH da sua empresa, que confere se os dados estão certos. Ele não tem outro uso.",
       "Gerar seus cupons e impedir que alguém use o mesmo cupom duas vezes.",
       "Somar o uso de todos e mostrar à empresa o resultado do benefício.",
     ],
@@ -27,9 +30,10 @@ export const TERMOS = [
   {
     titulo: "O que sua empresa vê",
     itens: [
-      "Totais do grupo, e só quando há pelo menos 10 pessoas.",
+      "Tudo o que você escreve no perfil: nome, telefone, endereço, foto e o CPF inteiro. Quem vê é o RH, que não pode mudar nada ali.",
+      "Se o perfil está preenchido. Por isso, ela percebe que você usa o clube.",
+      "Do uso do benefício, só totais do grupo, e só quando há pelo menos 10 pessoas.",
       "Seu e-mail. Se você trocar, ela vê o novo.",
-      "Ela não vê o que você escreve no perfil: nome, telefone, endereço, foto e CPF.",
       "Ela não vê quais ofertas você abriu, quais cupons gerou nem onde comprou.",
     ],
   },

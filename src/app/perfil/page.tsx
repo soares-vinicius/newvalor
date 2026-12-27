@@ -5,6 +5,7 @@ import type { Papel } from "@/acesso/contexto";
 import { exigirEntrada } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
+import { formatarDataEHora } from "@/comum/formatar";
 import { emDemonstracao } from "@/config/demonstracao";
 import { NOME_PRODUTO } from "@/config/produto";
 import { formatarCnpj } from "@/empresas/cnpj";
@@ -30,11 +31,17 @@ export default async function PaginaDoPerfil() {
   const funcionario = contexto.papel === "colaborador";
   const [perfil, troca] = await Promise.all([buscarPerfil(contexto), funcionario ? buscarTroca(contexto) : null]);
   if (!perfil) redirect("/entrar");
-  const { dados, email, organizacao, cnpj, finalDoCpf, foto } = perfil;
+  const { dados, email, organizacao, cnpj, finalDoCpf, foto, conferidoEm } = perfil;
   return (
     <Moldura papel={contexto.papel} atual="perfil" estreita>
       <h1>Meu perfil</h1>
       <p>Tudo aqui é opcional. Para apagar um dado, deixe em branco e salve.</p>
+      {funcionario && (
+        <p>
+          O RH da sua empresa vê o que você preencher aqui, com o CPF inteiro.
+          {conferidoEm && ` Ele validou seus dados em ${formatarDataEHora(conferidoEm)}.`}
+        </p>
+      )}
 
       <section className={`cartao ${estilos.quadro}`} aria-labelledby="acesso">
         <h2 id="acesso">Seu acesso</h2>
@@ -74,8 +81,8 @@ export default async function PaginaDoPerfil() {
         <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-cpf">
           <h2 id="titulo-cpf">CPF</h2>
           <p className={estilos.nota}>
-            Fica guardado cifrado, e a tela mostra só os dois últimos números.
-            {funcionario && " Mudar aqui não muda o CPF que o RH cadastrou."}
+            Fica guardado cifrado, e esta tela mostra só os dois últimos números.
+            {funcionario && " O RH vê o número inteiro. Mudar aqui não muda o CPF que ele cadastrou."}
           </p>
           <FormularioDoCpf final={finalDoCpf} />
         </section>

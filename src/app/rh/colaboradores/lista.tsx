@@ -73,7 +73,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
         }}
       >
         <div>
-          <label htmlFor="busca">Buscar por e-mail</label>
+          <label htmlFor="busca">Buscar por nome ou e-mail</label>
           <input id="busca" name="busca" type="search" autoComplete="off" />
         </div>
         <div>
@@ -81,6 +81,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
           <select id="situacao" name="situacao">
             <option value="todas">Todas</option>
             <option value="com_acesso">Com acesso</option>
+            <option value="perfil_a_conferir">Perfil a conferir</option>
             <option value="email_a_confirmar">E-mail a confirmar</option>
             <option value="desligadas">Desligadas</option>
           </select>
@@ -101,9 +102,13 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
         <ul className={`cartao ${estilos.lista}`}>
           {lista.pessoas.map((pessoa) => (
             <li key={pessoa.id}>
-              <Link href={`/rh/colaboradores/${pessoa.id}`} className={`link ${estilos.pessoa}`}>
-                {pessoa.email}
-              </Link>
+              <span className={estilos.pessoa}>
+                {pessoa.nome && <strong>{pessoa.nome}</strong>}
+                <Link href={`/rh/colaboradores/${pessoa.id}`} className="link">
+                  {pessoa.email}
+                </Link>
+              </span>
+              {pessoa.perfilAConferir && <span className="etiqueta">Perfil a conferir</span>}
               {pessoa.emailAConfirmar && <span className="etiqueta">E-mail a confirmar</span>}
               <span className={pessoa.desligada ? "etiqueta" : "etiqueta etiqueta-ativa"}>
                 {pessoa.desligada ? "Desligada" : "Com acesso"}
