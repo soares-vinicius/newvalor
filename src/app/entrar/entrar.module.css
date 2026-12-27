@@ -100,3 +100,15 @@
   display: block;
   color: var(--destaque);
 }
+
+.outrasContas summary {
+  padding: 0.75rem 0;
+  color: var(--destaque);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.outrasContas h2 {
+  margin: 1rem 0 0.75rem;
+  font-size: 1.125rem;
+}

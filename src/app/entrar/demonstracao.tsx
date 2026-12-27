@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { PERFIS } from "@/config/demonstracao";
+import { OUTRAS_CONTAS, PERFIS } from "@/config/demonstracao";
 import { entrarComo } from "./acoes";
 import estilos from "./entrar.module.css";
 
@@ -15,13 +15,30 @@ export function EscolhaDePerfil({ autorizacao }: { autorizacao: string }) {
       <p role="status" className={falhou ? "erro" : undefined}>
         {entrando ? "Entrando…" : falhou && "Não deu para entrar agora. Tente de novo."}
       </p>
-      <div className={estilos.perfis}>
-        {PERFIS.map(({ id, nome, texto }) => (
-          <button key={id} name="perfil" value={id} disabled={entrando} className={estilos.perfil}>
-            <strong>{nome}</strong> {texto}
-          </button>
+      <Contas contas={PERFIS} entrando={entrando} />
+      <details className={estilos.outrasContas}>
+        <summary>Mais contas de teste</summary>
+        {OUTRAS_CONTAS.map(({ tipo, contas }) => (
+          <section key={tipo} aria-label={tipo}>
+            <h2>{tipo}</h2>
+            <Contas contas={contas} entrando={entrando} />
+          </section>
         ))}
-      </div>
+      </details>
     </form>
+  );
+}
+
+type Conta = { id: string; nome: string; texto: string };
+
+function Contas({ contas, entrando }: { contas: readonly Conta[]; entrando: boolean }) {
+  return (
+    <div className={estilos.perfis}>
+      {contas.map(({ id, nome, texto }) => (
+        <button key={id} name="perfil" value={id} disabled={entrando} className={estilos.perfil}>
+          <strong>{nome}</strong> {texto}
+        </button>
+      ))}
+    </div>
   );
 }

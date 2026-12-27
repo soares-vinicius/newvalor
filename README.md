@@ -35,7 +35,7 @@ npm run relatorio:fechar -- 2026-12
 
 ## Demonstração
 
-O site de demonstração roda na Vercel com um banco Neon próprio, e cada visita escolhe um perfil fictício, sem código. As variáveis são as do `.env.example`, com `DEMONSTRACAO=1`. A cada publicação, o banco é recriado se o esquema ou os exemplos mudaram. Veja a [decisão](docs/decisoes/0006-demonstracao-publica.md).
+O site de demonstração roda na Vercel com um banco Neon próprio, e cada visita escolhe um perfil fictício, sem código. As variáveis são as do `.env.example`, com `DEMONSTRACAO=1`. A cada publicação, o banco é recriado se o esquema ou os exemplos mudaram. Veja a [decisão](docs/decisoes/0006-demonstracao-publica.md) e as [contas de teste](docs/contas-de-teste.md).
 
 Os dados voltam ao início sozinhos após 24 horas. Para voltar na hora, use a conexão do dono do banco da demonstração. O comando apaga o que as visitas criaram e recusa qualquer outro banco:
 

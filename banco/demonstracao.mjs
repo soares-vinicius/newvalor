@@ -36,11 +36,20 @@ BEGIN
   ${exemplo}
   UPDATE demonstracao SET preparada_em = now();
   END IF;
-  -- Um perfil inventado, para o RH ter o que conferir.
-  INSERT INTO perfil (usuario_id, telefone, cep, rua, numero, bairro, cidade, uf)
-  SELECT id, '11900000000', '01001000', 'Rua Exemplo', '10', 'Centro', 'São Paulo', 'SP' FROM usuario WHERE email = 'ana@aurora.example'
-  ON CONFLICT DO NOTHING;
-  IF FOUND THEN UPDATE usuario SET nome = 'Ana Exemplo' WHERE email = 'ana@aurora.example'; END IF;
+  -- Carla mostra o primeiro acesso: cada entrada na conta dela encontra os termos por aceitar.
+  IF p_email = 'carla@aurora.example' THEN
+    UPDATE colaborador SET situacao = 'convidado', termos_aceitos_em = NULL, termos_versao = NULL WHERE email = p_email;
+  END IF;
+  -- Perfis inventados, para o RH ter o que conferir. O da Helena já foi validado.
+  WITH novos AS (
+    INSERT INTO perfil (usuario_id, telefone, cep, rua, numero, bairro, cidade, uf, conferido_em)
+    SELECT id, '11900000000', '01001000', 'Rua Exemplo', '10', 'Centro', 'São Paulo', 'SP', CASE email WHEN 'helena@cedro.example' THEN now() END
+      FROM usuario WHERE email IN ('ana@aurora.example', 'bruno@aurora.example', 'fabio@boreal.example', 'helena@cedro.example', 'igor@cedro.example')
+    ON CONFLICT DO NOTHING RETURNING usuario_id)
+  UPDATE usuario u SET nome = v.nome
+    FROM novos, (VALUES ('ana@aurora.example', 'Ana Exemplo'), ('bruno@aurora.example', 'Bruno Exemplo'), ('fabio@boreal.example', 'Fábio Exemplo'),
+                        ('helena@cedro.example', 'Helena Exemplo'), ('igor@cedro.example', 'Igor Exemplo')) AS v (email, nome)
+   WHERE u.id = novos.usuario_id AND u.email = v.email;
 END $recomeco$;
 REVOKE EXECUTE ON FUNCTION recomecar_demonstracao(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION recomecar_demonstracao(text) TO vantae_entrada;`;

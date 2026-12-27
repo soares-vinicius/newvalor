@@ -8,7 +8,7 @@ Quem visita o portfólio precisa ver os quatro perfis sem cadastro, e ainda não
 
 ## Decisão
 
-O site roda na Vercel, com um banco Neon só para ele. Com `DEMONSTRACAO=1`, a tela de entrada troca o código por quatro contas fictícias, listadas em `src/config/demonstracao.ts`.
+O site roda na Vercel, com um banco Neon só para ele. Com `DEMONSTRACAO=1`, a tela de entrada troca o código por contas fictícias, listadas em `src/config/demonstracao.ts`. Quatro aparecem direto; as outras servem para testar situações específicas e estão em [contas de teste](../contas-de-teste.md).
 
 - **Duas travas:** a entrada sem código exige a variável e a função `recomecar_demonstracao`, que só existe no banco criado por `banco/demonstracao.mjs`.
 - **Dados de volta ao início:** acontece na primeira entrada depois de 24 horas, ou quando uma visita tira o acesso da conta escolhida. `npm run demonstracao:restaurar` faz o mesmo na hora.

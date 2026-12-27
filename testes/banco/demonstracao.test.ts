@@ -1,10 +1,19 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { prepararDemonstracao, restaurarDemonstracao } from "../../banco/demonstracao.mjs";
+import type { ContextoColaborador, ContextoRh } from "../../src/acesso/contexto";
 import { obterSessao } from "../../src/acesso/sessao";
-import { PERFIS } from "../../src/config/demonstracao";
+import { encerrarBanco } from "../../src/banco/conexao";
+import { listarColaboradores } from "../../src/colaboradores/listar";
+import { CONTAS, PERFIS } from "../../src/config/demonstracao";
 import { encerrarEntrada } from "../../src/entrada/autenticacao";
 import { entrarNaDemonstracao } from "../../src/entrada/demonstracao";
+import { listarFavoritos } from "../../src/favoritos/favoritos";
+import { buscarOfertas } from "../../src/ofertas/buscar";
+import { CATEGORIAS } from "../../src/ofertas/categorias";
+import { localizarCidades } from "../../src/ofertas/lugares";
+import { ORDENS } from "../../src/ofertas/ordens";
+import { VERSAO_DOS_TERMOS } from "../../src/termos/texto";
 import { apagarDados } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -22,6 +31,7 @@ const contar = async (tabela: string) => (await dono.query(`SELECT count(*)::int
 
 beforeAll(async () => {
   process.env.BANCO_URL_ENTRADA = inject("urlEntrada");
+  process.env.BANCO_URL_APP = inject("urlApp");
   process.env.SITE_URL = "http://localhost:3000";
   process.env.ENTRADA_SEGREDO = "segredo-usado-somente-nos-testes-0000";
   await dono.connect();
@@ -31,6 +41,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 afterAll(async () => {
   await encerrarEntrada();
+  await encerrarBanco();
   await dono.query("DROP FUNCTION IF EXISTS recomecar_demonstracao(text); DROP TABLE IF EXISTS demonstracao");
   await apagarDados(dono);
   await dono.end();
@@ -90,6 +101,14 @@ describe("no banco da demonstração", () => {
     ["rh", "rh"],
     ["parceiro", "parceiro"],
     ["equipe", "admin"],
+    ["funcionario-bruno", "colaborador"],
+    ["funcionario-carla", "colaborador"],
+    ["funcionario-fabio", "colaborador"],
+    ["rh-cedro", "rh"],
+    ["rh-boreal", "rh"],
+    ["parceiro-mercado", "parceiro"],
+    ["parceiro-moda", "parceiro"],
+    ["parceiro-novo", "parceiro"],
   ])("o perfil %s entra sem código", async (perfil, papel) => {
     vi.stubEnv("DEMONSTRACAO", "1");
     const cookies = await entrarNaDemonstracao(perfil, SEM_COOKIE);
@@ -130,7 +149,7 @@ describe("no banco da demonstração", () => {
   it("nenhuma outra conta entra, e sem a variável ninguém entra", async () => {
     expect(await entrarNaDemonstracao("rh", SEM_COOKIE)).toBeNull();
     vi.stubEnv("DEMONSTRACAO", "1");
-    for (const outro of ["", "admin", "bruno@aurora.example"]) {
+    for (const outro of ["", "admin", "bruno@aurora.example", "elisa@aurora.example"]) {
       expect(await entrarNaDemonstracao(outro, SEM_COOKIE)).toBeNull();
     }
   });
@@ -161,12 +180,13 @@ describe("no banco da demonstração", () => {
       (await dono.query("SELECT (SELECT count(*) FROM empresa) e, (SELECT count(*) FROM marca) m, (SELECT count(*) FROM colaborador) c, (SELECT count(*) FROM oferta) o")).rows[0];
     const inicio = await retrato();
     await dono.query("INSERT INTO marca (nome) VALUES ('Criada na visita')");
+    await dono.query("DELETE FROM cupom");
     await dono.query("DELETE FROM oferta_loja");
     await dono.query("UPDATE colaborador SET situacao = 'desligado'");
     await restaurarDemonstracao(inject("urlDono"));
     expect(await retrato()).toEqual(inicio);
     expect(await contar("oferta_loja")).toBeGreaterThan(0);
-    expect((await dono.query("SELECT 1 FROM colaborador WHERE situacao = 'desligado'")).rowCount).toBe(0);
+    expect((await dono.query("SELECT email FROM colaborador WHERE situacao = 'desligado'")).rows).toEqual([{ email: "kaio@cedro.example" }]);
   });
 
   it("os dados prontos têm mais de uma empresa, marca e pessoa, todas fictícias", async () => {
@@ -176,11 +196,67 @@ describe("no banco da demonstração", () => {
     expect((await dono.query("SELECT 1 FROM colaborador WHERE email NOT LIKE '%.example'")).rowCount).toBe(0);
   });
 
-  it.each(PERFIS)("se uma visita tirar o acesso de $nome, a próxima ainda entra", async ({ id, email }) => {
+  it.each(CONTAS)("se uma visita tirar o acesso de $nome, a próxima ainda entra", async ({ id, email }) => {
     vi.stubEnv("DEMONSTRACAO", "1");
     await dono.query("UPDATE colaborador SET situacao = 'desligado' WHERE email = $1", [email]);
     await dono.query("UPDATE empresa SET situacao = 'suspensa'");
     await dono.query("UPDATE marca SET situacao = 'inativa'");
     expect(await entrarNaDemonstracao(id, SEM_COOKIE)).not.toBeNull();
+  });
+
+  describe("os dados prontos dão o que testar", () => {
+    const contextoDe = async <T>(perfil: string) => {
+      vi.stubEnv("DEMONSTRACAO", "1");
+      const cookies = await entrarNaDemonstracao(perfil, SEM_COOKIE);
+      return (await obterSessao(new Headers({ cookie: cookies!.map((linha) => linha.split(";")[0]).join("; ") }))) as T;
+    };
+
+    beforeAll(() => restaurarDemonstracao(inject("urlDono")));
+
+    it("em cada categoria, ordem e página das promoções", async () => {
+      const bruno = await contextoDe<ContextoColaborador>("funcionario-bruno");
+      const todas = await buscarOfertas(bruno, {}, { limite: 100 });
+      expect(todas.total).toBeGreaterThan(20); // passa de uma página
+      expect(todas.ofertas[0]!.titulo).toBe("15% no almoço"); // o roteiro do teste com 5 pessoas começa por ela
+      for (const { valor } of CATEGORIAS) expect((await buscarOfertas(bruno, { categoria: valor })).total, valor).toBeGreaterThan(1);
+      const primeiras = await Promise.all(ORDENS.map(async ({ valor }) => (await buscarOfertas(bruno, { ordem: valor })).ofertas[0]!.id));
+      expect(new Set(primeiras).size).toBe(ORDENS.length);
+      expect(localizarCidades(todas.cidades)).toHaveLength(todas.cidades.length);
+    });
+
+    it("com promoções que não podem aparecer", async () => {
+      const bruno = await contextoDe<ContextoColaborador>("funcionario-bruno");
+      for (const busca of ["carnes", "refrigerantes", "congelados", "frios", "jaquetas", "acessórios", "toda a loja", "marca inativa"]) {
+        expect((await dono.query("SELECT 1 FROM oferta WHERE strpos(titulo, $1) > 0", [busca])).rowCount, busca).toBe(1);
+        expect((await buscarOfertas(bruno, { busca })).total, busca).toBe(0);
+      }
+    });
+
+    it("nas etiquetas, nos favoritos e nos avisos do Bruno", async () => {
+      const bruno = await contextoDe<ContextoColaborador>("funcionario-bruno");
+      const { ofertas } = await buscarOfertas(bruno, {}, { limite: 100 });
+      expect(new Set(ofertas.map(({ situacao }) => situacao))).toEqual(new Set([null, "ativada", "resgatada", "usada"]));
+      const { novas, lojas, ofertas: favoritas } = await listarFavoritos(bruno);
+      expect([novas.length, lojas.length, favoritas.length]).toEqual([2, 2, 2]);
+    });
+
+    it("em cada situação da lista do RH", async () => {
+      const rh = await contextoDe<ContextoRh>("rh-cedro");
+      expect((await listarColaboradores(rh)).paginas).toBe(2);
+      for (const situacao of ["com_acesso", "email_a_confirmar", "desligadas", "perfil_a_conferir"] as const) {
+        expect((await listarColaboradores(rh, { situacao })).total, situacao).toBeGreaterThan(0);
+      }
+    });
+
+    it("a Carla sempre encontra os termos por aceitar, e as outras contas já aceitaram", async () => {
+      await contextoDe("funcionario-carla");
+      await dono.query("UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = now(), termos_versao = $1 WHERE email = 'carla@aurora.example'", [
+        VERSAO_DOS_TERMOS,
+      ]);
+      expect(await contextoDe("funcionario-carla")).toMatchObject({ termosAceitos: false });
+      for (const perfil of ["funcionario", "funcionario-bruno", "funcionario-fabio"]) {
+        expect(await contextoDe(perfil), perfil).toMatchObject({ termosAceitos: true });
+      }
+    });
   });
 });
