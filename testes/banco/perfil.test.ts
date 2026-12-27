@@ -34,6 +34,7 @@ beforeEach(async () => {
   await apagarDados(dono);
   await criarDados(dono);
   await dono.query("INSERT INTO usuario (id, email, papel) VALUES ($1, 'equipe@vantae.example', 'admin')", [ADMIN.usuarioId]);
+  await dono.query("UPDATE marca SET cnpj = 'TESTEMERCADO00' WHERE id = $1", [PARCEIRO.marcaId]);
   await dono.query("INSERT INTO usuario (id, email, papel, marca_id) VALUES ($1, 'parceiro@mercado.example', 'parceiro', $2)", [
     PARCEIRO.usuarioId,
     PARCEIRO.marcaId,
@@ -61,7 +62,7 @@ const CPF = cpfDeTeste(123_123_123);
 const PERFIS: [Contexto, string, string | null, string | null, boolean][] = [
   [PESSOA_AURORA, "pessoa@aurora.example", "Empresa Aurora", null, true],
   [RH_AURORA, "rh@aurora.example", "Empresa Aurora", "TESTEAURORA000", false],
-  [PARCEIRO, "parceiro@mercado.example", "Mercado Exemplo", null, false],
+  [PARCEIRO, "parceiro@mercado.example", "Mercado Exemplo", "TESTEMERCADO00", false],
   [ADMIN, "equipe@vantae.example", null, null, true],
 ];
 

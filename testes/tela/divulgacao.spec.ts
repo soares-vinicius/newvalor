@@ -71,6 +71,10 @@ test("o Parceiro divulga com imagem e código, a pessoa pega o código, e a muda
   await ana.getByRole("button", { name: "Pegar código" }).click();
   await expect(ana.getByRole("listitem").filter({ hasText: titulo })).toContainText("MASSA15");
   await semRolagemLateral(ana);
+  // Na lista de promoções, ela continua com a etiqueta.
+  await ana.goto("/clube");
+  await expect(ana.getByRole("listitem").filter({ hasText: titulo })).toContainText("Resgatado");
+  await semRolagemLateral(ana);
 
   // Quem não entrou abre a página pública, mas não vê o código.
   await page.reload();

@@ -7,7 +7,7 @@ import { ORDENS, type Ordem } from "./ordens";
 import type { FormaDeUso } from "./validar";
 
 export type Filtro = {
-  /** Palavras do nome da promoção, da loja ou da categoria. */
+  /** Palavras do nome, da descrição ou das etiquetas da promoção, da loja ou da categoria. */
   busca?: string;
   /** Nome da marca, que na tela da pessoa se chama loja. */
   marca?: string;
@@ -29,8 +29,8 @@ export type OfertaNoCatalogo = {
   cidades: string[];
   /** Marcada pela pessoa. Para o RH, sempre falso. */
   favorita: boolean;
-  /** "ativada": há um cupom para usar. "usada": a pessoa chegou ao limite. "resgatada": já pegou o código da marca. Para o RH, sempre null. */
-  situacao: "ativada" | "usada" | "resgatada" | null;
+  /** "ativada": há um cupom para usar. "resgatada": pegou o código da marca. "usada": chegou ao limite. Para o RH, sempre null. */
+  situacao: "ativada" | "resgatada" | "usada" | null;
 };
 export type Alternativa = Filtro & { total: number };
 export type Catalogo = {
@@ -54,12 +54,12 @@ export const VALIDAS = `
  WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
 
 /** As colunas de OfertaNoCatalogo. */
-export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
-  o.imagem_id AS "imagemId",
+export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.imagem_id AS "imagemId",
   ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
          WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades,
   EXISTS (SELECT 1 FROM favorito_oferta f WHERE f.oferta_id = o.id AND f.colaborador_id = ctx_colaborador()) AS favorita,
-  (SELECT CASE WHEN o.forma = 'codigo' THEN CASE WHEN count(*) > 0 THEN 'resgatada' END
+  -- O código da marca vale enquanto a promoção durar, por isso o prazo gravado nele não conta.
+  (SELECT CASE WHEN o.forma = 'codigo' THEN CASE WHEN bool_or(c.situacao = 'gerado') THEN 'resgatada' END
                WHEN bool_or(c.situacao = 'gerado' AND c.expira_em > now()) THEN 'ativada'
                WHEN count(*) FILTER (WHERE c.situacao = 'usado') >= o.limite_por_pessoa THEN 'usada' END
      FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()) AS situacao`;
@@ -77,7 +77,7 @@ const COM_FILTRO = `${VALIDAS}
    AND ($3::text IS NULL OR lower(m.nome) = lower($3))
    AND NOT EXISTS (
          SELECT 1 FROM unnest($4::text[]) palavra
-          WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria)")}, palavra) = 0)`;
+          WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria, o.descricao, array_to_string(o.etiquetas, ' '))")}, palavra) = 0)`;
 
 /** Posição da cidade pedida mais próxima. Sem filtro de lugar, é igual para todas. */
 const MAIS_PERTO = `(
@@ -145,11 +145,11 @@ export async function buscarOfertas(
 
 export type LojaDaOferta = { id: string; nome: string; cidade: string };
 export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & {
+  marcaId: string;
   descricao: string;
   imagemDescricao: string;
   etiquetas: string[];
   forma: FormaDeUso;
-  marcaId: string;
   limitePorPessoa: number;
   lojas: LojaDaOferta[];
 };
@@ -171,6 +171,27 @@ export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: str
     );
     return { ...rows[0], lojas };
   });
+}
+
+function limparCidades(cidades: string[]): string[] {
+  return cidades
+    .map((cidade) => semNulo(cidade).trim())
+    .filter(Boolean)
+    .slice(0, MAXIMO_DE_CIDADES);
+}
+
+/** O cartão mostra só as primeiras cidades: as próximas da pessoa vêm antes. */
+function proximasPrimeiro(cidades: string[], perto: string[]): string[] {
+  const ordem = perto.map((cidade) => cidade.toLowerCase());
+  const proximas = cidades.filter((cidade) => ordem.includes(cidade.toLowerCase()));
+  proximas.sort((a, b) => ordem.indexOf(a.toLowerCase()) - ordem.indexOf(b.toLowerCase()));
+  return [...proximas, ...cidades.filter((cidade) => !proximas.includes(cidade))];
+}
+
+/** Os valores de $1 a $4 em COM_FILTRO. */
+function parametros({ busca, marca, categoria, cidade, perto }: Filtro) {
+  const palavras = semAcento(busca ?? "").split(/\s+/).filter(Boolean);
+  return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras];
 }
 
 export type OfertaPublica = Omit<OfertaNoCatalogo, "favorita" | "situacao"> & {
@@ -203,27 +224,6 @@ export async function listarPublicas(): Promise<{ id: string; titulo: string }[]
     banco.query<{ id: string; titulo: string }>(`SELECT o.id, o.titulo ${VALIDAS} AND o.publica ORDER BY o.inicio DESC LIMIT 50000`),
   );
   return rows;
-}
-
-function limparCidades(cidades: string[]): string[] {
-  return cidades
-    .map((cidade) => semNulo(cidade).trim())
-    .filter(Boolean)
-    .slice(0, MAXIMO_DE_CIDADES);
-}
-
-/** O cartão mostra só as primeiras cidades: as próximas da pessoa vêm antes. */
-function proximasPrimeiro(cidades: string[], perto: string[]): string[] {
-  const ordem = perto.map((cidade) => cidade.toLowerCase());
-  const proximas = cidades.filter((cidade) => ordem.includes(cidade.toLowerCase()));
-  proximas.sort((a, b) => ordem.indexOf(a.toLowerCase()) - ordem.indexOf(b.toLowerCase()));
-  return [...proximas, ...cidades.filter((cidade) => !proximas.includes(cidade))];
-}
-
-/** Os valores de $1 a $4 em COM_FILTRO. */
-function parametros({ busca, marca, categoria, cidade, perto }: Filtro) {
-  const palavras = semAcento(busca ?? "").split(/\s+/).filter(Boolean);
-  return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras];
 }
 
 async function contar(banco: PoolClient, filtro: Filtro): Promise<number> {

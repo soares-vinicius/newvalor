@@ -161,6 +161,21 @@ it("marca a promoção que a pessoa já pegou, só para ela", async () => {
   expect(await situacao()).toBeNull();
 });
 
+it("o código da marca fica como resgatado enquanto a promoção durar", async () => {
+  const id = await criar({ titulo: "De código", mudanca: "forma = 'codigo', codigo_promocional = 'VALE10'" });
+  await comContexto(PESSOA_AURORA, (banco) => banco.query("SELECT gerar_cupom($1)", [id]));
+  // O Parceiro esticou o prazo: o que foi gravado ao resgatar ficou para trás.
+  await dono.query("UPDATE cupom SET expira_em = now()");
+  expect((await buscarCondicoes(PESSOA_AURORA, id))!.situacao).toBe("resgatada");
+  expect((await buscarCondicoes(RH_AURORA, id))!.situacao).toBeNull();
+});
+
+it("a busca também olha a descrição e as etiquetas", async () => {
+  await criar({ titulo: "Almoço", mudanca: "descricao = 'Prato principal', etiquetas = '{família,massas}'" });
+  await criar({ titulo: "Outra" });
+  expect(await titulos({ busca: "FAMILIA principal" })).toEqual(["Almoço"]);
+});
+
 it("ordena por data, desconto e nome", async () => {
   await criar({ titulo: "Banana", mudanca: "desconto_percent = 30, inicio = now() - interval '3 days'" });
   await criar({ titulo: "Água", mudanca: "desconto_percent = 5, inicio = now() - interval '1 day'", cidades: ["Campinas"] });

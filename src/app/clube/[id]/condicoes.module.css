@@ -114,6 +114,13 @@
   margin-top: 0.75rem;
 }
 
+.favoritos {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: favoritos;
+  gap: 0.75rem;
+}
+
 .sobre {
   grid-area: sobre;
 }
@@ -124,13 +131,6 @@
 
 .sobre p {
   white-space: pre-line;
-}
-
-.favoritos {
-  display: flex;
-  flex-wrap: wrap;
-  grid-area: favoritos;
-  gap: 0.75rem;
 }
 
 .parecidas {
