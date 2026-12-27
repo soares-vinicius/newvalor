@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import type { Lista, Pessoa } from "@/colaboradores/listar";
+import type { Filtro, Lista, Pessoa, Situacao } from "@/colaboradores/listar";
 import { buscar, desligar } from "./acoes";
 import estilos from "./colaboradores.module.css";
+import { JanelaDeDesligar } from "./janela-de-desligar";
 
 const FALHA = "Não foi possível concluir. Confira a internet e tente de novo.";
 
@@ -15,12 +17,25 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
   const janela = useRef<HTMLDialogElement>(null);
   const mensagem = useRef<HTMLParagraphElement>(null);
 
-  const aoBuscar = (busca: string) =>
+  const aoBuscar = (filtro: Filtro) =>
     iniciar(async () => {
       try {
-        const nova = await buscar(busca);
+        const nova = await buscar(filtro);
         setLista(nova);
         setAviso({ texto: nova.total === 1 ? "1 pessoa encontrada." : `${numero(nova.total)} pessoas encontradas.` });
+      } catch {
+        setAviso({ texto: FALHA, erro: true });
+      }
+    });
+
+  const irPara = (pagina: number) =>
+    iniciar(async () => {
+      try {
+        const nova = await buscar({ ...lista.filtro, pagina });
+        setLista(nova);
+        setAviso({ texto: `Página ${numero(nova.filtro.pagina)} de ${numero(nova.paginas)}.` });
+        // A lista é longa: sem isto, a pessoa ficaria no fim da página nova.
+        mensagem.current?.focus();
       } catch {
         setAviso({ texto: FALHA, erro: true });
       }
@@ -29,7 +44,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
   const aoDesligar = (pessoa: Pessoa) =>
     iniciar(async () => {
       try {
-        const { desligou, lista: nova } = await desligar(pessoa.id, lista.busca);
+        const { desligou, lista: nova } = await desligar(pessoa.id, lista.filtro);
         setLista(nova);
         setAviso(
           desligou
@@ -44,6 +59,8 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
       mensagem.current?.focus();
     });
 
+  const filtrada = lista.filtro.busca !== "" || lista.filtro.situacao !== "todas";
+  const { pagina } = lista.filtro;
   return (
     <>
       <form
@@ -51,12 +68,22 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
         className={`formulario ${estilos.busca}`}
         onSubmit={(evento) => {
           evento.preventDefault();
-          aoBuscar(String(new FormData(evento.currentTarget).get("busca") ?? ""));
+          const dados = new FormData(evento.currentTarget);
+          aoBuscar({ busca: String(dados.get("busca") ?? ""), situacao: dados.get("situacao") as Situacao, pagina: 1 });
         }}
       >
         <div>
           <label htmlFor="busca">Buscar por e-mail</label>
           <input id="busca" name="busca" type="search" autoComplete="off" />
+        </div>
+        <div>
+          <label htmlFor="situacao">Situação</label>
+          <select id="situacao" name="situacao">
+            <option value="todas">Todas</option>
+            <option value="com_acesso">Com acesso</option>
+            <option value="email_a_confirmar">E-mail a confirmar</option>
+            <option value="desligadas">Desligadas</option>
+          </select>
         </div>
         <button className="botao" disabled={ocupado}>
           Buscar
@@ -68,13 +95,16 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
       </p>
 
       {lista.total === 0 && (
-        <p>{lista.busca ? "Ninguém com este e-mail. Confira o que digitou." : "Nenhum colaborador ainda. Cadastre uma pessoa ou importe a planilha."}</p>
+        <p>{filtrada ? "Ninguém encontrado. Mude a busca ou a situação." : "Nenhum colaborador ainda. Cadastre uma pessoa ou importe a planilha."}</p>
       )}
       {lista.pessoas.length > 0 && (
         <ul className={`cartao ${estilos.lista}`}>
           {lista.pessoas.map((pessoa) => (
             <li key={pessoa.id}>
-              <span className={estilos.pessoa}>{pessoa.email}</span>
+              <Link href={`/rh/colaboradores/${pessoa.id}`} className={`link ${estilos.pessoa}`}>
+                {pessoa.email}
+              </Link>
+              {pessoa.emailAConfirmar && <span className="etiqueta">E-mail a confirmar</span>}
               <span className={pessoa.desligada ? "etiqueta" : "etiqueta etiqueta-ativa"}>
                 {pessoa.desligada ? "Desligada" : "Com acesso"}
               </span>
@@ -94,26 +124,30 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
           ))}
         </ul>
       )}
-      {lista.total > lista.pessoas.length && (
-        <p>
-          Mostrando {lista.pessoas.length} de {numero(lista.total)} pessoas. Use a busca para encontrar as outras.
-        </p>
+      {lista.paginas > 1 && (
+        <nav aria-label="Páginas da lista" className={estilos.paginas}>
+          <button className="botao botao-secundario" disabled={ocupado || pagina === 1} onClick={() => irPara(pagina - 1)}>
+            Anterior
+          </button>
+          <span>
+            Página {numero(pagina)} de {numero(lista.paginas)}
+          </span>
+          <button
+            className="botao botao-secundario"
+            disabled={ocupado || pagina === lista.paginas}
+            onClick={() => irPara(pagina + 1)}
+          >
+            Próxima
+          </button>
+        </nav>
       )}
 
-      <dialog ref={janela} className={estilos.janela} aria-labelledby="titulo-desligar" aria-describedby="efeito-desligar">
-        <h2 id="titulo-desligar">Desligar esta pessoa?</h2>
-        <p className={estilos.email}>{escolhida?.email}</p>
-        <p id="efeito-desligar">
-          O acesso é encerrado agora, mesmo se ela estiver usando o clube, e os cupons não usados são cancelados. Não dá
-          para desfazer por aqui.
-        </p>
-        <button className="botao" autoFocus disabled={ocupado} onClick={() => janela.current?.close()}>
-          Manter acesso
-        </button>
-        <button className={`botao ${estilos.perigo}`} disabled={ocupado} onClick={() => escolhida && aoDesligar(escolhida)}>
-          {ocupado ? "Desligando…" : "Desligar e bloquear"}
-        </button>
-      </dialog>
+      <JanelaDeDesligar
+        ref={janela}
+        email={escolhida?.email}
+        ocupado={ocupado}
+        aoConfirmar={() => escolhida && aoDesligar(escolhida)}
+      />
     </>
   );
 }

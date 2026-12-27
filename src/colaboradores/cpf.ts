@@ -1,6 +1,8 @@
 import { createHmac } from "node:crypto";
 import { segredo } from "@/config/ambiente";
 
+export const ERRO_DO_CPF = "O CPF não é válido. Confira os 11 números.";
+
 function digito(base: string): number {
   const soma = [...base].reduce((total, numero, i) => total + Number(numero) * (base.length + 1 - i), 0);
   return ((soma * 10) % 11) % 10;
