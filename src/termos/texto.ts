@@ -1,7 +1,7 @@
 import { NOME_PRODUTO } from "@/config/produto";
 
 /** Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite. */
-export const VERSAO_DOS_TERMOS = "2026-12-28";
+export const VERSAO_DOS_TERMOS = "2026-12-27.3";
 
 // Cada frase descreve o que o sistema faz hoje. Se o sistema mudar, o texto muda junto.
 export const TERMOS = [
@@ -9,7 +9,8 @@ export const TERMOS = [
     titulo: "O que guardamos",
     itens: [
       "Seu e-mail, enviado pela sua empresa.",
-      "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número do CPF não fica guardado.",
+      "Seu nome, telefone, endereço, foto e CPF, só se você preencher no seu perfil. Você pode mudar ou apagar quando quiser.",
+      "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número só fica guardado, cifrado, se você o escrever no perfil.",
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
       "As promoções e lojas que você marca como favoritas, e de quais delas quer avisos.",
       "Quando você entrou e o que fez de importante na conta, como aceitar estes termos gerar um cupom ou consultar por um assistente de IA.",
@@ -19,6 +20,7 @@ export const TERMOS = [
     titulo: "Para que usamos",
     itens: [
       "Confirmar que você faz parte da empresa.",
+      "Mostrar seu perfil para você e chamar você pelo nome. O telefone, o endereço, a foto e o CPF do perfil não têm outro uso.",
       "Gerar seus cupons e impedir que alguém use o mesmo cupom duas vezes.",
       "Mostrar seus favoritos e avisar aqui no site quando uma loja favorita publica uma promoção.",
       "Somar o uso de todos e mostrar à empresa o resultado do benefício.",
@@ -28,17 +30,19 @@ export const TERMOS = [
     titulo: "O que sua empresa vê",
     itens: [
       "Totais do grupo, e só quando há pelo menos 10 pessoas.",
+      "Seu e-mail. Se você trocar, ela vê o novo.",
+      "Ela não vê o que você escreve no perfil: nome, telefone, endereço, foto e CPF.",
       "Ela não vê quais ofertas você abriu, o que marcou como favorito, quais cupons gerou nem onde comprou.",
     ],
   },
   {
     titulo: "O que a loja vê",
-    itens: ["O código do cupom e se ele ainda vale. Seus favoritos, seu e-mail e seu CPF não aparecem."],
+    itens: ["O código do cupom e se ele ainda vale. Seu perfil, seus favoritos, seu e-mail e seu CPF não aparecem."],
   },
   {
     titulo: "Se você ligar um assistente de IA",
     itens: [
-      "Só acontece se você autorizar. Ele lê as promoções e não vê seu e-mail, seu CPF, seus cupons nem seus favoritos.",
+      "Só acontece se você autorizar. Ele lê as promoções e não vê seu perfil, seu e-mail, seu CPF, seus cupons nem seus favoritos.",
       "O que você escreve no assistente segue as regras de quem o oferece, não as nossas.",
     ],
   },
@@ -51,6 +55,9 @@ export const TERMOS = [
   },
   {
     titulo: "Se você sair da empresa",
-    itens: [`Seu acesso ao ${NOME_PRODUTO} termina, os cupons não usados são cancelados e seus favoritos são apagados.`],
+    itens: [
+      `Seu acesso ao ${NOME_PRODUTO} termina, e os cupons não usados são cancelados.`,
+      "O que você escreveu no perfil e seus favoritos são apagados.",
+    ],
   },
 ] as const;

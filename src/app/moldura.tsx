@@ -61,9 +61,17 @@ export function Moldura({ papel, atual, estreita, children }: Props) {
             ))}
           </nav>
         )}
-        <form action={sair}>
-          <button className={estilos.sair}>Sair</button>
-        </form>
+        <div className={estilos.conta}>
+          {papel && (
+            <Link href="/perfil" className={estilos.perfil} aria-current={atual === "perfil" ? "page" : undefined}>
+              <Icone nome="perfil" tamanho={22} />
+              Meu perfil
+            </Link>
+          )}
+          <form action={sair}>
+            <button className={estilos.sair}>Sair</button>
+          </form>
+        </div>
       </header>
       <main className={estreita ? `${estilos.conteudo} ${estilos.estreita}` : estilos.conteudo}>{children}</main>
     </div>
