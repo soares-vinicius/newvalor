@@ -107,12 +107,12 @@ export function Desligamento({ ficha }: { ficha: Ficha }) {
         {erro ?? (ficha.desligada ? "Esta pessoa foi desligada e não tem mais acesso." : "Esta pessoa tem acesso ao clube.")}
       </p>
       {ficha.desligada ? (
-        <>
+        <div className="formulario">
           <p>Se a pessoa voltou à empresa, reative. Ela entra com o mesmo e-mail e aceita os termos de novo.</p>
           <button className="botao" disabled={ocupado} onClick={() => mudarAcesso(reativarDaFicha)}>
             {ocupado ? "Aguarde…" : "Reativar o acesso"}
           </button>
-        </>
+        </div>
       ) : (
         <button className="botao-de-texto" onClick={() => janela.current?.showModal()}>
           Desligar esta pessoa
