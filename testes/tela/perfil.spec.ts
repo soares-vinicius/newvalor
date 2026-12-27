@@ -115,14 +115,16 @@ test("trocar o próprio e-mail pede os códigos dos dois endereços", async ({ p
   await expect(page.getByRole("definition").first()).toHaveText(novo);
 });
 
-for (const [email, dados] of [
-  ["parceiro@cantina.example", ["Parceiro", "Cantina Exemplo"]],
-  ["admin@vantae.example", ["Equipe Vantaê"]],
+for (const [email, dados, comCpf] of [
+  ["rh@aurora.example", ["Empresa (RH)", "Empresa Aurora", "11.222.333/0001-81"], false],
+  ["parceiro@cantina.example", ["Parceiro", "Cantina Exemplo"], false],
+  ["admin@vantae.example", ["Equipe Vantaê"], true],
 ] as const) {
   test(`${email} abre o próprio perfil`, async ({ page }) => {
     await entrar(page, email);
     await page.getByRole("link", { name: "Meu perfil" }).click();
     await expect(page.getByRole("definition")).toHaveText([email, ...dados]);
+    await expect(page.getByRole("textbox", { name: "CPF", exact: true })).toHaveCount(comCpf ? 1 : 0);
     await semRolagemLateral(page);
   });
 }

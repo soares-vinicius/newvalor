@@ -57,20 +57,21 @@ const COMPLETO: DadosDoPerfil = {
 const FOTO = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const CPF = cpfDeTeste(123_123_123);
 
-const PERFIS: [Contexto, string, string | null][] = [
-  [PESSOA_AURORA, "pessoa@aurora.example", "Empresa Aurora"],
-  [RH_AURORA, "rh@aurora.example", "Empresa Aurora"],
-  [PARCEIRO, "parceiro@mercado.example", "Mercado Exemplo"],
-  [ADMIN, "equipe@vantae.example", null],
+/** Papel, e-mail, empresa ou marca, CNPJ que aparece e se o perfil usa CPF. */
+const PERFIS: [Contexto, string, string | null, string | null, boolean][] = [
+  [PESSOA_AURORA, "pessoa@aurora.example", "Empresa Aurora", null, true],
+  [RH_AURORA, "rh@aurora.example", "Empresa Aurora", "TESTEAURORA000", false],
+  [PARCEIRO, "parceiro@mercado.example", "Mercado Exemplo", null, false],
+  [ADMIN, "equipe@vantae.example", null, null, true],
 ];
 
-it.each(PERFIS)("$papel vê, preenche e apaga só o próprio perfil", async (contexto, email, organizacao) => {
-  const vazio = { dados: VAZIO, email, organizacao, finalDoCpf: null, foto: null };
+it.each(PERFIS)("$papel vê, preenche e apaga só o próprio perfil", async (contexto, email, organizacao, cnpj, comCpf) => {
+  const vazio = { dados: VAZIO, email, organizacao, cnpj, finalDoCpf: null, foto: null };
   expect(await buscarPerfil(contexto)).toEqual(vazio);
   expect(await salvarPerfil(contexto, COMPLETO)).toEqual({ ok: true, dados: COMPLETO });
-  expect(await guardarCpf(contexto, CPF)).toBe(true);
+  expect(await guardarCpf(contexto, CPF)).toBe(comCpf);
   expect(await guardarFoto(contexto, FOTO)).toBe(true);
-  expect(await buscarPerfil(contexto)).toEqual({ dados: COMPLETO, email, organizacao, finalDoCpf: CPF.slice(-2), foto: FOTO });
+  expect(await buscarPerfil(contexto)).toEqual({ dados: COMPLETO, email, organizacao, cnpj, finalDoCpf: comCpf ? CPF.slice(-2) : null, foto: FOTO });
   expect((await dono.query("SELECT usuario_id FROM perfil")).rows).toEqual([{ usuario_id: contexto.usuarioId }]);
   expect((await dono.query("SELECT id FROM usuario WHERE nome <> ''")).rows).toEqual([{ id: contexto.usuarioId }]);
 
@@ -98,8 +99,8 @@ it("o banco guarda o CPF cifrado, diferente a cada vez, e ele não abre em outra
   await guardarCpf(PESSOA_AURORA, CPF);
   expect((await guardado()).c).not.toEqual(primeiro.c);
 
-  await dono.query("UPDATE perfil SET usuario_id = $1", [AURORA.rh]);
-  expect((await buscarPerfil(RH_AURORA))?.finalDoCpf).toBeNull();
+  await dono.query("UPDATE perfil SET usuario_id = $1", [ADMIN.usuarioId]);
+  expect((await buscarPerfil(ADMIN))?.finalDoCpf).toBeNull();
 });
 
 it("desligar apaga o que a pessoa escreveu, e só o dela", async () => {
@@ -110,6 +111,11 @@ it("desligar apaga o que a pessoa escreveu, e só o dela", async () => {
   );
   expect((await dono.query("SELECT usuario_id FROM perfil")).rows).toEqual([{ usuario_id: AURORA.rh }]);
   expect((await dono.query("SELECT 1 FROM usuario WHERE nome <> ''")).rowCount).toBe(0);
+});
+
+it.each([RH_AURORA, PARCEIRO])("o banco também recusa CPF no perfil de $papel", async (contexto) => {
+  await comContexto(contexto, (banco) => banco.query("SELECT guardar_meu_cpf($1)", [Buffer.alloc(39)]));
+  expect((await dono.query("SELECT 1 FROM perfil WHERE cpf_cifrado IS NOT NULL")).rowCount).toBe(0);
 });
 
 describe("ninguém lê nem muda o perfil de outra pessoa", () => {

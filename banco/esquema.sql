@@ -389,10 +389,10 @@ CREATE FUNCTION ctx_usuario() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER 
    WHERE id = nullif(current_setting('app.usuario_id', true), '')::uuid AND papel::text = ctx_papel()
 $$;
 CREATE FUNCTION meu_perfil()
-RETURNS TABLE (nome text, email text, organizacao text, telefone text, cep text, rua text, numero text,
+RETURNS TABLE (nome text, email text, organizacao text, cnpj text, telefone text, cep text, rua text, numero text,
                complemento text, bairro text, cidade text, uf text, cpf_cifrado bytea, foto bytea)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT u.nome, u.email, coalesce(e.nome, m.nome), coalesce(p.telefone, ''), coalesce(p.cep, ''), coalesce(p.rua, ''),
+  SELECT u.nome, u.email, coalesce(e.nome, m.nome), CASE WHEN u.papel = 'rh' THEN e.cnpj END, coalesce(p.telefone, ''), coalesce(p.cep, ''), coalesce(p.rua, ''),
          coalesce(p.numero, ''), coalesce(p.complemento, ''), coalesce(p.bairro, ''), coalesce(p.cidade, ''),
          coalesce(p.uf, ''), p.cpf_cifrado, p.foto
     FROM usuario u LEFT JOIN empresa e ON e.id = u.empresa_id LEFT JOIN marca m ON m.id = u.marca_id
@@ -409,10 +409,10 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS 
      SET telefone = p_telefone, cep = p_cep, rua = p_rua, numero = p_numero, complemento = p_complemento,
          bairro = p_bairro, cidade = p_cidade, uf = p_uf
 $$;
--- NULL apaga.
+-- NULL apaga. Quem entra por uma empresa ou marca se identifica pelo CNPJ dela, não pelo próprio CPF.
 CREATE FUNCTION guardar_meu_cpf(p_cifrado bytea) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  INSERT INTO perfil (usuario_id, cpf_cifrado) SELECT id, p_cifrado FROM ctx_usuario() id WHERE id IS NOT NULL
+  INSERT INTO perfil (usuario_id, cpf_cifrado) SELECT id, p_cifrado FROM ctx_usuario() id WHERE id IS NOT NULL AND ctx_papel() IN ('colaborador', 'admin')
   ON CONFLICT (usuario_id) DO UPDATE SET cpf_cifrado = p_cifrado
 $$;
 CREATE FUNCTION guardar_minha_foto(p_foto bytea) RETURNS void

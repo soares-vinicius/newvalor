@@ -7,7 +7,8 @@ import { Moldura } from "@/app/moldura";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { emDemonstracao } from "@/config/demonstracao";
 import { NOME_PRODUTO } from "@/config/produto";
-import { buscarPerfil } from "@/perfil/perfil";
+import { formatarCnpj } from "@/empresas/cnpj";
+import { buscarPerfil, usaCpf } from "@/perfil/perfil";
 import { formatarCep, formatarTelefone } from "@/perfil/validar";
 import { FormularioDoCpf } from "./cpf";
 import { FormularioDoEmail } from "./email";
@@ -29,7 +30,7 @@ export default async function PaginaDoPerfil() {
   const funcionario = contexto.papel === "colaborador";
   const [perfil, troca] = await Promise.all([buscarPerfil(contexto), funcionario ? buscarTroca(contexto) : null]);
   if (!perfil) redirect("/entrar");
-  const { dados, email, organizacao, finalDoCpf, foto } = perfil;
+  const { dados, email, organizacao, cnpj, finalDoCpf, foto } = perfil;
   return (
     <Moldura papel={contexto.papel} atual="perfil" estreita>
       <h1>Meu perfil</h1>
@@ -48,6 +49,12 @@ export default async function PaginaDoPerfil() {
               <dd>{organizacao}</dd>
             </>
           )}
+          {cnpj && (
+            <>
+              <dt>CNPJ da empresa</dt>
+              <dd>{formatarCnpj(cnpj)}</dd>
+            </>
+          )}
         </dl>
       </section>
 
@@ -63,14 +70,16 @@ export default async function PaginaDoPerfil() {
         />
       </section>
 
-      <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-cpf">
-        <h2 id="titulo-cpf">CPF</h2>
-        <p className={estilos.nota}>
-          Fica guardado cifrado, e a tela mostra só os dois últimos números.
-          {funcionario && " Mudar aqui não muda o CPF que o RH cadastrou."}
-        </p>
-        <FormularioDoCpf final={finalDoCpf} />
-      </section>
+      {usaCpf(contexto.papel) && (
+        <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-cpf">
+          <h2 id="titulo-cpf">CPF</h2>
+          <p className={estilos.nota}>
+            Fica guardado cifrado, e a tela mostra só os dois últimos números.
+            {funcionario && " Mudar aqui não muda o CPF que o RH cadastrou."}
+          </p>
+          <FormularioDoCpf final={finalDoCpf} />
+        </section>
+      )}
 
       <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-email">
         <h2 id="titulo-email">Trocar e-mail</h2>

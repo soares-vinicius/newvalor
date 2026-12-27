@@ -1,4 +1,4 @@
-import type { Contexto } from "@/acesso/contexto";
+import type { Contexto, Papel } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { normalizarCpf } from "@/colaboradores/cpf";
 import { cifrarCpf, decifrarCpf } from "./cifra";
@@ -9,20 +9,22 @@ export type Perfil = {
   email: string;
   /** Empresa ou marca. A equipe interna não tem. */
   organizacao: string | null;
+  /** Só para o RH: o da empresa, que a equipe cadastrou. */
+  cnpj: string | null;
   /** Só os dois últimos números. O CPF inteiro não sai do servidor. */
   finalDoCpf: string | null;
   foto: Buffer | null;
 };
 
-type Linha = DadosDoPerfil & { email: string; organizacao: string | null; cpf_cifrado: Buffer | null; foto: Buffer | null };
+type Linha = DadosDoPerfil & { email: string; organizacao: string | null; cnpj: string | null; cpf_cifrado: Buffer | null; foto: Buffer | null };
 
 /** O perfil de quem está pedindo. Não há como pedir o de outra pessoa. */
 export async function buscarPerfil(contexto: Contexto): Promise<Perfil | null> {
   const { rows } = await comContexto(contexto, (banco) => banco.query<Linha>("SELECT * FROM meu_perfil()"));
   if (!rows[0]) return null;
-  const { email, organizacao, cpf_cifrado, foto, ...dados } = rows[0];
+  const { email, organizacao, cnpj, cpf_cifrado, foto, ...dados } = rows[0];
   const cpf = cpf_cifrado && decifrarCpf(cpf_cifrado, contexto.usuarioId);
-  return { dados, email, organizacao, finalDoCpf: cpf ? cpf.slice(-2) : null, foto };
+  return { dados, email, organizacao, cnpj, finalDoCpf: cpf ? cpf.slice(-2) : null, foto };
 }
 
 export async function salvarPerfil(
@@ -39,10 +41,13 @@ export async function salvarPerfil(
   return resultado;
 }
 
-/** Devolve false se o número não for de um CPF. Não muda o CPF que o RH cadastrou. */
+/** Pessoa física se identifica por CPF. RH e Parceiro entram por uma empresa, que tem CNPJ. */
+export const usaCpf = (papel: Papel): boolean => papel === "colaborador" || papel === "admin";
+
+/** Devolve false se o número não for de um CPF ou se o perfil não usa CPF. Não muda o CPF que o RH cadastrou. */
 export async function guardarCpf(contexto: Contexto, digitado: string): Promise<boolean> {
   const cpf = normalizarCpf(digitado);
-  if (!cpf) return false;
+  if (!cpf || !usaCpf(contexto.papel)) return false;
   await comContexto(contexto, (banco) => banco.query("SELECT guardar_meu_cpf($1)", [cifrarCpf(cpf, contexto.usuarioId)]));
   return true;
 }
