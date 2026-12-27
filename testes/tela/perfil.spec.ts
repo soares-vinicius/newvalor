@@ -117,7 +117,7 @@ test("trocar o próprio e-mail pede os códigos dos dois endereços", async ({ p
 
 for (const [email, dados, comCpf] of [
   ["rh@aurora.example", ["Empresa (RH)", "Empresa Aurora", "11.222.333/0001-81"], false],
-  ["parceiro@cantina.example", ["Parceiro", "Cantina Exemplo"], false],
+  ["parceiro@cantina.example", ["Parceiro", "Cantina Exemplo", "EX.EMP.LO0/0001-54"], false],
   ["admin@vantae.example", ["Equipe Vantaê"], true],
 ] as const) {
   test(`${email} abre o próprio perfil`, async ({ page }) => {
