@@ -205,6 +205,14 @@ it("pausa, retoma e encerra a promoção; o Parceiro não reabre a encerrada", a
   expect(await feitas()).toEqual(["oferta.pausada", "oferta.publicada", "oferta.encerrada"]);
 });
 
+it("a mudança que espera aprovação não aparece como outra promoção", async () => {
+  await dono.query(`
+    INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, edicao_de)
+    SELECT marca_id, 'Título pedido', categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, id
+      FROM oferta WHERE id = '${OFERTA}'`);
+  expect((await listarTodas(ADMIN)).map(({ id }) => id)).toEqual([OFERTA]);
+});
+
 it.each([RH_AURORA, PESSOA_AURORA, PARCEIRO])("o banco impede $papel de fazer o que é da equipe", async (contexto) => {
   const intruso = contexto as unknown as ContextoAdmin;
   const negado = { code: "42501" };
