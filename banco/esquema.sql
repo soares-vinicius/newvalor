@@ -29,7 +29,9 @@ CREATE TABLE empresa (
 CREATE TABLE marca (
   id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   nome      text NOT NULL,
-  situacao  situacao_marca NOT NULL DEFAULT 'ativa'
+  situacao  situacao_marca NOT NULL DEFAULT 'ativa',
+  -- Mesmo formato da empresa. Repete quando uma empresa tem várias marcas; fica vazio até a equipe preencher.
+  cnpj      text CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$')
 );
 CREATE UNIQUE INDEX marca_nome ON marca (lower(nome));
 
@@ -171,6 +173,8 @@ CREATE TABLE registro_auditoria (
   -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
   ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
+                'empresa.editada', 'empresa.suspensa', 'empresa.reativada', 'marca.editada', 'loja.editada',
+                'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
                 'colaborador.importacao', 'colaborador.desligado',
@@ -249,6 +253,9 @@ CREATE POLICY loja_cupom ON cupom TO vantae_loja USING (true);
 CREATE POLICY loja_auditoria ON registro_auditoria FOR INSERT TO vantae_loja WITH CHECK (true);
 CREATE POLICY admin_empresa     ON empresa            TO vantae_admin USING (true);
 CREATE POLICY admin_usuario     ON usuario            TO vantae_admin USING (true);
+-- Quem é funcionário só perde o acesso pelo RH, e ninguém da equipe retira o próprio: sempre sobra um Admin.
+CREATE POLICY admin_retira_acesso ON usuario AS RESTRICTIVE FOR DELETE TO vantae_admin
+  USING (papel <> 'colaborador' AND id <> nullif(current_setting('app.usuario_id', true), '')::uuid);
 CREATE POLICY admin_colaborador ON colaborador        TO vantae_admin USING (true);
 CREATE POLICY admin_cupom       ON cupom              TO vantae_admin USING (true);
 CREATE POLICY admin_relatorio   ON relatorio_mensal   TO vantae_admin USING (true);
@@ -282,6 +289,7 @@ GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em, usado_em) 
 GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
 
 GRANT SELECT, INSERT, UPDATE ON empresa, usuario, marca, loja, oferta, oferta_loja TO vantae_admin;
+GRANT DELETE ON usuario TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;

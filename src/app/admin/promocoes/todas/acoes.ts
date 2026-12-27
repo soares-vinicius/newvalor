@@ -1,0 +1,24 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { exigirPapel } from "@/acesso/exigir";
+import { campo } from "@/comum/formulario";
+import { mudancaConhecida, mudarOferta, type MudancaDaEquipe } from "@/ofertas/equipe";
+
+export type EstadoDaMudanca = { texto: string; falhou: boolean } | null;
+
+const TEXTOS: Record<MudancaDaEquipe, string> = {
+  pausar: "Pausada. Cupons já gerados continuam valendo.",
+  retomar: "A promoção voltou a aparecer.",
+  encerrar: "Encerrada. Cupons já gerados continuam valendo.",
+};
+
+export async function mudar(_: EstadoDaMudanca, formulario: FormData): Promise<EstadoDaMudanca> {
+  const contexto = await exigirPapel("admin");
+  const acao = campo(formulario, "acao");
+  const mudou = mudancaConhecida(acao) && (await mudarOferta(contexto, campo(formulario, "ofertaId"), acao));
+  revalidatePath("/admin/promocoes/todas");
+  return mudou
+    ? { texto: TEXTOS[acao], falhou: false }
+    : { texto: "Nada mudou. Confira a situação da promoção.", falhou: true };
+}

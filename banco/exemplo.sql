@@ -13,7 +13,7 @@ INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac, situacao, term
 SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-26' FROM u WHERE papel = 'colaborador';
 
 WITH m AS (
-  INSERT INTO marca (nome) VALUES ('Cantina Exemplo') RETURNING id
+  INSERT INTO marca (nome, cnpj) VALUES ('Cantina Exemplo', 'EXEMPLO0000154') RETURNING id
 ), u AS (
   INSERT INTO usuario (email, papel, marca_id) SELECT 'parceiro@cantina.example', 'parceiro', id FROM m
 ), l AS (
@@ -28,7 +28,7 @@ WITH m AS (
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marca_id FROM o, l;
 
 WITH m AS (
-  INSERT INTO marca (nome) VALUES ('Mercado Exemplo') RETURNING id
+  INSERT INTO marca (nome, cnpj) VALUES ('Mercado Exemplo', 'EXEMPLO0000235') RETURNING id
 ), l AS (
   INSERT INTO loja (marca_id, nome, cidade, codigo_hash) SELECT id, 'Praia', 'Santos', 'sem-codigo-2' FROM m
   RETURNING id, marca_id

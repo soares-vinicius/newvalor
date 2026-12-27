@@ -11,6 +11,7 @@ test("as regras cabem na tela do celular sem rolar, mesmo com nome longo e muita
   await entrar(equipe, "admin@vantae.example");
   await equipe.goto("/admin/marcas");
   await equipe.getByLabel("Nome da marca").fill(marca);
+  await equipe.getByLabel("CNPJ").fill("11.222.333/0001-81");
   await equipe.getByLabel("E-mail do Parceiro").fill(`rede-${agora}@rede.example`);
   await equipe.keyboard.press("Enter");
   await expect(equipe.getByText("Convite enviado")).toBeVisible();

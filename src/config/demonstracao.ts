@@ -8,5 +8,5 @@ export const PERFIS = [
   { id: "funcionario", nome: "Funcionário", email: "ana@aurora.example", texto: "Busca promoções da empresa em que trabalha." },
   { id: "rh", nome: "Empresa (RH)", email: "rh@aurora.example", texto: "Cadastra e desliga funcionários e vê as promoções." },
   { id: "parceiro", nome: "Parceiro", email: "parceiro@cantina.example", texto: "Cria promoções e cuida das lojas da marca." },
-  { id: "equipe", nome: `Equipe ${NOME_PRODUTO}`, email: "admin@vantae.example", texto: "Aprova promoções e cadastra empresas e marcas." },
+  { id: "equipe", nome: `Equipe ${NOME_PRODUTO}`, email: "admin@vantae.example", texto: "Aprova promoções e edita empresas, marcas e lojas." },
 ] as const;
