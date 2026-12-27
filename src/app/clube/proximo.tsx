@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
+import type { Filtro } from "@/ofertas/buscar";
 import { ordenarPorDistancia, RAIO_KM, type Lugar } from "@/ofertas/distancia";
 import { Icone } from "../icone";
 import estilos from "./clube.module.css";
 import { endereco } from "./endereco";
 
-type Props = { lugares: Lugar[]; categoria?: string; ativo: boolean };
+type Props = { lugares: Lugar[]; filtro: Filtro };
 
 /** Compara a posição com as cidades aqui no aparelho. Para o servidor vão só os nomes das cidades próximas. */
-export function ProximoAMim({ lugares, categoria, ativo }: Props) {
+export function ProximoAMim({ lugares, filtro }: Props) {
+  const ativo = Boolean(filtro.perto);
   const router = useRouter();
   const [aviso, setAviso] = useState<ReactNode>("");
   const [localizando, setLocalizando] = useState(false);
@@ -29,7 +31,7 @@ export function ProximoAMim({ lugares, categoria, ativo }: Props) {
     const maisProxima = cidades[0];
     if (perto.length > 0) {
       terminar("");
-      abrir(() => router.push(endereco({ categoria, perto })));
+      abrir(() => router.push(endereco({ ...filtro, cidade: undefined, ordem: undefined, perto })));
     } else if (maisProxima) {
       terminar(
         <>
@@ -48,7 +50,7 @@ export function ProximoAMim({ lugares, categoria, ativo }: Props) {
   const alternar = () => {
     if (ocupado) return;
     setAviso("");
-    if (ativo) return abrir(() => router.push(endereco({ categoria })));
+    if (ativo) return abrir(() => router.push(endereco({ ...filtro, perto: undefined })));
     if (!navigator.geolocation) return setAviso("Este navegador não informa a localização. Escolha a cidade na lista.");
     setLocalizando(true);
     navigator.geolocation.getCurrentPosition(

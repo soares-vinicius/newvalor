@@ -13,7 +13,12 @@ const ASSISTENTE: Pagina = { icone: "assistente", endereco: "/assistente", rotul
 
 /** No máximo quatro por perfil: é o que cabe na barra do celular. */
 const PAGINAS: Record<Papel, Pagina[]> = {
-  colaborador: [PROMOCOES, { icone: "cupons", endereco: "/clube/cupons", rotulo: "Meus cupons" }, ASSISTENTE],
+  colaborador: [
+    PROMOCOES,
+    { icone: "favoritos", endereco: "/clube/favoritos", rotulo: "Favoritos" },
+    { icone: "cupons", endereco: "/clube/cupons", rotulo: "Meus cupons" },
+    ASSISTENTE,
+  ],
   rh: [
     PROMOCOES,
     { icone: "colaboradores", endereco: "/rh/colaboradores", rotulo: "Colaboradores" },

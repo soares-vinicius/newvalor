@@ -105,6 +105,8 @@ classDiagram
   Empresa "1" *-- "0..*" AdesaoMensal
   Usuario "0..1" -- "0..1" Colaborador
   Colaborador "1" -- "0..*" Cupom
+  Colaborador "0..*" -- "0..*" Oferta : favorita
+  Colaborador "0..*" -- "0..*" Marca : favorita e pede avisos
   Oferta "1" -- "0..*" Cupom
   Loja "0..1" -- "0..*" Cupom : usado em
   Oferta "0..*" -- "1..*" Loja : vale em
@@ -121,7 +123,7 @@ classDiagram
 |---|---|---|---|
 | Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca, com as lojas e promoções dela |
 | Empresa (RH) | `rh` | `vantae_app` | Pessoas da própria empresa, números agregados e o catálogo |
-| Funcionário | `colaborador` | `vantae_app` | Os próprios dados e cupons, e o catálogo |
+| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons e favoritos, e o catálogo |
 | Equipe interna | `admin` | `vantae_admin` | Empresas, marcas e aprovação de promoções |
 
 Os diagramas em imagem são de antes do perfil do Parceiro e ainda não o mostram.

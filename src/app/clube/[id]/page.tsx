@@ -6,9 +6,10 @@ import { Foto, SeloDaMarca } from "@/app/foto";
 import { Icone, type NomeDoIcone } from "@/app/icone";
 import { Moldura } from "@/app/moldura";
 import { formatarData } from "@/comum/formatar";
-import { listarCupons } from "@/cupons/cupons";
+import { buscarLojaFavorita } from "@/favoritos/favoritos";
 import { buscarCondicoes, buscarOfertas, type LojaDaOferta } from "@/ofertas/buscar";
-import { CartaoDaOferta } from "../cartao";
+import { CartaoDaOferta, EtiquetaDaSituacao } from "../cartao";
+import { AvisarDaLoja, Favoritar } from "../favoritar";
 import cartao from "../cartao.module.css";
 import { BotaoDeCupom } from "./gerar";
 import estilos from "./condicoes.module.css";
@@ -23,7 +24,9 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
   const contexto = await exigirPessoaDeEmpresa();
   const oferta = await buscarCondicoes(contexto, (await params).id);
   if (!oferta) notFound();
-  const aberto = contexto.papel === "colaborador" && (await listarCupons(contexto)).some(({ ofertaId }) => ofertaId === oferta.id);
+  const pessoa = contexto.papel === "colaborador" ? contexto : null;
+  const loja = pessoa && (await buscarLojaFavorita(pessoa, oferta.marcaId));
+  const aberto = oferta.situacao === "ativada";
   // Uma a mais, porque a própria promoção pode vir na lista.
   const { ofertas } = await buscarOfertas(contexto, { categoria: oferta.categoria }, { limite: PARECIDAS + 1 });
   const parecidas = ofertas.filter(({ id }) => id !== oferta.id).slice(0, PARECIDAS);
@@ -39,6 +42,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         <div className={estilos.foto}>
           <Foto categoria={oferta.categoria} sizes="(min-width: 60rem) 50rem, 100vw" prioridade />
           <SeloDaMarca marca={oferta.marca} />
+          <EtiquetaDaSituacao situacao={oferta.situacao} />
         </div>
         <dl className={`cartao ${estilos.regras}`}>
           <div>
@@ -69,7 +73,9 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         <section aria-labelledby="cupom" className={estilos.cupom}>
           <h2 id="cupom">{aberto ? "Seu cupom está pronto" : "Cupom"}</h2>
           {contexto.papel === "rh" && <p>Só os funcionários geram cupons.</p>}
-          {contexto.papel === "colaborador" &&
+          {oferta.situacao === "usada" && <p>Você já usou esta promoção o máximo de vezes.</p>}
+          {pessoa &&
+            oferta.situacao !== "usada" &&
             (aberto ? (
               <>
                 <p>Mostre o código a quem atende no caixa.</p>
@@ -81,6 +87,13 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
               <BotaoDeCupom ofertaId={oferta.id} />
             ))}
         </section>
+        {pessoa && (
+          <section aria-label="Favoritos" className={estilos.favoritos}>
+            <Favoritar tipo="oferta" id={oferta.id} nome={oferta.titulo} marcado={oferta.favorita} />
+            <Favoritar tipo="loja" id={oferta.marcaId} nome={oferta.marca} marcado={Boolean(loja)} />
+            {loja && <AvisarDaLoja id={oferta.marcaId} nome={oferta.marca} marcado={loja.avisa} />}
+          </section>
+        )}
         <div className={estilos.parecidas}>
           {parecidas.length > 0 && (
             <>
@@ -89,7 +102,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
               </h2>
               <ul className={cartao.lista}>
                 {parecidas.map((parecida) => (
-                  <CartaoDaOferta key={parecida.id} oferta={parecida} />
+                  <CartaoDaOferta key={parecida.id} oferta={parecida} favoritar={pessoa !== null} />
                 ))}
               </ul>
             </>

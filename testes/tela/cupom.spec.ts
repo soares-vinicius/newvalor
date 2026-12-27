@@ -21,8 +21,11 @@ test("a pessoa gera o cupom pelo teclado e o reencontra depois", async ({ page }
   await expect(cupom.getByText("Praia, Santos")).toBeVisible();
 
   await page.getByRole("link", { name: "Ver promoções" }).click();
+  // A promoção continua na lista, com a etiqueta.
+  await expect(page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" })).toContainText("Ativado");
   await page.getByRole("link", { name: "10% nas compras do mês" }).click();
   await expect(page.getByRole("button", { name: "Gerar cupom" })).toHaveCount(0);
+  await expect(page.getByText("Ativado")).toBeVisible();
   await page.getByRole("link", { name: "Ver meu cupom" }).click();
   await expect(codigo).toHaveText(primeiro);
 });

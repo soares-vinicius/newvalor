@@ -3,9 +3,20 @@ import type { ContextoDeEmpresa } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { CATEGORIAS } from "./categorias";
+import { ORDENS, type Ordem } from "./ordens";
 
-/** "perto" traz as cidades próximas da pessoa, da mais próxima para a mais distante. Com "cidade", é ignorado. */
-export type Filtro = { categoria?: string; cidade?: string; perto?: string[] };
+export type Filtro = {
+  /** Palavras do nome da promoção, da loja ou da categoria. */
+  busca?: string;
+  /** Nome da marca, que na tela da pessoa se chama loja. */
+  marca?: string;
+  categoria?: string;
+  cidade?: string;
+  /** Cidades próximas da pessoa, da mais próxima para a mais distante. Com "cidade", é ignorado. */
+  perto?: string[];
+  /** Sem ordem: as mais próximas quando há "perto"; se não, as mais novas. */
+  ordem?: Ordem;
+};
 export type OfertaNoCatalogo = {
   id: string;
   titulo: string;
@@ -14,6 +25,10 @@ export type OfertaNoCatalogo = {
   desconto: number;
   fim: Date;
   cidades: string[];
+  /** Marcada pela pessoa. Para o RH, sempre falso. */
+  favorita: boolean;
+  /** "ativada": há um cupom para usar. "usada": a pessoa chegou ao limite. Para o RH, sempre null. */
+  situacao: "ativada" | "usada" | null;
 };
 export type Alternativa = Filtro & { total: number };
 export type Catalogo = {
@@ -21,8 +36,9 @@ export type Catalogo = {
   filtro: Filtro;
   ofertas: OfertaNoCatalogo[];
   total: number;
-  /** Cidades com alguma promoção válida, para montar o filtro. */
+  /** Cidades e marcas com alguma promoção válida, para montar o filtro. */
   cidades: string[];
+  marcas: string[];
   /** Só quando nada foi encontrado: buscas parecidas que têm resultado. */
   alternativas: Alternativa[];
 };
@@ -31,15 +47,33 @@ export type Catalogo = {
  * Só a promoção que ainda dá para usar. Marca ativa e aprovação já vêm da regra do banco,
  * e a situação se repete aqui para a consulta não depender só dela.
  */
-const VALIDAS = `
+export const VALIDAS = `
   FROM oferta o JOIN marca m ON m.id = o.marca_id
  WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
+
+/** As colunas de OfertaNoCatalogo. */
+export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
+  ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+         WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades,
+  EXISTS (SELECT 1 FROM favorito_oferta f WHERE f.oferta_id = o.id AND f.colaborador_id = ctx_colaborador()) AS favorita,
+  (SELECT CASE WHEN bool_or(c.situacao = 'gerado' AND c.expira_em > now()) THEN 'ativada'
+               WHEN count(*) FILTER (WHERE c.situacao = 'usado') >= o.limite_por_pessoa THEN 'usada' END
+     FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()) AS situacao`;
+
+/** "Almoço" e "almoco" são a mesma busca. O mesmo que semAcento faz com o que a pessoa digitou. */
+const semAcentoNoBanco = (texto: string) =>
+  `translate(lower(${texto}), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')`;
+const semAcento = (texto: string) => texto.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "");
 
 const COM_FILTRO = `${VALIDAS}
    AND ($1::text IS NULL OR o.categoria = $1)
    AND ($2::text[] IS NULL OR EXISTS (
          SELECT 1 FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
-          WHERE ol.oferta_id = o.id AND lower(l.cidade) IN (SELECT lower(c) FROM unnest($2::text[]) c)))`;
+          WHERE ol.oferta_id = o.id AND lower(l.cidade) IN (SELECT lower(c) FROM unnest($2::text[]) c)))
+   AND ($3::text IS NULL OR lower(m.nome) = lower($3))
+   AND NOT EXISTS (
+         SELECT 1 FROM unnest($4::text[]) palavra
+          WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria)")}, palavra) = 0)`;
 
 /** Posição da cidade pedida mais próxima. Sem filtro de lugar, é igual para todas. */
 const MAIS_PERTO = `(
@@ -47,52 +81,76 @@ const MAIS_PERTO = `(
     JOIN unnest($2::text[]) WITH ORDINALITY p (cidade, posicao) ON lower(p.cidade) = lower(l.cidade)
    WHERE ol.oferta_id = o.id)`;
 
-/** Mais cidades do que isso, só em pedido montado à mão. */
+const ORDENACAO: Record<Ordem, string> = {
+  novas: "o.inicio DESC",
+  antigas: "o.inicio",
+  "maior-desconto": "o.desconto_percent DESC, o.inicio DESC",
+  "menor-desconto": "o.desconto_percent, o.inicio DESC",
+  "a-z": semAcentoNoBanco("o.titulo"),
+  "z-a": `${semAcentoNoBanco("o.titulo")} DESC`,
+};
+
+/** Mais do que isso, só em pedido montado à mão. */
 const MAXIMO_DE_CIDADES = 100;
+export const TAMANHO_DA_BUSCA = 80;
 
 export async function buscarOfertas(
   contexto: ContextoDeEmpresa,
-  pedido: Filtro,
+  pedido: Omit<Filtro, "ordem"> & { ordem?: string },
   { limite = 20, deslocamento = 0 } = {},
 ): Promise<Catalogo> {
   const categoria = CATEGORIAS.find(({ valor }) => valor === pedido.categoria)?.valor;
   const cidade = semNulo(pedido.cidade ?? "").trim() || undefined;
   const perto = cidade ? [] : limparCidades(pedido.perto ?? []);
-  const filtro: Filtro = { ...(categoria && { categoria }), ...(cidade && { cidade }), ...(perto.length > 0 && { perto }) };
+  const busca = semNulo(pedido.busca ?? "").trim().slice(0, TAMANHO_DA_BUSCA) || undefined;
+  const marca = semNulo(pedido.marca ?? "").trim() || undefined;
+  const ordem = ORDENS.find(({ valor }) => valor === pedido.ordem)?.valor;
+  const filtro: Filtro = {
+    ...(busca && { busca }),
+    ...(marca && { marca }),
+    ...(categoria && { categoria }),
+    ...(cidade && { cidade }),
+    ...(perto.length > 0 && { perto }),
+    ...(ordem && { ordem }),
+  };
 
   return comContexto(contexto, async (banco) => {
     const total = await contar(banco, filtro);
     const { rows: ofertas } = await banco.query<OfertaNoCatalogo>(
-      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
-              ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
-                     WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades
-       ${COM_FILTRO}
-       ORDER BY ${MAIS_PERTO}, o.inicio DESC, o.id LIMIT $3 OFFSET $4`,
+      `SELECT ${COLUNAS} ${COM_FILTRO}
+        ORDER BY ${ordem ? ORDENACAO[ordem] : `${MAIS_PERTO}, ${ORDENACAO.novas}`}, o.id LIMIT $5 OFFSET $6`,
       [...parametros(filtro), limite, deslocamento],
     );
     const { rows: cidades } = await banco.query<{ cidade: string }>(
       `SELECT min(l.cidade) AS cidade FROM loja l JOIN oferta_loja ol ON ol.loja_id = l.id
         WHERE ol.oferta_id IN (SELECT o.id ${VALIDAS}) GROUP BY lower(l.cidade) ORDER BY 1`,
     );
+    const { rows: marcas } = await banco.query<{ nome: string }>(
+      `SELECT nome FROM marca WHERE id IN (SELECT o.marca_id ${VALIDAS}) ORDER BY ${semAcentoNoBanco("nome")}`,
+    );
     return {
       filtro,
       ofertas: ofertas.map((oferta) => ({ ...oferta, cidades: proximasPrimeiro(oferta.cidades, perto) })),
       total,
       cidades: cidades.map((linha) => linha.cidade),
+      marcas: marcas.map(({ nome }) => nome),
       alternativas: total === 0 ? await sugerir(banco, filtro) : [],
     };
   });
 }
 
 export type LojaDaOferta = { id: string; nome: string; cidade: string };
-export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & { limitePorPessoa: number; lojas: LojaDaOferta[] };
+export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & {
+  marcaId: string;
+  limitePorPessoa: number;
+  lojas: LojaDaOferta[];
+};
 
 /** O que a pessoa precisa saber antes de gerar o cupom. Null se a promoção não existe ou não dá mais para usar. */
 export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: string): Promise<CondicoesDaOferta | null> {
   return comContexto(contexto, async (banco) => {
     const { rows } = await banco.query<Omit<CondicoesDaOferta, "lojas">>(
-      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
-              o.limite_por_pessoa AS "limitePorPessoa"
+      `SELECT ${COLUNAS}, o.marca_id AS "marcaId", o.limite_por_pessoa AS "limitePorPessoa"
        ${VALIDAS} AND o.id::text = $1`,
       [semNulo(ofertaId)],
     );
@@ -121,9 +179,10 @@ function proximasPrimeiro(cidades: string[], perto: string[]): string[] {
   return [...proximas, ...cidades.filter((cidade) => !proximas.includes(cidade))];
 }
 
-/** Os valores de $1 e $2 em COM_FILTRO. */
-function parametros({ categoria, cidade, perto }: Filtro) {
-  return [categoria ?? null, cidade ? [cidade] : (perto ?? null)];
+/** Os valores de $1 a $4 em COM_FILTRO. */
+function parametros({ busca, marca, categoria, cidade, perto }: Filtro) {
+  const palavras = semAcento(busca ?? "").split(/\s+/).filter(Boolean);
+  return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras];
 }
 
 async function contar(banco: PoolClient, filtro: Filtro): Promise<number> {
@@ -131,16 +190,17 @@ async function contar(banco: PoolClient, filtro: Filtro): Promise<number> {
   return rows[0]!.total;
 }
 
-/** Afrouxa um filtro por vez; por último, sem filtro nenhum. */
-async function sugerir(banco: PoolClient, { categoria, ...lugar }: Filtro): Promise<Alternativa[]> {
-  const tentativas: Filtro[] = [];
-  const temLugar = Boolean(lugar.cidade || lugar.perto);
-  if (categoria && temLugar) tentativas.push(lugar, { categoria });
-  if (categoria || temLugar) tentativas.push({});
+/** Tira um filtro por vez; por último, todos. A ordem escolhida fica. */
+async function sugerir(banco: PoolClient, { ordem, ...filtro }: Filtro): Promise<Alternativa[]> {
+  const { busca, marca, categoria, ...lugar } = filtro;
+  const partes: Filtro[] = [{ busca }, { marca }, { categoria }, lugar].filter((parte) => Object.values(parte).some(Boolean));
+  const tentativas = partes.length > 1 ? partes.map((parte) => partes.filter((outra) => outra !== parte)) : [];
+  if (partes.length > 0) tentativas.push([]);
   const alternativas: Alternativa[] = [];
   for (const tentativa of tentativas) {
-    const total = await contar(banco, tentativa);
-    if (total > 0) alternativas.push({ ...tentativa, total });
+    const outro: Filtro = Object.assign({}, ...tentativa, ordem && { ordem });
+    const total = await contar(banco, outro);
+    if (total > 0) alternativas.push({ ...outro, total });
   }
   return alternativas;
 }
