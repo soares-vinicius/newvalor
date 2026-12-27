@@ -1,8 +1,9 @@
 import type { PoolClient } from "pg";
-import type { ContextoDeEmpresa } from "@/acesso/contexto";
+import { VISITANTE, type ContextoDeEmpresa } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { CATEGORIAS } from "./categorias";
+import type { FormaDeUso } from "./validar";
 
 /** "perto" traz as cidades próximas da pessoa, da mais próxima para a mais distante. Com "cidade", é ignorado. */
 export type Filtro = { categoria?: string; cidade?: string; perto?: string[] };
@@ -13,6 +14,7 @@ export type OfertaNoCatalogo = {
   categoria: string;
   desconto: number;
   fim: Date;
+  imagemId: string | null;
   cidades: string[];
 };
 export type Alternativa = Filtro & { total: number };
@@ -64,6 +66,7 @@ export async function buscarOfertas(
     const total = await contar(banco, filtro);
     const { rows: ofertas } = await banco.query<OfertaNoCatalogo>(
       `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
+              o.imagem_id AS "imagemId",
               ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
                      WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades
        ${COM_FILTRO}
@@ -85,13 +88,21 @@ export async function buscarOfertas(
 }
 
 export type LojaDaOferta = { id: string; nome: string; cidade: string };
-export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & { limitePorPessoa: number; lojas: LojaDaOferta[] };
+export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & {
+  descricao: string;
+  imagemDescricao: string;
+  etiquetas: string[];
+  forma: FormaDeUso;
+  limitePorPessoa: number;
+  lojas: LojaDaOferta[];
+};
 
 /** O que a pessoa precisa saber antes de gerar o cupom. Null se a promoção não existe ou não dá mais para usar. */
 export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: string): Promise<CondicoesDaOferta | null> {
   return comContexto(contexto, async (banco) => {
     const { rows } = await banco.query<Omit<CondicoesDaOferta, "lojas">>(
       `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
+              o.descricao, o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao", o.etiquetas, o.forma,
               o.limite_por_pessoa AS "limitePorPessoa"
        ${VALIDAS} AND o.id::text = $1`,
       [semNulo(ofertaId)],
@@ -104,6 +115,39 @@ export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: str
     );
     return { ...rows[0], lojas };
   });
+}
+
+export type OfertaPublica = Omit<OfertaNoCatalogo, "cidades"> & {
+  descricao: string;
+  imagemDescricao: string;
+  etiquetas: string[];
+  tituloBusca: string;
+  descricaoBusca: string;
+  cidades: string[];
+};
+
+/** Para quem não entrou. O código promocional nunca sai daqui. Null se não é pública ou não dá mais para usar. */
+export async function buscarPublica(ofertaId: string): Promise<OfertaPublica | null> {
+  const { rows } = await comContexto(VISITANTE, (banco) =>
+    banco.query<OfertaPublica>(
+      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.descricao,
+              o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao", o.etiquetas,
+              o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",
+              ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+                     WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades
+       ${VALIDAS} AND o.publica AND o.id::text = $1`,
+      [semNulo(ofertaId)],
+    ),
+  );
+  return rows[0] ?? null;
+}
+
+/** Para o mapa do site. 50 mil é o máximo que os buscadores leem em um arquivo. */
+export async function listarPublicas(): Promise<{ id: string; titulo: string }[]> {
+  const { rows } = await comContexto(VISITANTE, (banco) =>
+    banco.query<{ id: string; titulo: string }>(`SELECT o.id, o.titulo ${VALIDAS} AND o.publica ORDER BY o.inicio DESC LIMIT 50000`),
+  );
+  return rows;
 }
 
 function limparCidades(cidades: string[]): string[] {

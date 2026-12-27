@@ -5,10 +5,15 @@ import { useEffect, useRef } from "react";
 export type Campo<Nome extends string> = {
   nome: Nome;
   rotulo: string;
-  tipo?: "text" | "email" | "date";
+  /** "longo" aceita várias linhas. */
+  tipo?: "text" | "email" | "date" | "longo";
   teclado?: "numeric" | "decimal";
   /** Com opções, o campo vira uma lista de escolha. */
   opcoes?: readonly { valor: string; rotulo: string }[];
+  /** Explicação curta, abaixo do rótulo. */
+  ajuda?: string;
+  /** Máximo de letras. */
+  maximo?: number;
 };
 
 type Props<Nome extends string> = {
@@ -26,18 +31,23 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
 
   return (
     <div ref={grupo}>
-      {campos.map(({ nome, rotulo, tipo = "text", teclado, opcoes }) => {
+      {campos.map(({ nome, rotulo, tipo = "text", teclado, opcoes, ajuda, maximo }) => {
         const erro = erros[nome];
         const comuns = {
           id: nome,
           name: nome,
           defaultValue: dados[nome],
           "aria-invalid": !!erro,
-          "aria-describedby": erro ? `erro-${nome}` : undefined,
+          "aria-describedby": [ajuda && `ajuda-${nome}`, erro && `erro-${nome}`].filter(Boolean).join(" ") || undefined,
         };
         return (
           <div key={nome}>
             <label htmlFor={nome}>{rotulo}</label>
+            {ajuda && (
+              <p id={`ajuda-${nome}`} className="ajuda">
+                {ajuda}
+              </p>
+            )}
             {opcoes ? (
               <select {...comuns}>
                 <option value="">Escolha</option>
@@ -47,8 +57,10 @@ export function Campos<Nome extends string>({ campos, dados, erros }: Props<Nome
                   </option>
                 ))}
               </select>
+            ) : tipo === "longo" ? (
+              <textarea {...comuns} rows={4} maxLength={maximo} />
             ) : (
-              <input {...comuns} type={tipo} inputMode={teclado} autoComplete="off" />
+              <input {...comuns} type={tipo} inputMode={teclado} maxLength={maximo} autoComplete="off" />
             )}
             {erro && (
               <p id={`erro-${nome}`} className="erro">
