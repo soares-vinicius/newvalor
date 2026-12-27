@@ -1,12 +1,13 @@
 import type { PoolClient } from "pg";
-import type { ContextoDeEmpresa } from "@/acesso/contexto";
+import { VISITANTE, type ContextoDeEmpresa } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { CATEGORIAS } from "./categorias";
 import { ORDENS, type Ordem } from "./ordens";
+import type { FormaDeUso } from "./validar";
 
 export type Filtro = {
-  /** Palavras do nome da promoção, da loja ou da categoria. */
+  /** Palavras do nome, da descrição ou das etiquetas da promoção, da loja ou da categoria. */
   busca?: string;
   /** Nome da marca, que na tela da pessoa se chama loja. */
   marca?: string;
@@ -24,11 +25,12 @@ export type OfertaNoCatalogo = {
   categoria: string;
   desconto: number;
   fim: Date;
+  imagemId: string | null;
   cidades: string[];
   /** Marcada pela pessoa. Para o RH, sempre falso. */
   favorita: boolean;
-  /** "ativada": há um cupom para usar. "usada": a pessoa chegou ao limite. Para o RH, sempre null. */
-  situacao: "ativada" | "usada" | null;
+  /** "ativada": há um cupom para usar. "resgatada": pegou o código da marca. "usada": chegou ao limite. Para o RH, sempre null. */
+  situacao: "ativada" | "resgatada" | "usada" | null;
 };
 export type Alternativa = Filtro & { total: number };
 export type Catalogo = {
@@ -52,11 +54,13 @@ export const VALIDAS = `
  WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
 
 /** As colunas de OfertaNoCatalogo. */
-export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim,
+export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.imagem_id AS "imagemId",
   ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
          WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades,
   EXISTS (SELECT 1 FROM favorito_oferta f WHERE f.oferta_id = o.id AND f.colaborador_id = ctx_colaborador()) AS favorita,
-  (SELECT CASE WHEN bool_or(c.situacao = 'gerado' AND c.expira_em > now()) THEN 'ativada'
+  -- O código da marca vale enquanto a promoção durar, por isso o prazo gravado nele não conta.
+  (SELECT CASE WHEN o.forma = 'codigo' THEN CASE WHEN bool_or(c.situacao = 'gerado') THEN 'resgatada' END
+               WHEN bool_or(c.situacao = 'gerado' AND c.expira_em > now()) THEN 'ativada'
                WHEN count(*) FILTER (WHERE c.situacao = 'usado') >= o.limite_por_pessoa THEN 'usada' END
      FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()) AS situacao`;
 
@@ -73,7 +77,7 @@ const COM_FILTRO = `${VALIDAS}
    AND ($3::text IS NULL OR lower(m.nome) = lower($3))
    AND NOT EXISTS (
          SELECT 1 FROM unnest($4::text[]) palavra
-          WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria)")}, palavra) = 0)`;
+          WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria, o.descricao, array_to_string(o.etiquetas, ' '))")}, palavra) = 0)`;
 
 /** Posição da cidade pedida mais próxima. Sem filtro de lugar, é igual para todas. */
 const MAIS_PERTO = `(
@@ -142,6 +146,10 @@ export async function buscarOfertas(
 export type LojaDaOferta = { id: string; nome: string; cidade: string };
 export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & {
   marcaId: string;
+  descricao: string;
+  imagemDescricao: string;
+  etiquetas: string[];
+  forma: FormaDeUso;
   limitePorPessoa: number;
   lojas: LojaDaOferta[];
 };
@@ -150,7 +158,8 @@ export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & {
 export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: string): Promise<CondicoesDaOferta | null> {
   return comContexto(contexto, async (banco) => {
     const { rows } = await banco.query<Omit<CondicoesDaOferta, "lojas">>(
-      `SELECT ${COLUNAS}, o.marca_id AS "marcaId", o.limite_por_pessoa AS "limitePorPessoa"
+      `SELECT ${COLUNAS}, o.marca_id AS "marcaId", o.limite_por_pessoa AS "limitePorPessoa",
+              o.descricao, o.imagem_descricao AS "imagemDescricao", o.etiquetas, o.forma
        ${VALIDAS} AND o.id::text = $1`,
       [semNulo(ofertaId)],
     );
@@ -183,6 +192,38 @@ function proximasPrimeiro(cidades: string[], perto: string[]): string[] {
 function parametros({ busca, marca, categoria, cidade, perto }: Filtro) {
   const palavras = semAcento(busca ?? "").split(/\s+/).filter(Boolean);
   return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras];
+}
+
+export type OfertaPublica = Omit<OfertaNoCatalogo, "favorita" | "situacao"> & {
+  descricao: string;
+  imagemDescricao: string;
+  etiquetas: string[];
+  tituloBusca: string;
+  descricaoBusca: string;
+};
+
+/** Para quem não entrou. O código promocional nunca sai daqui. Null se não é pública ou não dá mais para usar. */
+export async function buscarPublica(ofertaId: string): Promise<OfertaPublica | null> {
+  const { rows } = await comContexto(VISITANTE, (banco) =>
+    banco.query<OfertaPublica>(
+      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.descricao,
+              o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao", o.etiquetas,
+              o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",
+              ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+                     WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades
+       ${VALIDAS} AND o.publica AND o.id::text = $1`,
+      [semNulo(ofertaId)],
+    ),
+  );
+  return rows[0] ?? null;
+}
+
+/** Para o mapa do site. 50 mil é o máximo que os buscadores leem em um arquivo. */
+export async function listarPublicas(): Promise<{ id: string; titulo: string }[]> {
+  const { rows } = await comContexto(VISITANTE, (banco) =>
+    banco.query<{ id: string; titulo: string }>(`SELECT o.id, o.titulo ${VALIDAS} AND o.publica ORDER BY o.inicio DESC LIMIT 50000`),
+  );
+  return rows;
 }
 
 async function contar(banco: PoolClient, filtro: Filtro): Promise<number> {

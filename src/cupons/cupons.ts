@@ -1,9 +1,12 @@
 import type { ContextoColaborador } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
+import type { FormaDeUso } from "@/ofertas/validar";
 
 export type Cupom = {
   id: string;
   ofertaId: string;
+  /** "codigo" é o código da própria marca, igual para todos, que o caixa do Vantaê não valida. */
+  forma: FormaDeUso;
   codigo: string;
   expiraEm: Date;
   titulo: string;
@@ -38,7 +41,7 @@ export async function gerarCupom(contexto: ContextoColaborador, ofertaId: string
 export async function listarCupons(contexto: ContextoColaborador): Promise<Cupom[]> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<Cupom>(
-      `SELECT id, oferta_id AS "ofertaId", codigo, expira_em AS "expiraEm", titulo, marca, desconto, lojas FROM meus_cupons()`,
+      `SELECT id, oferta_id AS "ofertaId", forma, codigo, expira_em AS "expiraEm", titulo, marca, desconto, lojas FROM meus_cupons()`,
     ),
   );
   return rows;

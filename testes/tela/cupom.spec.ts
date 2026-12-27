@@ -10,6 +10,7 @@ test("a pessoa gera o cupom pelo teclado e o reencontra depois", async ({ page }
   const cupom = page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" });
   const codigo = cupom.getByText(/^([0-9A-F]{4}-){2}[0-9A-F]{4}$/);
   await expect(codigo).toBeVisible();
+  await expect(cupom.getByRole("img", { name: "QR code do cupom: 10% nas compras do mês" })).toBeVisible();
   const primeiro = await codigo.innerText();
   await expect(cupom).toContainText("Use até");
   await semRolagemLateral(page);

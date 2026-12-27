@@ -4,24 +4,36 @@ import { notFound } from "next/navigation";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { listarLojas } from "@/lojas/lojas";
-import { buscarDevolvida } from "@/ofertas/ofertas";
+import { buscarParaEditar } from "@/ofertas/ofertas";
+import { enviar } from "../acoes";
 import { FormularioDePromocao } from "../formulario";
 import estilos from "../promocoes.module.css";
 
-export const metadata: Metadata = { title: "Corrigir promoção" };
+export const metadata: Metadata = { title: "Editar promoção" };
 
-export default async function PaginaDeCorrecao({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaginaDeEdicao({ params }: { params: Promise<{ id: string }> }) {
   const contexto = await exigirPapel("parceiro");
   const { id } = await params;
-  const [devolvida, lojas] = await Promise.all([buscarDevolvida(contexto, id), listarLojas(contexto)]);
-  if (!devolvida) notFound();
+  const [promocao, lojas] = await Promise.all([buscarParaEditar(contexto, id), listarLojas(contexto)]);
+  if (!promocao) notFound();
+  const { motivo, aprovada, pendente, ...dados } = promocao;
   return (
     <Moldura papel="parceiro" atual="promocoes" estreita>
-      <h1>Corrigir promoção</h1>
-      <p>O que nossa equipe pediu:</p>
-      <p className={estilos.motivo}>{devolvida.motivo}</p>
+      <h1>Editar promoção</h1>
+      {motivo && (
+        <>
+          <p>O que nossa equipe pediu:</p>
+          <p className={estilos.motivo}>{motivo}</p>
+        </>
+      )}
+      <p>
+        {aprovada
+          ? "Nossa equipe confere a mudança. Até lá, a promoção continua como está. Cupons já gerados mantêm o desconto prometido."
+          : "Nossa equipe confere a promoção antes de ela aparecer para as pessoas."}
+        {pendente && " Você já tem uma mudança esperando, e é ela que está abaixo."}
+      </p>
       <div className={`cartao ${estilos.quadro}`}>
-        <FormularioDePromocao lojas={lojas} corrigir={{ ofertaId: id, campos: devolvida.campos, lojas: devolvida.lojas }} />
+        <FormularioDePromocao lojas={lojas} acao={enviar} editar={{ ofertaId: id, aprovada, ...dados }} />
       </div>
       <p className={estilos.voltar}>
         <Link href="/parceiro/promocoes" className="link">

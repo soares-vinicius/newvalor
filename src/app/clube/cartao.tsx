@@ -10,11 +10,16 @@ type Props = { oferta: OfertaNoCatalogo; favoritar?: boolean; prioridade?: boole
 
 /** O cartão inteiro leva à promoção, mas o link é só o título, para o leitor de tela dizer uma coisa só. */
 export function CartaoDaOferta({ oferta, favoritar, prioridade }: Props) {
-  const { id, titulo, marca, categoria, desconto, fim, cidades, favorita, situacao } = oferta;
+  const { id, titulo, marca, categoria, desconto, fim, imagemId, cidades, favorita, situacao } = oferta;
   return (
     <li className={estilos.cartao}>
       <div className={estilos.foto}>
-        <Foto categoria={categoria} sizes="(min-width: 60rem) 20rem, (min-width: 38rem) 50vw, 100vw" prioridade={prioridade} />
+        <Foto
+          categoria={categoria}
+          imagemId={imagemId}
+          sizes="(min-width: 60rem) 20rem, (min-width: 38rem) 50vw, 100vw"
+          prioridade={prioridade}
+        />
         <SeloDaMarca marca={marca} />
         <EtiquetaDaSituacao situacao={situacao} />
       </div>
@@ -37,10 +42,12 @@ export function CartaoDaOferta({ oferta, favoritar, prioridade }: Props) {
   );
 }
 
+const SITUACOES = { ativada: "Ativado", resgatada: "Resgatado", usada: "Já usado" };
+
 /** A promoção que a pessoa já pegou continua na lista, com esta etiqueta. */
 export function EtiquetaDaSituacao({ situacao }: Pick<OfertaNoCatalogo, "situacao">) {
   if (!situacao) return null;
-  return <strong className={estilos.situacao}>{situacao === "ativada" ? "Ativado" : "Já usado"}</strong>;
+  return <strong className={estilos.situacao}>{SITUACOES[situacao]}</strong>;
 }
 
 /** Marca com muitas lojas não pode encher a tela de cidades. */

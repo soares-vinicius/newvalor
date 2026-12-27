@@ -1,7 +1,7 @@
 /* No celular, a foto é uma faixa baixa: as regras precisam caber na tela sem rolar. */
 .pagina {
   display: grid;
-  grid-template: "foto" "titulo" "regras" "cupom" "favoritos" "parecidas" / minmax(0, 1fr);
+  grid-template: "foto" "titulo" "regras" "cupom" "favoritos" "sobre" "parecidas" / minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -121,6 +121,18 @@
   gap: 0.75rem;
 }
 
+.sobre {
+  grid-area: sobre;
+}
+
+.sobre h2 {
+  font-size: 1.125rem;
+}
+
+.sobre p {
+  white-space: pre-line;
+}
+
 .parecidas {
   grid-area: parecidas;
   margin-top: 0.75rem;
@@ -132,7 +144,7 @@
 
 @media (min-width: 60rem) {
   .pagina {
-    grid-template: "titulo titulo" "foto cupom" "regras cupom" "favoritos favoritos" "parecidas parecidas" / minmax(0, 1fr) 21rem;
+    grid-template: "titulo titulo" "foto cupom" "regras cupom" "favoritos favoritos" "sobre sobre" "parecidas parecidas" / minmax(0, 1fr) 21rem;
     gap: 1.25rem;
   }
 

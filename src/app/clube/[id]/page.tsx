@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirPessoaDeEmpresa } from "@/acesso/exigir";
+import { Etiquetas } from "@/app/etiquetas";
 import { Foto, SeloDaMarca } from "@/app/foto";
 import { Icone, type NomeDoIcone } from "@/app/icone";
 import { Moldura } from "@/app/moldura";
@@ -26,10 +27,11 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
   if (!oferta) notFound();
   const pessoa = contexto.papel === "colaborador" ? contexto : null;
   const loja = pessoa && (await buscarLojaFavorita(pessoa, oferta.marcaId));
-  const aberto = oferta.situacao === "ativada";
+  const aberto = oferta.situacao === "ativada" || oferta.situacao === "resgatada";
   // Uma a mais, porque a própria promoção pode vir na lista.
   const { ofertas } = await buscarOfertas(contexto, { categoria: oferta.categoria }, { limite: PARECIDAS + 1 });
   const parecidas = ofertas.filter(({ id }) => id !== oferta.id).slice(0, PARECIDAS);
+  const doCodigo = oferta.forma === "codigo";
   const visiveis = oferta.lojas.slice(0, LOJAS_VISIVEIS);
   const outras = oferta.lojas.slice(LOJAS_VISIVEIS);
   return (
@@ -40,7 +42,13 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
           <p>{oferta.marca}</p>
         </div>
         <div className={estilos.foto}>
-          <Foto categoria={oferta.categoria} sizes="(min-width: 60rem) 50rem, 100vw" prioridade />
+          <Foto
+            categoria={oferta.categoria}
+            imagemId={oferta.imagemId}
+            descricao={oferta.imagemDescricao}
+            sizes="(min-width: 60rem) 50rem, 100vw"
+            prioridade
+          />
           <SeloDaMarca marca={oferta.marca} />
           <EtiquetaDaSituacao situacao={oferta.situacao} />
         </div>
@@ -55,7 +63,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
           </div>
           <div>
             <Rotulo icone="limite">Limite</Rotulo>
-            <dd>{oferta.limitePorPessoa === 1 ? "1 uso por pessoa" : `${oferta.limitePorPessoa} usos por pessoa`}</dd>
+            <dd>{doCodigo ? "1 código por pessoa" : oferta.limitePorPessoa === 1 ? "1 uso por pessoa" : `${oferta.limitePorPessoa} usos por pessoa`}</dd>
           </div>
           <div className={estilos.lojas}>
             <Rotulo icone="local">{oferta.lojas.length === 1 ? "Loja" : "Lojas"}</Rotulo>
@@ -71,20 +79,20 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
           </div>
         </dl>
         <section aria-labelledby="cupom" className={estilos.cupom}>
-          <h2 id="cupom">{aberto ? "Seu cupom está pronto" : "Cupom"}</h2>
-          {contexto.papel === "rh" && <p>Só os funcionários geram cupons.</p>}
+          <h2 id="cupom">{doCodigo ? (aberto ? "Seu código está pronto" : "Código promocional") : aberto ? "Seu cupom está pronto" : "Cupom"}</h2>
+          {contexto.papel === "rh" && <p>{doCodigo ? "Só os funcionários pegam o código." : "Só os funcionários geram cupons."}</p>}
           {oferta.situacao === "usada" && <p>Você já usou esta promoção o máximo de vezes.</p>}
           {pessoa &&
             oferta.situacao !== "usada" &&
             (aberto ? (
               <>
-                <p>Mostre o código a quem atende no caixa.</p>
+                <p>{doCodigo ? "Informe o código na hora da compra." : "Mostre o código a quem atende no caixa."}</p>
                 <Link href="/clube/cupons" className={`botao ${estilos.acao}`}>
-                  Ver meu cupom
+                  {doCodigo ? "Ver meu código" : "Ver meu cupom"}
                 </Link>
               </>
             ) : (
-              <BotaoDeCupom ofertaId={oferta.id} />
+              <BotaoDeCupom ofertaId={oferta.id} forma={oferta.forma} />
             ))}
         </section>
         {pessoa && (
@@ -92,6 +100,13 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
             <Favoritar tipo="oferta" id={oferta.id} nome={oferta.titulo} marcado={oferta.favorita} />
             <Favoritar tipo="loja" id={oferta.marcaId} nome={oferta.marca} marcado={Boolean(loja)} />
             {loja && <AvisarDaLoja id={oferta.marcaId} nome={oferta.marca} marcado={loja.avisa} />}
+          </section>
+        )}
+        {(oferta.descricao || oferta.etiquetas.length > 0) && (
+          <section aria-labelledby="sobre" className={`cartao ${estilos.sobre}`}>
+            <h2 id="sobre">Sobre a promoção</h2>
+            <p>{oferta.descricao}</p>
+            <Etiquetas etiquetas={oferta.etiquetas} />
           </section>
         )}
         <div className={estilos.parecidas}>
