@@ -1,12 +1,12 @@
 -- Mais dados fictícios, só para o site de demonstração. Roda depois de exemplo.sql.
-WITH novas (marca, loja, cidade, titulo, categoria, desconto) AS (
-  VALUES ('Casa Modelo',     'Pinheiros',  'São Paulo', '12% em móveis e decoração',    'casa',     12),
-         ('Farmácia Modelo', 'Gonzaga',    'Santos',    '20% em higiene e bem-estar',   'saude',    20),
-         ('Cine Exemplo',    'Paulista',   'São Paulo', 'Ingresso com 40% de desconto', 'lazer',    40),
-         ('Escola Exemplo',  'Cambuí',     'Campinas',  '25% no curso de inglês',       'educacao', 25),
-         ('Moda Exemplo',    'Taquaral',   'Campinas',  '15% na coleção nova',          'moda',     15)
+WITH novas (marca, loja, cidade, titulo, categoria, desconto, cnpj) AS (
+  VALUES ('Casa Modelo',     'Pinheiros',  'São Paulo', '12% em móveis e decoração',    'casa',     12, 'EXEMPLO0000316'),
+         ('Farmácia Modelo', 'Gonzaga',    'Santos',    '20% em higiene e bem-estar',   'saude',    20, 'EXEMPLO0000405'),
+         ('Cine Exemplo',    'Paulista',   'São Paulo', 'Ingresso com 40% de desconto', 'lazer',    40, 'EXEMPLO0000588'),
+         ('Escola Exemplo',  'Cambuí',     'Campinas',  '25% no curso de inglês',       'educacao', 25, 'EXEMPLO0000669'),
+         ('Moda Exemplo',    'Taquaral',   'Campinas',  '15% na coleção nova',          'moda',     15, 'EXEMPLO0000740')
 ), m AS (
-  INSERT INTO marca (nome) SELECT marca FROM novas RETURNING id, nome
+  INSERT INTO marca (nome, cnpj) SELECT marca, cnpj FROM novas RETURNING id, nome
 ), l AS (
   INSERT INTO loja (marca_id, nome, cidade, codigo_hash)
   SELECT m.id, n.loja, n.cidade, 'sem-codigo-' || n.marca FROM novas n JOIN m ON m.nome = n.marca

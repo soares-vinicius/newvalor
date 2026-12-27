@@ -7,27 +7,44 @@ import { enviarConvite } from "./convite";
 
 export type DadosDaEmpresa = { nome: string; cnpj: string; emailDoRh: string };
 export type CampoDaEmpresa = keyof DadosDaEmpresa;
+export type ErrosDaEmpresa = Partial<Record<CampoDaEmpresa, "invalido" | "repetido">>;
 export type ResultadoDoCadastro =
   | { ok: true; conviteEnviado: boolean }
-  | { ok: false; erros: Partial<Record<CampoDaEmpresa, "invalido" | "repetido">> };
+  | { ok: false; erros: ErrosDaEmpresa };
 
 const REPETIDO: Record<string, CampoDaEmpresa> = { empresa_cnpj_key: "cnpj", usuario_email: "emailDoRh" };
 
-/** Cria a empresa e o acesso do RH juntos; se um falhar, nenhum é gravado. */
-export async function cadastrarEmpresa(contexto: ContextoAdmin, dados: DadosDaEmpresa): Promise<ResultadoDoCadastro> {
+/** Mostra todos os campos com problema de uma vez. */
+export function conferirEmpresa(
+  dados: DadosDaEmpresa,
+): { ok: true; nome: string; cnpj: string; email: string } | { ok: false; erros: ErrosDaEmpresa } {
   const nome = normalizarNome(dados.nome);
   const cnpj = normalizarCnpj(dados.cnpj);
   const email = normalizarEmail(dados.emailDoRh);
-  if (!nome || !cnpj || !email) {
-    return {
-      ok: false,
-      erros: {
-        ...(!nome && { nome: "invalido" }),
-        ...(!cnpj && { cnpj: "invalido" }),
-        ...(!email && { emailDoRh: "invalido" }),
-      },
-    };
-  }
+  if (nome && cnpj && email) return { ok: true, nome, cnpj, email };
+  return {
+    ok: false,
+    erros: {
+      ...(!nome && { nome: "invalido" }),
+      ...(!cnpj && { cnpj: "invalido" }),
+      ...(!email && { emailDoRh: "invalido" }),
+    },
+  };
+}
+
+/** Diz qual campo já existe em outro cadastro. Qualquer outro erro segue adiante. */
+export function erroDeRepetido(erro: unknown): ErrosDaEmpresa {
+  const { code, constraint } = erro as { code?: string; constraint?: string };
+  const campo = code === "23505" && constraint ? REPETIDO[constraint] : undefined;
+  if (!campo) throw erro;
+  return { [campo]: "repetido" };
+}
+
+/** Cria a empresa e o acesso do RH juntos; se um falhar, nenhum é gravado. */
+export async function cadastrarEmpresa(contexto: ContextoAdmin, dados: DadosDaEmpresa): Promise<ResultadoDoCadastro> {
+  const conferida = conferirEmpresa(dados);
+  if (!conferida.ok) return conferida;
+  const { nome, cnpj, email } = conferida;
 
   try {
     await comContexto(contexto, async (banco) => {
@@ -44,10 +61,7 @@ export async function cadastrarEmpresa(contexto: ContextoAdmin, dados: DadosDaEm
       );
     });
   } catch (erro) {
-    const { code, constraint } = erro as { code?: string; constraint?: string };
-    const campo = code === "23505" && constraint ? REPETIDO[constraint] : undefined;
-    if (campo) return { ok: false, erros: { [campo]: "repetido" } };
-    throw erro;
+    return { ok: false, erros: erroDeRepetido(erro) };
   }
   return { ok: true, conviteEnviado: await enviarConvite({ empresa: nome, email }) };
 }

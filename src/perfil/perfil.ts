@@ -9,7 +9,7 @@ export type Perfil = {
   email: string;
   /** Empresa ou marca. A equipe interna não tem. */
   organizacao: string | null;
-  /** Só para o RH: o da empresa, que a equipe cadastrou. */
+  /** Só para o RH e o Parceiro: o da empresa ou da marca, que a equipe cadastrou. */
   cnpj: string | null;
   /** Só os dois últimos números. O CPF inteiro não sai do servidor. */
   finalDoCpf: string | null;

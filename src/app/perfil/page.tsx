@@ -58,7 +58,7 @@ export default async function PaginaDoPerfil() {
           )}
           {cnpj && (
             <>
-              <dt>CNPJ da empresa</dt>
+              <dt>{contexto.papel === "parceiro" ? "CNPJ da marca" : "CNPJ da empresa"}</dt>
               <dd>{formatarCnpj(cnpj)}</dd>
             </>
           )}

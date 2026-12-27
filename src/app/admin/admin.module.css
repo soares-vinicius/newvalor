@@ -1,0 +1,33 @@
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.pergunta {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.ajuda {
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+.secao {
+  margin-top: 1.5rem;
+}
+
+.voltar {
+  margin-top: 1.5rem;
+}
+
+.voltar a,
+.editar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}

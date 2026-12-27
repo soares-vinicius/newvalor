@@ -16,7 +16,7 @@ export async function reenviarConvite(contexto: ContextoAdmin, marcaId: string):
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<{ marca: string; email: string }>(
       `SELECT m.nome AS marca, u.email FROM marca m JOIN usuario u ON u.marca_id = m.id
-        WHERE m.id::text = $1 AND m.situacao = 'ativa' ORDER BY u.criado_em LIMIT 1`,
+        WHERE m.id::text = $1 AND m.situacao = 'ativa' ORDER BY u.criado_em, u.id LIMIT 1`,
       [marcaId],
     ),
   );

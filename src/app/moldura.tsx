@@ -33,6 +33,7 @@ const PAGINAS: Record<Papel, Pagina[]> = {
     { icone: "empresas", endereco: "/admin/empresas", rotulo: "Empresas" },
     { icone: "marcas", endereco: "/admin/marcas", rotulo: "Marcas" },
     { icone: "promocoes", endereco: "/admin/promocoes", rotulo: "Promoções" },
+    { icone: "equipe", endereco: "/admin/equipe", rotulo: "Equipe" },
   ],
 };
 

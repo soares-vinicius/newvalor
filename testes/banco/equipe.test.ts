@@ -1,0 +1,217 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import type { ContextoAdmin } from "../../src/acesso/contexto";
+import { comContexto, encerrarBanco } from "../../src/banco/conexao";
+import { buscarParaEditar, editarEmpresa, mudarSituacaoDaEmpresa } from "../../src/empresas/editar-empresa";
+import { reenviarConvite } from "../../src/empresas/convite";
+import { buscarContexto } from "../../src/entrada/contexto";
+import { darAcesso, listarEquipe, retirarAcesso } from "../../src/equipe/equipe";
+import { editarLoja, listarLojasDaMarca } from "../../src/lojas/equipe";
+import { buscarParaEditar as buscarMarca, editarMarca } from "../../src/marcas/marcas";
+import { listarTodas, mudarOferta } from "../../src/ofertas/equipe";
+import { retomarOferta } from "../../src/ofertas/ofertas";
+import { ADMIN, apagarDados, AURORA, criarDados, MARCA, OFERTA, PARCEIRO, PESSOA_AURORA, RH_AURORA } from "./dados";
+
+const dono = new pg.Client({ connectionString: inject("urlDono") });
+const entrada = new pg.Pool({ connectionString: inject("urlEntrada"), max: 1 });
+const LOJA = "cccccccc-0000-4000-8000-000000000002";
+const CNPJ = "11.222.333/0001-81";
+const OUTRO_CNPJ = "12.ABC.345/01DE-35";
+let pasta: string;
+
+beforeAll(async () => {
+  process.env.BANCO_URL_APP = inject("urlApp");
+  process.env.BANCO_URL_ADMIN = inject("urlAdmin");
+  process.env.BANCO_URL_PARCEIRO = inject("urlParceiro");
+  process.env.SITE_URL = "http://localhost:3000";
+  await dono.connect();
+});
+beforeEach(async () => {
+  delete process.env.DEMONSTRACAO;
+  await apagarDados(dono);
+  await criarDados(dono);
+  await dono.query(`
+    INSERT INTO usuario (id, email, papel) VALUES ('${ADMIN.usuarioId}', 'admin@vantae.example', 'admin');
+    INSERT INTO usuario (id, email, papel, marca_id) VALUES ('${PARCEIRO.usuarioId}', 'parceiro@mercado.example', 'parceiro', '${MARCA}');
+    INSERT INTO loja (id, marca_id, nome, cidade, codigo_hash) VALUES ('${LOJA}', '${MARCA}', 'Centro', 'Santos', 'resumo');
+    DELETE FROM registro_auditoria`);
+  pasta = await mkdtemp(path.join(tmpdir(), "emails-"));
+  process.env.EMAIL_PASTA_LOCAL = pasta;
+  return () => rm(pasta, { recursive: true });
+});
+afterAll(async () => {
+  delete process.env.DEMONSTRACAO;
+  await encerrarBanco();
+  await entrada.end();
+  await apagarDados(dono);
+  await dono.end();
+});
+
+const caixa = async () => readFile(path.join(pasta, "caixa.jsonl"), "utf8").catch(() => "");
+const acoes = async () => (await dono.query("SELECT ator, acao FROM registro_auditoria ORDER BY id")).rows;
+const feitas = async () => (await acoes()).map(({ acao }) => acao);
+const usuarioDe = async (email: string): Promise<string | undefined> =>
+  (await dono.query("SELECT id FROM usuario WHERE email = $1", [email])).rows[0]?.id;
+const abrirSessao = (usuarioId: string) =>
+  dono.query("INSERT INTO sessao (usuario_id, token, expira_em) VALUES ($1, gen_random_uuid(), now() + interval '1 day')", [usuarioId]);
+const sessoesDe = async (usuarioId: string) =>
+  (await dono.query("SELECT count(*)::int AS n FROM sessao WHERE usuario_id = $1", [usuarioId])).rows[0].n;
+
+it("um Admin dá acesso a outra pessoa, que entra como Admin", async () => {
+  expect(await darAcesso(ADMIN, " Dev@vantae.example ")).toEqual({ ok: true, conviteEnviado: true });
+  expect(await caixa()).toContain("dev@vantae.example");
+  const usuarioId = (await usuarioDe("dev@vantae.example"))!;
+  expect(await buscarContexto(entrada, usuarioId)).toEqual({ papel: "admin", usuarioId });
+  expect(await listarEquipe(ADMIN)).toEqual([
+    { id: ADMIN.usuarioId, email: "admin@vantae.example", voce: true },
+    { id: usuarioId, email: "dev@vantae.example", voce: false },
+  ]);
+  expect(await acoes()).toEqual([{ ator: `admin:${ADMIN.usuarioId}`, acao: "acesso.dado" }]);
+});
+
+it("recusa e-mail inválido ou que já tem acesso", async () => {
+  expect(await darAcesso(ADMIN, "sem-arroba")).toEqual({ ok: false, motivo: "invalido" });
+  expect(await darAcesso(ADMIN, "rh@aurora.example")).toEqual({ ok: false, motivo: "repetido" });
+  expect(await listarEquipe(ADMIN)).toHaveLength(1);
+});
+
+it("retirar o acesso derruba a sessão na hora, e ninguém retira o próprio", async () => {
+  await darAcesso(ADMIN, "dev@vantae.example");
+  const dev = (await usuarioDe("dev@vantae.example"))!;
+  await abrirSessao(dev);
+  await expect(retirarAcesso(ADMIN, ADMIN.usuarioId)).resolves.toBe(false);
+  expect(await retirarAcesso(ADMIN, dev)).toBe(true);
+  expect(await sessoesDe(dev)).toBe(0);
+  expect(await buscarContexto(entrada, dev)).toBeNull();
+  expect(await retirarAcesso(ADMIN, dev)).toBe(false);
+  expect(await retirarAcesso(ADMIN, AURORA.rh)).toBe(false);
+  expect(await feitas()).toEqual(["acesso.dado", "acesso.retirado"]);
+});
+
+it("se dois Admins se retiram ao mesmo tempo, sobra um", async () => {
+  await darAcesso(ADMIN, "dev@vantae.example");
+  const dev = (await usuarioDe("dev@vantae.example"))!;
+  const respostas = await Promise.all([
+    retirarAcesso(ADMIN, dev),
+    retirarAcesso({ papel: "admin", usuarioId: dev }, ADMIN.usuarioId),
+  ]);
+  expect(respostas.filter(Boolean)).toHaveLength(1);
+  expect((await dono.query("SELECT 1 FROM usuario WHERE papel = 'admin'")).rowCount).toBe(1);
+});
+
+it("o banco impede a equipe de apagar a conta de um funcionário ou a própria", async () => {
+  for (const id of [AURORA.colaborador, ADMIN.usuarioId]) {
+    const { rowCount } = await comContexto(ADMIN, (banco) => banco.query("DELETE FROM usuario WHERE id = $1", [id]));
+    expect(rowCount, id).toBe(0);
+  }
+});
+
+it("na demonstração, a equipe não muda", async () => {
+  await darAcesso(ADMIN, "dev@vantae.example");
+  process.env.DEMONSTRACAO = "1";
+  expect(await darAcesso(ADMIN, "visita@vantae.example")).toEqual({ ok: false, motivo: "demonstracao" });
+  expect(await retirarAcesso(ADMIN, (await usuarioDe("dev@vantae.example"))!)).toBe(false);
+  expect(await listarEquipe(ADMIN)).toHaveLength(2);
+});
+
+it("edita a empresa sem mexer no acesso do RH", async () => {
+  const dados = { nome: "Empresa Nova Aurora", cnpj: CNPJ, emailDoRh: "rh@aurora.example" };
+  expect(await editarEmpresa(ADMIN, AURORA.empresa, dados)).toEqual({ ok: true });
+  expect(await buscarParaEditar(ADMIN, AURORA.empresa)).toEqual({ ...dados, cnpj: "11222333000181" });
+  expect(await usuarioDe("rh@aurora.example")).toBe(AURORA.rh);
+  expect(await caixa()).toBe("");
+  expect(await feitas()).toEqual(["empresa.editada"]);
+});
+
+it("trocar o e-mail do RH tira o acesso de quem saiu e convida quem entrou", async () => {
+  await abrirSessao(AURORA.rh);
+  const dados = { nome: "Empresa Aurora", cnpj: CNPJ, emailDoRh: "novo.rh@aurora.example" };
+  expect(await editarEmpresa(ADMIN, AURORA.empresa, dados)).toEqual({ ok: true, conviteEnviado: true });
+  expect(await sessoesDe(AURORA.rh)).toBe(0);
+  expect(await buscarContexto(entrada, AURORA.rh)).toBeNull();
+  const novo = (await usuarioDe("novo.rh@aurora.example"))!;
+  expect(await buscarContexto(entrada, novo)).toEqual({ papel: "rh", usuarioId: novo, empresaId: AURORA.empresa });
+  expect(await caixa()).toContain("novo.rh@aurora.example");
+  expect(await feitas()).toEqual(["empresa.editada", "acesso.dado", "acesso.retirado"]);
+});
+
+it("edição com dado inválido ou repetido não grava nada", async () => {
+  await dono.query("UPDATE empresa SET cnpj = '11222333000181' WHERE nome = 'Empresa Brisa'");
+  const editar = (mudanca: object) =>
+    editarEmpresa(ADMIN, AURORA.empresa, { nome: "Outro nome", cnpj: OUTRO_CNPJ, emailDoRh: "rh@aurora.example", ...mudanca });
+  expect(await editar({ nome: " ", cnpj: "1", emailDoRh: "x" })).toEqual({
+    ok: false,
+    erros: { nome: "invalido", cnpj: "invalido", emailDoRh: "invalido" },
+  });
+  expect(await editar({ cnpj: CNPJ })).toEqual({ ok: false, erros: { cnpj: "repetido" } });
+  expect(await editar({ emailDoRh: "pessoa@aurora.example" })).toEqual({ ok: false, erros: { emailDoRh: "repetido" } });
+  expect(await buscarParaEditar(ADMIN, AURORA.empresa)).toMatchObject({ nome: "Empresa Aurora", emailDoRh: "rh@aurora.example" });
+  expect(await buscarContexto(entrada, AURORA.rh)).toEqual(RH_AURORA);
+  expect(await feitas()).toEqual([]);
+  expect(await editarEmpresa(ADMIN, "nao-existe", { nome: "X", cnpj: OUTRO_CNPJ, emailDoRh: "x@x.example" })).toEqual({
+    ok: false,
+    inexistente: true,
+  });
+});
+
+it("suspender a empresa corta RH e funcionários na hora; reativar devolve", async () => {
+  expect(await mudarSituacaoDaEmpresa(ADMIN, AURORA.empresa, false)).toBe(true);
+  expect(await mudarSituacaoDaEmpresa(ADMIN, AURORA.empresa, false)).toBe(false);
+  expect(await buscarContexto(entrada, AURORA.rh)).toBeNull();
+  expect(await buscarContexto(entrada, AURORA.colaborador)).toBeNull();
+  expect(await reenviarConvite(ADMIN, AURORA.empresa)).toBe(false);
+  expect(await mudarSituacaoDaEmpresa(ADMIN, AURORA.empresa, true)).toBe(true);
+  expect(await buscarContexto(entrada, AURORA.rh)).toEqual(RH_AURORA);
+  expect(await feitas()).toEqual(["empresa.suspensa", "empresa.reativada"]);
+});
+
+it("edita a marca, com CNPJ, e troca o Parceiro", async () => {
+  expect(await buscarMarca(ADMIN, MARCA)).toMatchObject({ cnpj: "" });
+  await abrirSessao(PARCEIRO.usuarioId);
+  const dados = { nome: "Mercado Novo", cnpj: CNPJ, emailDoParceiro: "outra@mercado.example" };
+  expect(await editarMarca(ADMIN, MARCA, dados)).toEqual({ ok: true, conviteEnviado: true });
+  expect(await buscarMarca(ADMIN, MARCA)).toEqual({ ...dados, cnpj: "11222333000181" });
+  expect(await sessoesDe(PARCEIRO.usuarioId)).toBe(0);
+  expect(await buscarContexto(entrada, PARCEIRO.usuarioId)).toBeNull();
+  const novo = (await usuarioDe("outra@mercado.example"))!;
+  expect(await buscarContexto(entrada, novo)).toEqual({ papel: "parceiro", usuarioId: novo, marcaId: MARCA });
+  expect(await feitas()).toEqual(["marca.editada", "acesso.dado", "acesso.retirado"]);
+});
+
+it("corrige a loja e mantém o código do caixa", async () => {
+  expect(await editarLoja(ADMIN, MARCA, LOJA, { nome: "Gonzaga", cidade: "" })).toEqual({ ok: false, erros: { cidade: "invalido" } });
+  expect(await editarLoja(ADMIN, MARCA, LOJA, { nome: " Gonzaga ", cidade: "Santos" })).toEqual({ ok: true });
+  expect(await listarLojasDaMarca(ADMIN, MARCA)).toEqual([{ id: LOJA, nome: "Gonzaga", cidade: "Santos" }]);
+  expect((await dono.query("SELECT codigo_hash FROM loja")).rows).toEqual([{ codigo_hash: "resumo" }]);
+  expect(await editarLoja(ADMIN, AURORA.empresa, LOJA, { nome: "X", cidade: "Y" })).toEqual({ ok: false, inexistente: true });
+  expect(await feitas()).toEqual(["loja.editada"]);
+});
+
+it("pausa, retoma e encerra a promoção; o Parceiro não reabre a encerrada", async () => {
+  const situacao = async () => (await listarTodas(ADMIN)).find(({ id }) => id === OFERTA)?.situacao;
+  expect(await mudarOferta(ADMIN, OFERTA, "pausar")).toBe(true);
+  expect(await mudarOferta(ADMIN, OFERTA, "pausar")).toBe(false);
+  expect(await mudarOferta(ADMIN, OFERTA, "retomar")).toBe(true);
+  expect(await mudarOferta(ADMIN, OFERTA, "encerrar")).toBe(true);
+  expect(await mudarOferta(ADMIN, OFERTA, "retomar")).toBe(false);
+  expect(await retomarOferta(PARCEIRO, OFERTA)).toBe(false);
+  await expect(
+    comContexto(PARCEIRO, (banco) => banco.query("UPDATE oferta SET situacao = 'publicada' WHERE id = $1", [OFERTA])),
+  ).rejects.toMatchObject({ code: "42501" });
+  expect(await situacao()).toBe("encerrada");
+  expect(await feitas()).toEqual(["oferta.pausada", "oferta.publicada", "oferta.encerrada"]);
+});
+
+it.each([RH_AURORA, PESSOA_AURORA, PARCEIRO])("o banco impede $papel de fazer o que é da equipe", async (contexto) => {
+  const intruso = contexto as unknown as ContextoAdmin;
+  const negado = { code: "42501" };
+  await expect(darAcesso(intruso, "eu@vantae.example")).rejects.toMatchObject(negado);
+  await expect(retirarAcesso(intruso, ADMIN.usuarioId)).rejects.toMatchObject(negado);
+  await expect(mudarSituacaoDaEmpresa(intruso, AURORA.empresa, false)).rejects.toMatchObject(negado);
+  await expect(editarLoja(intruso, MARCA, LOJA, { nome: "X", cidade: "Y" })).rejects.toMatchObject(negado);
+  const dados = { nome: "X", cnpj: CNPJ, emailDoParceiro: "x@x.example" };
+  await expect(editarMarca(intruso, MARCA, dados)).rejects.toMatchObject(negado);
+});
