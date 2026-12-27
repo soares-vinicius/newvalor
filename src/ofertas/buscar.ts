@@ -4,7 +4,8 @@ import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { CATEGORIAS } from "./categorias";
 
-export type Filtro = { categoria?: string; cidade?: string };
+/** "perto" traz as cidades próximas da pessoa, da mais próxima para a mais distante. Com "cidade", é ignorado. */
+export type Filtro = { categoria?: string; cidade?: string; perto?: string[] };
 export type OfertaNoCatalogo = {
   id: string;
   titulo: string;
@@ -36,9 +37,18 @@ const VALIDAS = `
 
 const COM_FILTRO = `${VALIDAS}
    AND ($1::text IS NULL OR o.categoria = $1)
-   AND ($2::text IS NULL OR EXISTS (
+   AND ($2::text[] IS NULL OR EXISTS (
          SELECT 1 FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
-          WHERE ol.oferta_id = o.id AND lower(l.cidade) = lower($2)))`;
+          WHERE ol.oferta_id = o.id AND lower(l.cidade) IN (SELECT lower(c) FROM unnest($2::text[]) c)))`;
+
+/** Posição da cidade pedida mais próxima. Sem filtro de lugar, é igual para todas. */
+const MAIS_PERTO = `(
+  SELECT min(p.posicao) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+    JOIN unnest($2::text[]) WITH ORDINALITY p (cidade, posicao) ON lower(p.cidade) = lower(l.cidade)
+   WHERE ol.oferta_id = o.id)`;
+
+/** Mais cidades do que isso, só em pedido montado à mão. */
+const MAXIMO_DE_CIDADES = 100;
 
 export async function buscarOfertas(
   contexto: ContextoDeEmpresa,
@@ -47,7 +57,8 @@ export async function buscarOfertas(
 ): Promise<Catalogo> {
   const categoria = CATEGORIAS.find(({ valor }) => valor === pedido.categoria)?.valor;
   const cidade = semNulo(pedido.cidade ?? "").trim() || undefined;
-  const filtro: Filtro = { ...(categoria && { categoria }), ...(cidade && { cidade }) };
+  const perto = cidade ? [] : limparCidades(pedido.perto ?? []);
+  const filtro: Filtro = { ...(categoria && { categoria }), ...(cidade && { cidade }), ...(perto.length > 0 && { perto }) };
 
   return comContexto(contexto, async (banco) => {
     const total = await contar(banco, filtro);
@@ -56,8 +67,8 @@ export async function buscarOfertas(
               ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
                      WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades
        ${COM_FILTRO}
-       ORDER BY o.inicio DESC, o.id LIMIT $3 OFFSET $4`,
-      [categoria ?? null, cidade ?? null, limite, deslocamento],
+       ORDER BY ${MAIS_PERTO}, o.inicio DESC, o.id LIMIT $3 OFFSET $4`,
+      [...parametros(filtro), limite, deslocamento],
     );
     const { rows: cidades } = await banco.query<{ cidade: string }>(
       `SELECT min(l.cidade) AS cidade FROM loja l JOIN oferta_loja ol ON ol.loja_id = l.id
@@ -65,7 +76,7 @@ export async function buscarOfertas(
     );
     return {
       filtro,
-      ofertas,
+      ofertas: ofertas.map((oferta) => ({ ...oferta, cidades: proximasPrimeiro(oferta.cidades, perto) })),
       total,
       cidades: cidades.map((linha) => linha.cidade),
       alternativas: total === 0 ? await sugerir(banco, filtro) : [],
@@ -95,19 +106,37 @@ export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: str
   });
 }
 
-async function contar(banco: PoolClient, { categoria, cidade }: Filtro): Promise<number> {
-  const { rows } = await banco.query<{ total: number }>(`SELECT count(*)::int AS total ${COM_FILTRO}`, [
-    categoria ?? null,
-    cidade ?? null,
-  ]);
+function limparCidades(cidades: string[]): string[] {
+  return cidades
+    .map((cidade) => semNulo(cidade).trim())
+    .filter(Boolean)
+    .slice(0, MAXIMO_DE_CIDADES);
+}
+
+/** O cartão mostra só as primeiras cidades: as próximas da pessoa vêm antes. */
+function proximasPrimeiro(cidades: string[], perto: string[]): string[] {
+  const ordem = perto.map((cidade) => cidade.toLowerCase());
+  const proximas = cidades.filter((cidade) => ordem.includes(cidade.toLowerCase()));
+  proximas.sort((a, b) => ordem.indexOf(a.toLowerCase()) - ordem.indexOf(b.toLowerCase()));
+  return [...proximas, ...cidades.filter((cidade) => !proximas.includes(cidade))];
+}
+
+/** Os valores de $1 e $2 em COM_FILTRO. */
+function parametros({ categoria, cidade, perto }: Filtro) {
+  return [categoria ?? null, cidade ? [cidade] : (perto ?? null)];
+}
+
+async function contar(banco: PoolClient, filtro: Filtro): Promise<number> {
+  const { rows } = await banco.query<{ total: number }>(`SELECT count(*)::int AS total ${COM_FILTRO}`, parametros(filtro));
   return rows[0]!.total;
 }
 
 /** Afrouxa um filtro por vez; por último, sem filtro nenhum. */
-async function sugerir(banco: PoolClient, { categoria, cidade }: Filtro): Promise<Alternativa[]> {
+async function sugerir(banco: PoolClient, { categoria, ...lugar }: Filtro): Promise<Alternativa[]> {
   const tentativas: Filtro[] = [];
-  if (categoria && cidade) tentativas.push({ cidade }, { categoria });
-  if (categoria || cidade) tentativas.push({});
+  const temLugar = Boolean(lugar.cidade || lugar.perto);
+  if (categoria && temLugar) tentativas.push(lugar, { categoria });
+  if (categoria || temLugar) tentativas.push({});
   const alternativas: Alternativa[] = [];
   for (const tentativa of tentativas) {
     const total = await contar(banco, tentativa);

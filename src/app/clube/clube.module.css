@@ -69,6 +69,44 @@
   margin-top: 0;
 }
 
+.proximo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.proximo button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.proximo button[aria-pressed="true"] {
+  --icone-frente: #fff;
+
+  background: var(--destaque);
+  color: #fff;
+}
+
+.proximo p {
+  flex: 1 1 16rem;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.proximo [role="status"] {
+  flex-basis: 100%;
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.proximo [role="status"]:empty {
+  display: none;
+}
+
 .total {
   margin: 1.25rem 0 0.75rem;
   color: var(--texto-suave);

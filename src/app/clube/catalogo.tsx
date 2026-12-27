@@ -2,16 +2,19 @@ import Form from "next/form";
 import Link from "next/link";
 import type { Catalogo as Dados, Filtro } from "@/ofertas/buscar";
 import { CATEGORIAS, nomeDaCategoria } from "@/ofertas/categorias";
+import { localizarCidades } from "@/ofertas/lugares";
 import { Icone } from "../icone";
-import { CartaoDaOferta } from "./cartao";
+import { CartaoDaOferta, resumirCidades } from "./cartao";
 import cartao from "./cartao.module.css";
 import estilos from "./clube.module.css";
+import { endereco } from "./endereco";
+import { ProximoAMim } from "./proximo";
 
 export const POR_PAGINA = 20;
 
 export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
   const { filtro, ofertas, total, cidades, alternativas } = dados;
-  const semFiltro = !filtro.categoria && !filtro.cidade;
+  const semFiltro = !filtro.categoria && !filtro.cidade && !filtro.perto;
   // A cidade pedida continua no campo mesmo quando não tem promoção.
   const naLista = cidades.find((cidade) => cidade.toLowerCase() === filtro.cidade?.toLowerCase());
   const opcoes = filtro.cidade && !naLista ? [...cidades, filtro.cidade] : cidades;
@@ -22,14 +25,14 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
   return (
     <>
       <nav aria-label="Categorias" className={estilos.categorias}>
-        <Link href={endereco({ cidade: filtro.cidade })} aria-current={filtro.categoria ? undefined : "true"}>
+        <Link href={endereco({ ...filtro, categoria: undefined })} aria-current={filtro.categoria ? undefined : "true"}>
           <Icone nome="promocoes" />
           Todas
         </Link>
         {CATEGORIAS.map(({ valor, rotulo }) => (
           <Link
             key={valor}
-            href={endereco({ categoria: valor, cidade: filtro.cidade })}
+            href={endereco({ ...filtro, categoria: valor })}
             aria-current={filtro.categoria === valor ? "true" : undefined}
           >
             <Icone nome={valor} />
@@ -51,9 +54,11 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
         </div>
         <button className="botao">Filtrar</button>
       </Form>
+      <ProximoAMim lugares={localizarCidades(cidades)} categoria={filtro.categoria} ativo={Boolean(filtro.perto)} />
 
       <p role="status" className={estilos.total}>
         {total === 0 ? "Nenhuma promoção com este filtro." : promocoes(total)}
+        {total > 0 && filtro.perto && ` perto de você: ${resumirCidades(filtro.perto)}`}
       </p>
 
       {alternativas.length > 0 && (
@@ -88,15 +93,8 @@ export function Catalogo({ dados, pagina }: { dados: Dados; pagina: number }) {
   );
 }
 
-function endereco({ categoria, cidade }: Filtro, pagina = 1): string {
-  const busca = new URLSearchParams();
-  if (categoria) busca.set("categoria", categoria);
-  if (cidade) busca.set("cidade", cidade);
-  if (pagina > 1) busca.set("pagina", String(pagina));
-  return busca.size > 0 ? `/clube?${busca}` : "/clube";
-}
-
-function descrever({ categoria, cidade }: Filtro): string {
+function descrever({ categoria, cidade, perto }: Filtro): string {
+  if (perto) return "Todas as categorias perto de você";
   if (cidade) return `Todas as categorias em ${cidade}`;
   if (categoria) return `${nomeDaCategoria(categoria)} em todas as cidades`;
   return "Ver todas as promoções";

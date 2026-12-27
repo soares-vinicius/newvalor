@@ -33,7 +33,7 @@ export function CartaoDaOferta({ oferta, prioridade }: { oferta: OfertaNoCatalog
 }
 
 /** Marca com muitas lojas não pode encher a tela de cidades. */
-function resumirCidades(cidades: string[]): string {
+export function resumirCidades(cidades: string[]): string {
   if (cidades.length <= 3) return cidades.join(", ");
   return `${cidades.slice(0, 2).join(", ")} e mais ${cidades.length - 2} cidades`;
 }

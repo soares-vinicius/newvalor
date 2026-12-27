@@ -24,11 +24,11 @@ export default async function PaginaDoClube({ searchParams }: Props) {
   if (contexto.papel === "admin") redirect("/admin/empresas");
   if (contexto.papel === "parceiro") redirect("/parceiro");
   exigirTermos(contexto);
-  const { categoria, cidade, pagina: paginaPedida } = await searchParams;
+  const { categoria, cidade, perto, pagina: paginaPedida } = await searchParams;
   const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
   const [empresa, catalogo, troca, economia] = await Promise.all([
     comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
-    buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade) }, {
+    buscarOfertas(contexto, { categoria: texto(categoria), cidade: texto(cidade), perto: [perto ?? []].flat() }, {
       limite: POR_PAGINA,
       deslocamento: (pagina - 1) * POR_PAGINA,
     }),

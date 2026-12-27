@@ -97,6 +97,24 @@ it("filtra por categoria e por cidade, sem diferenciar maiúsculas", async () =>
   expect(await titulos({ categoria: "não existe" })).toEqual(["A", "B", "C"]);
 });
 
+it("perto da pessoa: só as cidades próximas, da mais próxima para a mais distante", async () => {
+  await criar({ titulo: "Longe", cidades: ["Manaus"] });
+  await criar({ titulo: "Segunda", cidades: ["Campinas"] });
+  await criar({ titulo: "Primeira", cidades: ["Campinas", "Manaus", "Santos"] });
+  await criar({ titulo: "Também segunda", categoria: "moda", cidades: ["Campinas"] });
+  const perto = ["santos", "Campinas"];
+  const { ofertas, total, filtro } = await buscarOfertas(PESSOA_AURORA, { perto });
+  expect({ total, filtro }).toEqual({ total: 3, filtro: { perto } });
+  expect(ofertas[0]).toMatchObject({ titulo: "Primeira", cidades: ["Santos", "Campinas", "Manaus"] });
+  expect(await titulos({ perto, categoria: "moda" })).toEqual(["Também segunda"]);
+  // A cidade escolhida na lista vale mais, e lista vazia é o mesmo que não filtrar.
+  expect(await titulos({ perto, cidade: "Manaus" })).toEqual(["Longe", "Primeira"]);
+  expect(await titulos({ perto: ["", "\0"] })).toHaveLength(4);
+
+  const vazia = await buscarOfertas(PESSOA_AURORA, { perto: ["Santos"], categoria: "moda" });
+  expect(vazia.alternativas).toEqual([{ perto: ["Santos"], total: 1 }, { categoria: "moda", total: 1 }, { total: 4 }]);
+});
+
 it("busca vazia sugere só o que tem resultado", async () => {
   await criar({ titulo: "A", categoria: "mercado", cidades: ["Santos"] });
   await criar({ titulo: "B", categoria: "moda", cidades: ["Campinas"] });
