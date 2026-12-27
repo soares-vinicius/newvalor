@@ -1,6 +1,6 @@
 import pg from "pg";
 import { variavel } from "@/config/ambiente";
-import { emDemonstracao, PERFIS } from "@/config/demonstracao";
+import { CONTAS, emDemonstracao } from "@/config/demonstracao";
 import { conexoesDaEntrada, obterAutenticacao } from "./autenticacao";
 
 /**
@@ -9,7 +9,7 @@ import { conexoesDaEntrada, obterAutenticacao } from "./autenticacao";
  * Devolve os cookies da sessão, ou null se não deixou entrar.
  */
 export async function entrarNaDemonstracao(perfilId: string, cabecalhos: Headers): Promise<string[] | null> {
-  const perfil = PERFIS.find(({ id }) => id === perfilId);
+  const perfil = CONTAS.find(({ id }) => id === perfilId);
   if (!emDemonstracao() || !perfil) return null;
   const { email } = perfil;
 
