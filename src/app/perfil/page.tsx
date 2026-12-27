@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Papel } from "@/acesso/contexto";
 import { exigirEntrada } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
+import { emDemonstracao } from "@/config/demonstracao";
 import { NOME_PRODUTO } from "@/config/produto";
 import { buscarPerfil } from "@/perfil/perfil";
-import { FormularioDoPerfil } from "./formulario";
+import { formatarCep, formatarTelefone } from "@/perfil/validar";
+import { FormularioDoCpf } from "./cpf";
+import { FormularioDoEmail } from "./email";
+import { FormularioDosDados } from "./formulario";
+import { FotoDoPerfil } from "./foto";
 import estilos from "./perfil.module.css";
 
 export const metadata: Metadata = { title: "Meu perfil" };
@@ -22,35 +28,74 @@ export default async function PaginaDoPerfil() {
   const contexto = await exigirEntrada();
   const funcionario = contexto.papel === "colaborador";
   const [perfil, troca] = await Promise.all([buscarPerfil(contexto), funcionario ? buscarTroca(contexto) : null]);
+  if (!perfil) redirect("/entrar");
+  const { dados, email, organizacao, finalDoCpf, foto } = perfil;
   return (
     <Moldura papel={contexto.papel} atual="perfil" estreita>
       <h1>Meu perfil</h1>
-      <div className={`cartao ${estilos.quadro}`}>
-        <FormularioDoPerfil nome={perfil?.nome ?? ""} />
+      <p>Tudo aqui é opcional. Para apagar um dado, deixe em branco e salve.</p>
+
+      <section className={`cartao ${estilos.quadro}`} aria-labelledby="acesso">
+        <h2 id="acesso">Seu acesso</h2>
         <dl className={estilos.dados}>
           <dt>E-mail</dt>
-          <dd>{perfil?.email}</dd>
+          <dd>{email}</dd>
           <dt>Tipo de acesso</dt>
           <dd>{ACESSOS[contexto.papel]}</dd>
-          {perfil?.organizacao && (
+          {organizacao && (
             <>
               <dt>{contexto.papel === "parceiro" ? "Marca" : "Empresa"}</dt>
-              <dd>{perfil.organizacao}</dd>
+              <dd>{organizacao}</dd>
             </>
           )}
         </dl>
-        {funcionario &&
-          (troca ? (
-            <p>
-              O RH pediu para trocar seu e-mail.{" "}
-              <Link href="/clube/email" className="link">
-                Ver o pedido
-              </Link>
+      </section>
+
+      <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-foto">
+        <h2 id="titulo-foto">Foto</h2>
+        <FotoDoPerfil foto={foto && `data:image/jpeg;base64,${foto.toString("base64")}`} />
+      </section>
+
+      <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-dados">
+        <h2 id="titulo-dados">Nome, telefone e endereço</h2>
+        <FormularioDosDados
+          dados={{ ...dados, telefone: formatarTelefone(dados.telefone), cep: formatarCep(dados.cep) }}
+        />
+      </section>
+
+      <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-cpf">
+        <h2 id="titulo-cpf">CPF</h2>
+        <p className={estilos.nota}>
+          Fica guardado cifrado, e a tela mostra só os dois últimos números.
+          {funcionario && " Mudar aqui não muda o CPF que o RH cadastrou."}
+        </p>
+        <FormularioDoCpf final={finalDoCpf} />
+      </section>
+
+      <section className={`cartao ${estilos.quadro}`} aria-labelledby="titulo-email">
+        <h2 id="titulo-email">Trocar e-mail</h2>
+        {troca && (
+          <p>
+            O RH pediu para trocar seu e-mail.{" "}
+            <Link href="/clube/email" className="link">
+              Ver o pedido
+            </Link>
+          </p>
+        )}
+        {emDemonstracao() ? (
+          <p className={estilos.nota}>
+            Fica desligado na demonstração, porque todas as visitas usam a mesma conta e nenhum e-mail é enviado.
+          </p>
+        ) : (
+          <>
+            <p className={estilos.nota}>
+              Enviamos um código ao e-mail atual e outro ao novo. Depois da troca, você entra de novo.
+              {funcionario && " O RH verá o e-mail novo."}
             </p>
-          ) : (
-            <p className={estilos.nota}>Para trocar o e-mail, peça ao RH. A troca só vale depois que você confirmar.</p>
-          ))}
-      </div>
+            <FormularioDoEmail />
+          </>
+        )}
+      </section>
       {funcionario && (
         <Link href="/termos" className="link">
           Como usamos seus dados

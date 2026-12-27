@@ -1,26 +1,66 @@
 import type { Contexto } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
-import { normalizarNome } from "@/comum/nome";
+import { normalizarCpf } from "@/colaboradores/cpf";
+import { cifrarCpf, decifrarCpf } from "./cifra";
+import { CAMPOS_DO_PERFIL, validarPerfil, type DadosDoPerfil, type ErrosDoPerfil } from "./validar";
 
-/** Nome vazio: a pessoa não informou. A equipe interna não tem organização. */
-export type Perfil = { nome: string; email: string; organizacao: string | null };
+export type Perfil = {
+  dados: DadosDoPerfil;
+  email: string;
+  /** Empresa ou marca. A equipe interna não tem. */
+  organizacao: string | null;
+  /** Só os dois últimos números. O CPF inteiro não sai do servidor. */
+  finalDoCpf: string | null;
+  foto: Buffer | null;
+};
 
-export type ErroNoNome = "longo" | "com_numero";
+type Linha = DadosDoPerfil & { email: string; organizacao: string | null; cpf_cifrado: Buffer | null; foto: Buffer | null };
 
 /** O perfil de quem está pedindo. Não há como pedir o de outra pessoa. */
 export async function buscarPerfil(contexto: Contexto): Promise<Perfil | null> {
-  const { rows } = await comContexto(contexto, (banco) => banco.query<Perfil>("SELECT * FROM meu_perfil()"));
-  return rows[0] ?? null;
+  const { rows } = await comContexto(contexto, (banco) => banco.query<Linha>("SELECT * FROM meu_perfil()"));
+  if (!rows[0]) return null;
+  const { email, organizacao, cpf_cifrado, foto, ...dados } = rows[0];
+  const cpf = cpf_cifrado && decifrarCpf(cpf_cifrado, contexto.usuarioId);
+  return { dados, email, organizacao, finalDoCpf: cpf ? cpf.slice(-2) : null, foto };
 }
 
-/** Deixar em branco apaga o nome. Número é recusado para ninguém guardar um CPF no perfil. */
-export async function mudarNome(
+export async function salvarPerfil(
   contexto: Contexto,
-  digitado: string,
-): Promise<{ ok: true; nome: string } | { ok: false; erro: ErroNoNome }> {
-  const nome = digitado.trim() ? normalizarNome(digitado) : "";
-  if (nome === null) return { ok: false, erro: "longo" };
-  if (/\d/.test(nome)) return { ok: false, erro: "com_numero" };
-  await comContexto(contexto, (banco) => banco.query("SELECT mudar_meu_nome($1)", [nome]));
-  return { ok: true, nome };
+  digitados: DadosDoPerfil,
+): Promise<{ ok: true; dados: DadosDoPerfil } | { ok: false; erros: ErrosDoPerfil }> {
+  const resultado = validarPerfil(digitados);
+  if (resultado.ok) {
+    const valores = CAMPOS_DO_PERFIL.map((campo) => resultado.dados[campo]);
+    await comContexto(contexto, (banco) =>
+      banco.query("SELECT salvar_meu_perfil($1, $2, $3, $4, $5, $6, $7, $8, $9)", valores),
+    );
+  }
+  return resultado;
+}
+
+/** Devolve false se o número não for de um CPF. Não muda o CPF que o RH cadastrou. */
+export async function guardarCpf(contexto: Contexto, digitado: string): Promise<boolean> {
+  const cpf = normalizarCpf(digitado);
+  if (!cpf) return false;
+  await comContexto(contexto, (banco) => banco.query("SELECT guardar_meu_cpf($1)", [cifrarCpf(cpf, contexto.usuarioId)]));
+  return true;
+}
+
+export async function apagarCpf(contexto: Contexto): Promise<void> {
+  await comContexto(contexto, (banco) => banco.query("SELECT guardar_meu_cpf(NULL)"));
+}
+
+export const MAIOR_FOTO = 200_000;
+
+/** Só aceita o JPEG que a tela gera, já pequeno. Devolve false para qualquer outro arquivo. */
+export async function guardarFoto(contexto: Contexto, foto: Buffer): Promise<boolean> {
+  const jpeg = foto.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  if (!jpeg || foto.length > MAIOR_FOTO) return false;
+  await comContexto(contexto, (banco) => banco.query("SELECT guardar_minha_foto($1)", [foto]));
+  return true;
+}
+
+export async function apagarFoto(contexto: Contexto): Promise<void> {
+  await comContexto(contexto, (banco) => banco.query("SELECT guardar_minha_foto(NULL)"));
 }

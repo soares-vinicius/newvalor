@@ -44,7 +44,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
         <div>
           <h1>Promoções</h1>
           <p>
-            {perfil?.nome && `Olá, ${perfil.nome}! `}Você entrou pela {empresa?.nome}.
+            {perfil?.dados.nome && `Olá, ${perfil.dados.nome}! `}Você entrou pela {empresa?.nome}.
           </p>
         </div>
         {economia && (
