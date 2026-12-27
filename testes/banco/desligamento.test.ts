@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import type { ContextoRh } from "../../src/acesso/contexto";
 import { encerrarBanco } from "../../src/banco/conexao";
-import { desligarColaborador } from "../../src/colaboradores/desligar";
+import { desligarColaborador, reativarColaborador } from "../../src/colaboradores/desligar";
 import { listarColaboradores, PESSOAS_POR_LISTA, type Situacao } from "../../src/colaboradores/listar";
 import { apagarDados, AURORA, BRISA, criarDados } from "./dados";
 
@@ -62,6 +62,29 @@ it.each([
   const antes = await estado();
   expect(await desligarColaborador(RH, id)).toBe(false);
   expect(await estado()).toEqual(antes);
+});
+
+it("quem volta recupera o acesso com o mesmo histórico, sem os cupons cancelados, e aceita os termos de novo", async () => {
+  expect(await reativarColaborador(RH, AURORA.colaborador)).toBe(false);
+  await desligarColaborador(RH, AURORA.colaborador);
+  await dono.query("DELETE FROM registro_auditoria");
+  const respostas = await Promise.all([1, 2, 3].map(() => reativarColaborador(RH, AURORA.colaborador)));
+  expect(respostas.filter(Boolean)).toHaveLength(1);
+  const { rows } = await dono.query("SELECT colaborador_id, termos_versao FROM contexto_do_usuario($1)", [AURORA.colaborador]);
+  expect(rows).toEqual([{ colaborador_id: AURORA.colaborador, termos_versao: null }]);
+  expect((await estado()).cupons).toContainEqual(["TESTEAurora", "cancelado"]);
+  expect((await dono.query("SELECT ator, acao, alvo_id FROM registro_auditoria")).rows).toEqual([
+    { ator: `rh:${AURORA.rh}`, acao: "colaborador.reativado", alvo_id: AURORA.colaborador },
+  ]);
+});
+
+it.each([
+  ["de outra empresa", BRISA.colaborador],
+  ["malformado", "' OR true --"],
+])("não reativa id %s", async (_, id) => {
+  await dono.query("UPDATE colaborador SET situacao = 'desligado'");
+  expect(await reativarColaborador(RH, id)).toBe(false);
+  expect((await dono.query("SELECT 1 FROM colaborador WHERE situacao <> 'desligado'")).rowCount).toBe(0);
 });
 
 it("a lista traz só a própria empresa, busca por parte do e-mail e não revela quem ativou a conta", async () => {

@@ -15,8 +15,8 @@ export function JanelaDeDesligar({ ref, email, ocupado, aoConfirmar }: Props) {
       <h2 id="titulo-desligar">Desligar esta pessoa?</h2>
       <p className={estilos.email}>{email}</p>
       <p id="efeito-desligar">
-        O acesso é encerrado agora, mesmo se ela estiver usando o clube, e os cupons não usados são cancelados. Não dá
-        para desfazer por aqui.
+        O acesso é encerrado agora, mesmo se ela estiver usando o clube, e os cupons não usados são cancelados. Se
+        ela voltar, você pode reativar o acesso na ficha, mas esses cupons e o perfil não voltam.
       </p>
       <button className="botao" autoFocus disabled={ocupado} onClick={() => ref.current?.close()}>
         Manter acesso
