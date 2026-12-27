@@ -15,6 +15,8 @@ CREATE TYPE situacao_marca       AS ENUM ('ativa', 'inativa');
 CREATE TYPE situacao_colaborador AS ENUM ('convidado', 'ativo', 'desligado');
 -- O Parceiro envia (em_analise); a equipe publica ou devolve. Só a publicada aparece e gera cupom.
 CREATE TYPE situacao_oferta      AS ENUM ('em_analise', 'devolvida', 'publicada', 'pausada', 'encerrada');
+-- cupom: código de cada pessoa, validado no caixa. codigo: um código da própria marca, igual para todos.
+CREATE TYPE forma_de_uso         AS ENUM ('cupom', 'codigo');
 CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
 
 CREATE TABLE empresa (
@@ -113,6 +115,14 @@ CREATE TABLE loja (
 );
 CREATE UNIQUE INDEX loja_nome ON loja (marca_id, lower(nome), lower(cidade));
 
+-- Uma imagem nunca muda: trocar cria outra, e o endereço antigo deixa de existir.
+CREATE TABLE imagem_da_oferta (
+  id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  marca_id  uuid NOT NULL REFERENCES marca,
+  jpeg      bytea NOT NULL CHECK (octet_length(jpeg) <= 300000),  -- já reduzida no aparelho do Parceiro
+  UNIQUE (id, marca_id)
+);
+
 CREATE TABLE oferta (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   marca_id           uuid NOT NULL REFERENCES marca,
@@ -127,17 +137,34 @@ CREATE TABLE oferta (
   situacao           situacao_oferta NOT NULL DEFAULT 'em_analise',
   motivo_devolucao   text,
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
+  descricao          text NOT NULL DEFAULT '' CHECK (length(descricao) <= 1000),
+  etiquetas          text[] NOT NULL DEFAULT '{}' CHECK (cardinality(etiquetas) <= 8),
+  imagem_id          uuid,
+  imagem_descricao   text NOT NULL DEFAULT '' CHECK (length(imagem_descricao) <= 200),
+  forma              forma_de_uso NOT NULL DEFAULT 'cupom',
+  codigo_promocional text CHECK (length(codigo_promocional) BETWEEN 3 AND 30),
+  publica            boolean NOT NULL DEFAULT false,  -- também abre para quem não entrou, e os buscadores a encontram
+  titulo_busca       text NOT NULL DEFAULT '' CHECK (length(titulo_busca) <= 60),
+  descricao_busca    text NOT NULL DEFAULT '' CHECK (length(descricao_busca) <= 160),
+  -- Mudança pedida em uma promoção já aprovada. A que está no ar só muda quando a equipe aprova; ver aplicar_edicao.
+  edicao_de          uuid UNIQUE,
+  FOREIGN KEY (imagem_id, marca_id) REFERENCES imagem_da_oferta (id, marca_id),
+  FOREIGN KEY (edicao_de, marca_id) REFERENCES oferta (id, marca_id),
+  CHECK (edicao_de IS NULL OR situacao IN ('em_analise', 'devolvida')),
+  CHECK ((forma = 'codigo') = (codigo_promocional IS NOT NULL)),
   CHECK ((situacao = 'devolvida') = (motivo_devolucao IS NOT NULL)),
   CHECK (fim > inicio),
   CHECK (emitidos BETWEEN 0 AND limite_total),
   UNIQUE (id, marca_id)
 );
+CREATE INDEX oferta_imagem ON oferta (imagem_id);
 
 -- Em quais lojas a oferta vale. A cidade da oferta vem daqui.
 CREATE TABLE oferta_loja (
   oferta_id  uuid NOT NULL,
   loja_id    uuid NOT NULL,
   marca_id   uuid NOT NULL,
+  removida_em timestamptz,  -- a loja saiu em uma edição: só vale para cupom gerado antes disso
   PRIMARY KEY (oferta_id, loja_id),
   FOREIGN KEY (oferta_id, marca_id) REFERENCES oferta (id, marca_id),
   FOREIGN KEY (loja_id, marca_id)   REFERENCES loja (id, marca_id)
@@ -149,6 +176,7 @@ CREATE TABLE cupom (
   colaborador_id     uuid NOT NULL,
   oferta_id          uuid NOT NULL REFERENCES oferta,
   codigo             text NOT NULL UNIQUE,
+  desconto_percent   int NOT NULL CHECK (desconto_percent BETWEEN 1 AND 100),  -- o prometido ao gerar: editar a promoção não muda
   situacao           situacao_cupom NOT NULL DEFAULT 'gerado',
   gerado_em          timestamptz NOT NULL DEFAULT now(),
   expira_em          timestamptz NOT NULL,
@@ -201,6 +229,7 @@ CREATE TABLE registro_auditoria (
                 'colaborador.importacao', 'colaborador.desligado',
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
+                'oferta.alterada',
                 'cupom.gerado', 'cupom.usado',
                 'assistente.promocoes', 'assistente.relatorio')),
   alvo_id     uuid,
@@ -237,6 +266,7 @@ ALTER TABLE marca              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE loja               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE oferta             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE oferta_loja        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE imagem_da_oferta   ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY app_empresa ON empresa FOR SELECT TO vantae_app USING (id = ctx_empresa());
 CREATE POLICY app_usuario ON usuario FOR SELECT TO vantae_app
@@ -256,18 +286,24 @@ CREATE POLICY app_auditoria ON registro_auditoria FOR INSERT TO vantae_app
   WITH CHECK (empresa_id = ctx_empresa());
 -- Catálogo: igual para todas as empresas, mas só de marca ativa e com promoção aprovada.
 -- As subconsultas passam pelas políticas de marca e de oferta.
+-- Quem não entrou no site só alcança a promoção que o Parceiro marcou como pública.
 CREATE POLICY app_marca ON marca FOR SELECT TO vantae_app USING (situacao = 'ativa');
 CREATE POLICY app_loja ON loja FOR SELECT TO vantae_app
   USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+-- O SELECT em volta do contexto faz o banco lê-lo uma vez por consulta, e não uma por linha.
 CREATE POLICY app_oferta ON oferta TO vantae_app
-  USING (situacao = 'publicada' AND EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
+  USING (situacao = 'publicada' AND (publica OR (SELECT ctx_empresa() IS NOT NULL))
+         AND EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
 CREATE POLICY app_oferta_loja ON oferta_loja FOR SELECT TO vantae_app
-  USING (EXISTS (SELECT 1 FROM oferta o WHERE o.id = oferta_id));
+  USING (removida_em IS NULL AND oferta_id IN (SELECT id FROM oferta));  -- com IN, o banco lê as ofertas uma vez só
+CREATE POLICY app_imagem ON imagem_da_oferta FOR SELECT TO vantae_app
+  USING (EXISTS (SELECT 1 FROM oferta o WHERE o.imagem_id = imagem_da_oferta.id));
 -- O Parceiro só alcança a própria marca. Não tem permissão em empresa, usuário, colaborador nem cupom.
 CREATE POLICY parceiro_marca ON marca FOR SELECT TO vantae_parceiro USING (id = ctx_marca());
 CREATE POLICY parceiro_loja ON loja TO vantae_parceiro USING (marca_id = ctx_marca());
 CREATE POLICY parceiro_oferta ON oferta TO vantae_parceiro USING (marca_id = ctx_marca());
 CREATE POLICY parceiro_oferta_loja ON oferta_loja TO vantae_parceiro USING (marca_id = ctx_marca());
+CREATE POLICY parceiro_imagem ON imagem_da_oferta TO vantae_parceiro USING (marca_id = ctx_marca());
 CREATE POLICY parceiro_auditoria ON registro_auditoria FOR INSERT TO vantae_parceiro WITH CHECK (empresa_id IS NULL);
 CREATE POLICY loja_loja        ON loja        FOR SELECT TO vantae_loja USING (true);
 CREATE POLICY loja_oferta      ON oferta      FOR SELECT TO vantae_loja USING (true);
@@ -285,11 +321,13 @@ CREATE POLICY admin_marca       ON marca              TO vantae_admin USING (tru
 CREATE POLICY admin_loja        ON loja               TO vantae_admin USING (true);
 CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (true);
 CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
+CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
 GRANT SELECT ON empresa, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
 -- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
 GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
+GRANT SELECT ON imagem_da_oferta TO vantae_app, vantae_admin;
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
@@ -301,18 +339,24 @@ GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codig
   ON loja TO vantae_parceiro;
 -- A situação fica fora do INSERT: promoção nova sempre entra em análise.
 GRANT SELECT,
-      INSERT (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa),
-      UPDATE (titulo, categoria, desconto_percent, fim, limite_total, limite_por_pessoa, situacao, motivo_devolucao, envio)
+      INSERT (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
+              imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca, edicao_de),
+      UPDATE (titulo, categoria, desconto_percent, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
+              imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca,
+              situacao, motivo_devolucao, envio),
+      DELETE  -- só a edição pendente; ver conferir_mudanca_do_parceiro
   ON oferta TO vantae_parceiro;
-GRANT SELECT, INSERT, DELETE ON oferta_loja TO vantae_parceiro;
+GRANT SELECT, INSERT (oferta_id, loja_id, marca_id), DELETE ON oferta_loja TO vantae_parceiro;
+GRANT SELECT, INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_parceiro;
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
-GRANT SELECT (id, empresa_id, oferta_id, codigo, situacao, expira_em, usado_em) ON cupom TO vantae_loja;
+GRANT SELECT (id, empresa_id, oferta_id, codigo, desconto_percent, situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
 GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
 
 GRANT SELECT, INSERT, UPDATE ON empresa, marca, loja, oferta, oferta_loja TO vantae_admin;
 -- Sem o nome: só a própria pessoa o vê.
 GRANT SELECT (id, email, papel, empresa_id, marca_id, criado_em), INSERT, UPDATE ON usuario TO vantae_admin;
+GRANT DELETE ON oferta, oferta_loja TO vantae_admin;  -- aplicar_edicao apaga o pedido já aplicado
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
@@ -345,10 +389,11 @@ BEGIN
   IF o.emitidos >= o.limite_total THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
 
   UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
-  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, expira_em)
+  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, expira_em)
   VALUES (ctx_empresa(), quem, p_oferta,
-          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),
-          least(o.fim, now() + interval '24 hours'))
+          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)), o.desconto_percent,
+          -- O código da marca é o mesmo para todos: a pessoa fica com ele enquanto a promoção durar.
+          CASE o.forma WHEN 'codigo' THEN o.fim ELSE least(o.fim, now() + interval '24 hours') END)
   RETURNING * INTO c;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   VALUES (c.empresa_id, ctx_ator(), 'cupom.gerado', c.id);
@@ -358,16 +403,22 @@ END $$;
 -- Cupons que a pessoa ainda pode usar. Roda com o dono das tabelas porque o cupom continua valendo
 -- depois que a promoção é pausada ou a marca sai, e aí as políticas de oferta e marca escondem o nome delas.
 -- A pessoa e a empresa vêm sempre do contexto.
+-- O cupom individual guarda as condições de quando foi gerado. O código da marca segue a promoção como ela está hoje.
 CREATE FUNCTION meus_cupons()
-RETURNS TABLE (id uuid, oferta_id uuid, codigo text, expira_em timestamptz, titulo text, marca text, desconto int, lojas text[])
+RETURNS TABLE (id uuid, oferta_id uuid, forma forma_de_uso, codigo text, expira_em timestamptz, titulo text, marca text,
+               desconto int, lojas text[])
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT c.id, c.oferta_id, c.codigo, c.expira_em, o.titulo, m.nome, o.desconto_percent,
+  SELECT c.id, c.oferta_id, o.forma, coalesce(o.codigo_promocional, c.codigo), v.expira_em, o.titulo, m.nome,
+         CASE o.forma WHEN 'codigo' THEN o.desconto_percent ELSE c.desconto_percent END,
          ARRAY(SELECT l.nome || ', ' || l.cidade FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
-                WHERE ol.oferta_id = o.id ORDER BY lower(l.cidade), lower(l.nome))
+                WHERE ol.oferta_id = o.id
+                  AND (ol.removida_em IS NULL OR (o.forma = 'cupom' AND ol.removida_em > c.gerado_em))
+                ORDER BY lower(l.cidade), lower(l.nome))
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id
+   CROSS JOIN LATERAL (SELECT CASE o.forma WHEN 'codigo' THEN o.fim ELSE c.expira_em END AS expira_em) v
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
-     AND c.situacao = 'gerado' AND c.expira_em > now()
-   ORDER BY c.expira_em, c.id
+     AND c.situacao = 'gerado' AND v.expira_em > now()
+   ORDER BY v.expira_em, c.id
 $$;
 -- Histórico da pessoa. Pelo mesmo motivo de meus_cupons, roda com o dono das tabelas.
 CREATE FUNCTION meus_usos()
@@ -473,12 +524,13 @@ BEGIN
   -- Um só UPDATE condicional: quem chegar em segundo não encontra a linha.
   UPDATE cupom c
      SET situacao = 'usado', usado_em = now(), loja_id = p_loja,
-         economia_centavos = (p_compra_centavos::bigint * o.desconto_percent / 100)::int
+         economia_centavos = (p_compra_centavos::bigint * c.desconto_percent / 100)::int
     FROM oferta o
-   WHERE c.codigo = p_codigo AND o.id = c.oferta_id
+   WHERE c.codigo = p_codigo AND o.id = c.oferta_id AND o.forma = 'cupom'
      AND c.situacao = 'gerado' AND c.expira_em > now()
-     AND EXISTS (SELECT 1 FROM oferta_loja ol WHERE ol.oferta_id = o.id AND ol.loja_id = p_loja)
-  RETURNING c.id, c.empresa_id, (p_compra_centavos::bigint * o.desconto_percent / 100)::int
+     AND EXISTS (SELECT 1 FROM oferta_loja ol WHERE ol.oferta_id = o.id AND ol.loja_id = p_loja
+                   AND (ol.removida_em IS NULL OR ol.removida_em > c.gerado_em))
+  RETURNING c.id, c.empresa_id, (p_compra_centavos::bigint * c.desconto_percent / 100)::int
        INTO v_id, v_empresa, v_economia;
   IF NOT FOUND THEN
     -- Só explica a recusa; a decisão já foi tomada no UPDATE acima.
@@ -563,16 +615,21 @@ CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
   FOR EACH ROW WHEN (NEW.situacao = 'desligado' AND OLD.situacao <> 'desligado')
   EXECUTE FUNCTION encerrar_acesso_do_desligado();
 
--- O Parceiro não aprova a própria promoção nem muda uma que já foi aprovada: só pausa e retoma.
+-- O Parceiro não aprova a própria promoção. A que já foi aprovada ele só pausa e retoma: para mudar o resto,
+-- grava uma edição, que é outra linha. O que está em análise muda com um novo envio, para a equipe não aprovar sem ler.
 CREATE FUNCTION conferir_mudanca_do_parceiro() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF (OLD.situacao, NEW.situacao) NOT IN (('devolvida', 'em_analise'), ('publicada', 'pausada'), ('pausada', 'publicada'))
-     OR (OLD.situacao <> 'devolvida' AND to_jsonb(NEW) - 'situacao' <> to_jsonb(OLD) - 'situacao') THEN
-    RAISE EXCEPTION 'mudanca_nao_permitida' USING ERRCODE = '42501';
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.edicao_de IS NOT NULL THEN RETURN OLD; END IF;
+  ELSIF OLD.situacao IN ('em_analise', 'devolvida') THEN
+    IF NEW.situacao = 'em_analise' AND NEW.envio = OLD.envio + 1 THEN RETURN NEW; END IF;
+  ELSIF (OLD.situacao, NEW.situacao) IN (('publicada', 'pausada'), ('pausada', 'publicada'))
+        AND to_jsonb(NEW) - 'situacao' = to_jsonb(OLD) - 'situacao' THEN
+    RETURN NEW;
   END IF;
-  RETURN NEW;
+  RAISE EXCEPTION 'mudanca_nao_permitida' USING ERRCODE = '42501';
 END $$;
-CREATE TRIGGER oferta_do_parceiro BEFORE UPDATE ON oferta
+CREATE TRIGGER oferta_do_parceiro BEFORE UPDATE OR DELETE ON oferta
   FOR EACH ROW WHEN (current_user = 'vantae_parceiro') EXECUTE FUNCTION conferir_mudanca_do_parceiro();
 
 -- As lojas também fazem parte do que a equipe aprovou.
@@ -589,13 +646,59 @@ CREATE TRIGGER lojas_do_parceiro BEFORE INSERT OR DELETE ON oferta_loja
 -- Toda mudança de situação da oferta fica registrada, por qualquer caminho que altere a tabela.
 CREATE FUNCTION auditar_oferta() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES (ctx_ator(), 'oferta.' || NEW.situacao, NEW.id);
+  INSERT INTO registro_auditoria (ator, acao, alvo_id)
+  VALUES (ctx_ator(), 'oferta.' || NEW.situacao, coalesce(NEW.edicao_de, NEW.id));
   RETURN NEW;
 END $$;
 CREATE TRIGGER oferta_criada AFTER INSERT ON oferta
   FOR EACH ROW EXECUTE FUNCTION auditar_oferta();
 CREATE TRIGGER oferta_mudou AFTER UPDATE OF situacao ON oferta
   FOR EACH ROW WHEN (NEW.situacao <> OLD.situacao) EXECUTE FUNCTION auditar_oferta();
+
+-- A equipe aprovou uma edição: a promoção do ar recebe os dados e mantém o id, a contagem de cupons e a situação.
+-- Cupom já gerado continua com o desconto e as lojas de antes. False se a edição mudou, venceu ou já foi decidida.
+CREATE FUNCTION aplicar_edicao(p_edicao uuid, p_envio int) RETURNS boolean
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE v_oferta uuid; e oferta;
+BEGIN
+  -- Trava primeiro a promoção do ar, na mesma ordem de quem edita, para um não esperar pelo outro sem fim.
+  SELECT edicao_de INTO v_oferta FROM oferta WHERE id = p_edicao;
+  PERFORM 1 FROM oferta WHERE id = v_oferta AND situacao IN ('publicada', 'pausada') FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  SELECT * INTO e FROM oferta
+   WHERE id = p_edicao AND envio = p_envio AND situacao = 'em_analise' AND fim > now() FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+
+  -- A forma de uso não muda: quem já pegou um cupom ficaria sem saber como usar.
+  UPDATE oferta SET titulo = e.titulo, categoria = e.categoria, desconto_percent = e.desconto_percent, fim = e.fim,
+         limite_total = greatest(e.limite_total, emitidos), limite_por_pessoa = e.limite_por_pessoa,
+         descricao = e.descricao, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
+         codigo_promocional = e.codigo_promocional, publica = e.publica, titulo_busca = e.titulo_busca,
+         descricao_busca = e.descricao_busca
+   WHERE id = v_oferta;
+  UPDATE oferta_loja SET removida_em = now()
+   WHERE oferta_id = v_oferta AND removida_em IS NULL
+     AND loja_id NOT IN (SELECT loja_id FROM oferta_loja WHERE oferta_id = p_edicao);
+  INSERT INTO oferta_loja (oferta_id, loja_id, marca_id)
+  SELECT v_oferta, loja_id, marca_id FROM oferta_loja WHERE oferta_id = p_edicao
+  ON CONFLICT (oferta_id, loja_id) DO UPDATE SET removida_em = NULL;
+  DELETE FROM oferta_loja WHERE oferta_id = p_edicao;
+  DELETE FROM oferta WHERE id = p_edicao;
+  INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES (ctx_ator(), 'oferta.alterada', v_oferta);
+  RETURN true;
+END $$;
+REVOKE EXECUTE ON FUNCTION aplicar_edicao(uuid, int) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION aplicar_edicao(uuid, int) TO vantae_admin;
+
+-- Imagem que nenhuma promoção usa mais é apagada. Roda com o dono das tabelas porque nenhum papel apaga imagem.
+CREATE FUNCTION apagar_imagem_sem_uso() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  DELETE FROM imagem_da_oferta WHERE id = OLD.imagem_id AND NOT EXISTS (SELECT 1 FROM oferta WHERE imagem_id = OLD.imagem_id);
+  RETURN NULL;
+END $$;
+CREATE TRIGGER oferta_sem_imagem AFTER UPDATE OF imagem_id OR DELETE ON oferta
+  FOR EACH ROW WHEN (OLD.imagem_id IS NOT NULL) EXECUTE FUNCTION apagar_imagem_sem_uso();
 
 -- Entrada por código: 5 tentativas erradas bloqueiam por 15 minutos, mesmo pedindo outro código.
 CREATE TABLE tentativa_entrada (

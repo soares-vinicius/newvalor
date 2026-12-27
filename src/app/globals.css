@@ -173,7 +173,7 @@ input[type="date"]:focus-within {
   font-weight: 600;
 }
 
-.formulario input:not([type="checkbox"]),
+.formulario input:not([type="checkbox"], [type="radio"]),
 .formulario select,
 .formulario textarea {
   width: 100%;
@@ -192,6 +192,21 @@ input[type="date"]:focus-within {
 
 .erro {
   color: var(--erro);
+}
+
+.ajuda {
+  margin-bottom: 0.375rem;
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
 }
 
 .botao-de-texto {

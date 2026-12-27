@@ -7,11 +7,16 @@ import estilos from "./cartao.module.css";
 
 /** O cartão inteiro leva à promoção, mas o link é só o título, para o leitor de tela dizer uma coisa só. */
 export function CartaoDaOferta({ oferta, prioridade }: { oferta: OfertaNoCatalogo; prioridade?: boolean }) {
-  const { id, titulo, marca, categoria, desconto, fim, cidades } = oferta;
+  const { id, titulo, marca, categoria, desconto, fim, imagemId, cidades } = oferta;
   return (
     <li className={estilos.cartao}>
       <div className={estilos.foto}>
-        <Foto categoria={categoria} sizes="(min-width: 60rem) 20rem, (min-width: 38rem) 50vw, 100vw" prioridade={prioridade} />
+        <Foto
+          categoria={categoria}
+          imagemId={imagemId}
+          sizes="(min-width: 60rem) 20rem, (min-width: 38rem) 50vw, 100vw"
+          prioridade={prioridade}
+        />
         <SeloDaMarca marca={marca} />
       </div>
       <div className={estilos.texto}>

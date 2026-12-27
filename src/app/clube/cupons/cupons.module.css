@@ -49,6 +49,11 @@
   white-space: nowrap;
 }
 
+.daMarca {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .lojas {
   margin: 0 0 0.5rem;
   padding: 0;

@@ -20,4 +20,8 @@ export type ContextoParceiro = { papel: "parceiro"; usuarioId: string; marcaId: 
 
 export type Contexto = ContextoDeEmpresa | ContextoAdmin | ContextoParceiro;
 
+/** Quem ainda não entrou. O banco só mostra as promoções que o Parceiro marcou como públicas. */
+export const VISITANTE = { papel: "visitante" } as const;
+export type Visitante = typeof VISITANTE;
+
 export type Papel = Contexto["papel"];
