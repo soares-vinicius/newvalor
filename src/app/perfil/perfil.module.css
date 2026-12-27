@@ -1,0 +1,26 @@
+.quadro {
+  display: grid;
+  gap: 1.25rem;
+  margin: 1rem 0;
+}
+
+.dados {
+  margin: 0;
+}
+
+.dados dt {
+  color: var(--texto-suave);
+}
+
+.dados dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.dados dd + dt {
+  margin-top: 0.75rem;
+}
+
+.nota {
+  color: var(--texto-suave);
+}

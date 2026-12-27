@@ -39,8 +39,9 @@ CREATE TABLE usuario (
   papel       papel_usuario NOT NULL,
   empresa_id  uuid REFERENCES empresa,
   marca_id    uuid REFERENCES marca,
-  -- As quatro colunas abaixo são exigidas pela biblioteca de entrada. O nome fica vazio: não é coletado.
-  nome              text NOT NULL DEFAULT '',
+  -- As quatro colunas abaixo são exigidas pela biblioteca de entrada.
+  -- O nome é opcional e só a própria pessoa escreve. Sem números, para ninguém guardar um CPF aqui.
+  nome              text NOT NULL DEFAULT '' CHECK (length(nome) <= 120 AND nome !~ '[0-9]'),
   email_verificado  boolean NOT NULL DEFAULT true,  -- só o código recebido por e-mail deixa entrar
   criado_em         timestamptz NOT NULL DEFAULT now(),
   atualizado_em     timestamptz NOT NULL DEFAULT now(),
@@ -260,7 +261,9 @@ CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (tru
 CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
-GRANT SELECT ON empresa, usuario, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT ON empresa, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+-- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
+GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
@@ -350,6 +353,22 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION meus_cupons(), meus_usos() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION meus_cupons(), meus_usos() TO vantae_app;
+
+-- Perfil de quem está pedindo. Roda com o dono das tabelas porque o Parceiro não lê usuário e o RH não lê o nome
+-- que cada pessoa escreveu. A pessoa vem sempre do contexto.
+CREATE FUNCTION meu_perfil() RETURNS TABLE (nome text, email text, organizacao text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.nome, u.email, coalesce(e.nome, m.nome)
+    FROM usuario u LEFT JOIN empresa e ON e.id = u.empresa_id LEFT JOIN marca m ON m.id = u.marca_id
+   WHERE u.id = nullif(current_setting('app.usuario_id', true), '')::uuid AND u.papel::text = ctx_papel()
+$$;
+CREATE FUNCTION mudar_meu_nome(p_nome text) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  UPDATE usuario SET nome = p_nome, atualizado_em = now()
+   WHERE id = nullif(current_setting('app.usuario_id', true), '')::uuid AND papel::text = ctx_papel()
+$$;
+REVOKE EXECUTE ON FUNCTION meu_perfil(), mudar_meu_nome(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION meu_perfil(), mudar_meu_nome(text) TO vantae_app, vantae_admin, vantae_parceiro;
 
 -- A aplicação confere antes o código do atendente e limita as tentativas.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
