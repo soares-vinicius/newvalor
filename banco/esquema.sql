@@ -385,6 +385,7 @@ GRANT SELECT,
   ON oferta TO vantae_parceiro;
 GRANT SELECT, INSERT (oferta_id, loja_id, marca_id), DELETE ON oferta_loja TO vantae_parceiro;
 GRANT SELECT, INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_parceiro;
+GRANT INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_admin;  -- a equipe também edita a promoção
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
 GRANT SELECT (id, empresa_id, oferta_id, codigo, desconto_percent, situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;

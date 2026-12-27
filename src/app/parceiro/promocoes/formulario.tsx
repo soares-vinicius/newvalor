@@ -5,7 +5,7 @@ import { Campos } from "@/app/campos";
 import type { Loja } from "@/lojas/lojas";
 import { CATEGORIAS } from "@/ofertas/categorias";
 import { LIMITES, type CamposDaOferta } from "@/ofertas/validar";
-import type { EstadoDaPromocao } from "./acoes";
+import type { EstadoDaPromocao } from "./envio";
 import { EscolhaDaImagem, type ImagemEscolhida } from "./imagem";
 import estilos from "./promocoes.module.css";
 
@@ -92,9 +92,11 @@ type Props = {
   lojas: Loja[];
   editar?: PromocaoParaEditar;
   acao: (anterior: EstadoDaPromocao, formulario: FormData) => Promise<EstadoDaPromocao>;
+  /** Texto do botão de enviar. */
+  botao?: string;
 };
 
-export function FormularioDePromocao({ lojas, editar, acao }: Props) {
+export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para aprovação" }: Props) {
   const [estado, enviar, enviando] = useActionState<EstadoDaPromocao, FormData>(acao, {
     campos: editar?.campos ?? VAZIO,
     // Com uma loja só, ela já vem marcada.
@@ -194,7 +196,7 @@ export function FormularioDePromocao({ lojas, editar, acao }: Props) {
         </div>
       </div>
       <button className="botao" disabled={enviando}>
-        {enviando ? "Aguarde…" : "Enviar para aprovação"}
+        {enviando ? "Aguarde…" : botao}
       </button>
       <p role="status" className="erro">
         {estado.falha}
