@@ -89,7 +89,7 @@ export default async function PaginaPublica({ params }: Props) {
         <Etiquetas etiquetas={oferta.etiquetas} />
         <section className={`cartao ${estilos.chamada}`} aria-labelledby="usar">
           <h2 id="usar">Para usar esta promoção</h2>
-          <p>Ela é para quem participa do {NOME_PRODUTO} pela empresa em que trabalha.</p>
+          <p>Ela é para quem participa da {NOME_PRODUTO} pela empresa em que trabalha.</p>
           <Link href="/entrar" className="botao">
             Entrar e usar
           </Link>
