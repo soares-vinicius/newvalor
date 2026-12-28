@@ -13,7 +13,7 @@ const CAMPOS = [
   {
     nome: "compra",
     rotulo: "Valor da compra, em reais",
-    ajuda: "Para desconto em % ou em reais. Nos outros cupons, deixe vazio.",
+    ajuda: "Para desconto em %, em reais ou cashback. Nos outros cupons, deixe vazio.",
     teclado: "decimal",
   },
 ] as const;
@@ -54,12 +54,20 @@ export function Caixa() {
                 <dl>
                   <dt>Valor da compra</dt>
                   <dd>{aceito.valores.compra}</dd>
-                  <dt>Economia declarada</dt>
-                  <dd>{aceito.valores.economia}</dd>
+                  {aceito.valores.economia && (
+                    <>
+                      <dt>Economia declarada</dt>
+                      <dd>{aceito.valores.economia}</dd>
+                    </>
+                  )}
                   <dt>Cobrar</dt>
                   <dd className={estilos.cobrar}>{aceito.valores.cobrar}</dd>
                 </dl>
-                <p className={estilos.nota}>A economia usa o valor digitado aqui. Ela não é conferida com a nota.</p>
+                <p className={estilos.nota}>
+                  {aceito.valores.economia
+                    ? "A economia usa o valor digitado aqui. Ela não é conferida com a nota."
+                    : "Cobre o valor inteiro. O cashback vai para o saldo da pessoa no clube e é uma simulação: sua loja não paga nada."}
+                </p>
               </>
             ) : (
               <p className={estilos.nota}>Aplique esta vantagem na compra. O uso já foi registrado, sem valor em reais.</p>

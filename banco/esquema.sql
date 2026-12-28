@@ -18,7 +18,8 @@ CREATE TYPE situacao_oferta      AS ENUM ('em_analise', 'devolvida', 'publicada'
 -- cupom: código de cada pessoa, validado no caixa. codigo: um código da própria marca, igual para todos.
 CREATE TYPE forma_de_uso         AS ENUM ('cupom', 'codigo');
 -- O que a pessoa ganha. Só 'percentual' e 'valor' viram economia em reais; nos outros, conta apenas o uso.
-CREATE TYPE tipo_de_oferta       AS ENUM ('percentual', 'valor', 'leve_pague', 'brinde', 'frete_gratis', 'servico');
+-- 'cashback' é uma simulação: a pessoa paga tudo e junta um saldo fictício. Ver docs/decisoes/0012-cashback-simulado.md.
+CREATE TYPE tipo_de_oferta       AS ENUM ('percentual', 'valor', 'leve_pague', 'brinde', 'frete_gratis', 'servico', 'cashback');
 CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
 
 CREATE TABLE empresa (
@@ -164,6 +165,7 @@ CREATE TABLE oferta (
   leve               int CHECK (leve BETWEEN 2 AND 99),
   pague              int CHECK (pague >= 1),
   beneficio          text CHECK (length(beneficio) BETWEEN 1 AND 80),
+  cashback_percent   int CHECK (cashback_percent BETWEEN 1 AND 100),
   inicio             timestamptz NOT NULL,
   fim                timestamptz NOT NULL,
   limite_total       int NOT NULL CHECK (limite_total > 0),
@@ -196,6 +198,8 @@ CREATE TABLE oferta (
   CHECK ((tipo = 'valor') = (desconto_centavos IS NOT NULL)),
   CHECK ((tipo = 'leve_pague') = (leve IS NOT NULL) AND (tipo = 'leve_pague') = (pague IS NOT NULL) AND pague < leve),
   CHECK ((tipo IN ('brinde', 'servico')) = (beneficio IS NOT NULL)),
+  CHECK ((tipo = 'cashback') = (cashback_percent IS NOT NULL)),
+  CHECK (tipo <> 'cashback' OR forma = 'cupom'),  -- sem o caixa, não há valor da compra para calcular
   CHECK (edicao_de IS NULL OR situacao IN ('em_analise', 'devolvida')),
   CHECK ((forma = 'codigo') = (codigo_promocional IS NOT NULL)),
   CHECK ((situacao = 'devolvida') = (motivo_devolucao IS NOT NULL)),
@@ -229,18 +233,24 @@ CREATE TABLE cupom (
   leve               int CHECK (leve BETWEEN 2 AND 99),
   pague              int CHECK (pague >= 1),
   beneficio          text CHECK (length(beneficio) BETWEEN 1 AND 80),
+  cashback_percent   int CHECK (cashback_percent BETWEEN 1 AND 100),
   situacao           situacao_cupom NOT NULL DEFAULT 'gerado',
   gerado_em          timestamptz NOT NULL DEFAULT now(),
   expira_em          timestamptz NOT NULL,
   usado_em           timestamptz,
   loja_id            uuid,
   economia_centavos  int CHECK (economia_centavos >= 0),
+  cashback_centavos  int CHECK (cashback_centavos >= 0),
+  resgatado_em       timestamptz,  -- vazio: o cashback ainda está no saldo. O resgate é simulado, ver resgatar_cashback
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id),
   FOREIGN KEY (oferta_id, loja_id) REFERENCES oferta_loja (oferta_id, loja_id),
   CHECK ((tipo = 'percentual') = (desconto_percent IS NOT NULL)),
   CHECK ((tipo = 'valor') = (desconto_centavos IS NOT NULL)),
   CHECK ((tipo = 'leve_pague') = (leve IS NOT NULL) AND (tipo = 'leve_pague') = (pague IS NOT NULL) AND pague < leve),
   CHECK ((tipo IN ('brinde', 'servico')) = (beneficio IS NOT NULL)),
+  CHECK ((tipo = 'cashback') = (cashback_percent IS NOT NULL)),
+  CHECK ((cashback_centavos IS NOT NULL) = (situacao = 'usado' AND tipo = 'cashback')),
+  CHECK (resgatado_em IS NULL OR cashback_centavos > 0),
   CHECK ((situacao = 'usado') = (usado_em IS NOT NULL AND loja_id IS NOT NULL)),
   CHECK ((economia_centavos IS NOT NULL) = (situacao = 'usado' AND tipo IN ('percentual', 'valor')))
 );
@@ -367,7 +377,7 @@ CREATE TABLE registro_auditoria (
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
                 'oferta.alterada', 'oferta.suspensa', 'oferta.conferida',
-                'cupom.gerado', 'cupom.usado', 'cupom.recusado',
+                'cupom.gerado', 'cupom.usado', 'cupom.recusado', 'cashback.resgatado',
                 'assistente.promocoes', 'assistente.relatorio')),
   alvo_id     uuid,
   quantidade  int CHECK (quantidade >= 0)  -- pessoas em uma importação
@@ -511,10 +521,10 @@ GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codig
   ON loja TO vantae_parceiro;
 -- A situação fica fora do INSERT: promoção nova sempre entra em análise.
 GRANT SELECT,
-      INSERT (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+      INSERT (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, cashback_percent,
               inicio, fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, preco_inicial_centavos, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca, edicao_de),
-      UPDATE (titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+      UPDATE (titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, cashback_percent,
               fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, preco_inicial_centavos, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca,
               situacao, motivo_devolucao, envio),
@@ -525,9 +535,9 @@ GRANT SELECT, INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_parceiro;
 GRANT INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_admin;  -- a equipe também edita a promoção
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
-GRANT SELECT (id, empresa_id, oferta_id, codigo, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+GRANT SELECT (id, empresa_id, oferta_id, codigo, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, cashback_percent,
               situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
-GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
+GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos, cashback_centavos) ON cupom TO vantae_loja;
 
 GRANT SELECT, INSERT, UPDATE ON empresa, marca, loja, oferta, oferta_loja TO vantae_admin;
 -- Sem o nome: só a própria pessoa o vê.
@@ -584,10 +594,10 @@ BEGIN
     UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
   END IF;
   INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo,
-                     tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, expira_em)
+                     tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, cashback_percent, expira_em)
   VALUES (ctx_empresa(), quem, p_oferta,
           upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),
-          o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio,
+          o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio, o.cashback_percent,
           -- O código da marca é o mesmo para todos: a pessoa fica com ele enquanto a promoção durar.
           CASE o.forma WHEN 'codigo' THEN o.fim ELSE least(o.fim, now() + interval '24 hours') END)
   RETURNING * INTO c;
@@ -603,10 +613,10 @@ END $$;
 -- O cupom individual guarda as condições de quando foi gerado. O código da marca segue a promoção como ela está hoje.
 CREATE FUNCTION meus_cupons()
 RETURNS TABLE (id uuid, oferta_id uuid, forma forma_de_uso, codigo text, expira_em timestamptz, titulo text, marca text,
-               tipo tipo_de_oferta, desconto int, desconto_centavos int, leve int, pague int, beneficio text, lojas text[], suspensa boolean)
+               tipo tipo_de_oferta, desconto int, desconto_centavos int, leve int, pague int, beneficio text, cashback int, lojas text[], suspensa boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT c.id, c.oferta_id, o.forma, coalesce(o.codigo_promocional, c.codigo), v.expira_em, o.titulo, m.nome,
-         p.tipo, p.desconto_percent, p.desconto_centavos, p.leve, p.pague, p.beneficio,
+         p.tipo, p.desconto_percent, p.desconto_centavos, p.leve, p.pague, p.beneficio, p.cashback_percent,
          ARRAY(SELECT l.nome || ', ' || l.cidade FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
                 WHERE ol.oferta_id = o.id
                   AND (ol.removida_em IS NULL OR (o.forma = 'cupom' AND ol.removida_em > c.gerado_em))
@@ -614,18 +624,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
          o.suspensa_em IS NOT NULL
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id
    CROSS JOIN LATERAL (SELECT CASE o.forma WHEN 'codigo' THEN o.fim ELSE c.expira_em END AS expira_em) v
-   CROSS JOIN LATERAL (SELECT o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio WHERE o.forma = 'codigo'
+   CROSS JOIN LATERAL (SELECT o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio, o.cashback_percent
+                        WHERE o.forma = 'codigo'
                        UNION ALL
-                       SELECT c.tipo, c.desconto_percent, c.desconto_centavos, c.leve, c.pague, c.beneficio WHERE o.forma = 'cupom') p
+                       SELECT c.tipo, c.desconto_percent, c.desconto_centavos, c.leve, c.pague, c.beneficio, c.cashback_percent
+                        WHERE o.forma = 'cupom') p
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao = 'gerado' AND v.expira_em > now()
    ORDER BY v.expira_em, c.id
 $$;
 -- Histórico da pessoa. Pelo mesmo motivo de meus_cupons, roda com o dono das tabelas.
 CREATE FUNCTION meus_usos()
-RETURNS TABLE (id uuid, usado_em timestamptz, titulo text, marca text, loja text, economia_centavos int)
+RETURNS TABLE (id uuid, usado_em timestamptz, titulo text, marca text, loja text, economia_centavos int,
+               cashback_centavos int, resgatado_em timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT c.id, c.usado_em, o.titulo, m.nome, l.nome || ', ' || l.cidade, c.economia_centavos
+  SELECT c.id, c.usado_em, o.titulo, m.nome, l.nome || ', ' || l.cidade, c.economia_centavos, c.cashback_centavos, c.resgatado_em
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id JOIN loja l ON l.id = c.loja_id
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao = 'usado'
@@ -634,6 +647,28 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION meus_cupons(), meus_usos() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION meus_cupons(), meus_usos() TO vantae_app;
+
+-- Resgate simulado de todo o saldo de cashback da pessoa: nenhum dinheiro sai daqui. Devolve o total, ou 0 se não havia saldo.
+-- Um só UPDATE condicional: no segundo toque, as linhas já não estão no saldo. A política de cupom limita à própria pessoa.
+CREATE FUNCTION resgatar_cashback() RETURNS int LANGUAGE plpgsql AS $$
+DECLARE v_total int;
+BEGIN
+  -- Trava a pessoa: um desligamento simultâneo espera ou vence, nunca se perde.
+  PERFORM 1 FROM colaborador WHERE id = ctx_colaborador() AND situacao = 'ativo' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'colaborador_sem_acesso'; END IF;
+  WITH resgatados AS (
+    UPDATE cupom SET resgatado_em = now()
+     WHERE colaborador_id = ctx_colaborador() AND cashback_centavos > 0 AND resgatado_em IS NULL
+    RETURNING cashback_centavos
+  )
+  SELECT coalesce(sum(cashback_centavos), 0) INTO v_total FROM resgatados;
+  IF v_total > 0 THEN
+    INSERT INTO registro_auditoria (empresa_id, ator, acao) VALUES (ctx_empresa(), ctx_ator(), 'cashback.resgatado');
+  END IF;
+  RETURN v_total;
+END $$;
+REVOKE EXECUTE ON FUNCTION resgatar_cashback() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION resgatar_cashback() TO vantae_app;
 
 -- Garantia do cupom. As funções abaixo rodam com o dono das tabelas: a contagem junta pessoas de todas as empresas,
 -- e nenhum papel pode ler o aviso de outra pessoa. A pessoa vem sempre do contexto.
@@ -886,7 +921,7 @@ LANGUAGE sql IMMUTABLE AS $$
 $$;
 
 -- A aplicação confere antes o código do atendente e limita as tentativas.
--- O valor da compra só é obrigatório quando o desconto é em reais ou em porcentagem. Devolve a economia.
+-- O valor da compra só é obrigatório quando a vantagem depende dele. Devolve a economia.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
 RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
@@ -896,11 +931,12 @@ BEGIN
   -- Um só UPDATE condicional: quem chegar em segundo não encontra a linha.
   UPDATE cupom c
      SET situacao = 'usado', usado_em = now(), loja_id = p_loja,
-         economia_centavos = economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos)
+         economia_centavos = economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos),
+         cashback_centavos = p_compra_centavos::bigint * c.cashback_percent / 100
     FROM oferta o
    WHERE c.codigo = p_codigo AND o.id = c.oferta_id AND o.forma = 'cupom'
      AND c.situacao = 'gerado' AND c.expira_em > now()
-     AND (p_compra_centavos IS NOT NULL OR c.tipo NOT IN ('percentual', 'valor'))
+     AND (p_compra_centavos IS NOT NULL OR c.tipo NOT IN ('percentual', 'valor', 'cashback'))
      AND EXISTS (SELECT 1 FROM oferta_loja ol WHERE ol.oferta_id = o.id AND ol.loja_id = p_loja
                    AND (ol.removida_em IS NULL OR ol.removida_em > c.gerado_em))
   RETURNING c.id, c.empresa_id, economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos)
@@ -910,7 +946,7 @@ BEGIN
     SELECT CASE
              WHEN situacao <> 'gerado' THEN 'cupom_' || situacao
              WHEN expira_em <= now()   THEN 'cupom_vencido'
-             WHEN p_compra_centavos IS NULL AND tipo IN ('percentual', 'valor') THEN 'valor_invalido'
+             WHEN p_compra_centavos IS NULL AND tipo IN ('percentual', 'valor', 'cashback') THEN 'valor_invalido'
              ELSE 'loja_nao_participa'
            END INTO v_motivo FROM cupom WHERE codigo = p_codigo;
     RAISE EXCEPTION '%', coalesce(v_motivo, 'cupom_inexistente');
@@ -1107,7 +1143,7 @@ BEGIN
   -- A forma de uso não muda: quem já pegou um cupom ficaria sem saber como usar.
   UPDATE oferta SET titulo = e.titulo, categoria = e.categoria, fim = e.fim,
          tipo = e.tipo, desconto_percent = e.desconto_percent, desconto_centavos = e.desconto_centavos,
-         leve = e.leve, pague = e.pague, beneficio = e.beneficio,
+         leve = e.leve, pague = e.pague, beneficio = e.beneficio, cashback_percent = e.cashback_percent,
          limite_total = greatest(e.limite_total, emitidos), limite_por_pessoa = e.limite_por_pessoa,
          descricao = e.descricao, nao_vale_para = e.nao_vale_para, preco_inicial_centavos = e.preco_inicial_centavos, alterada_em = now(), conferida_em = NULL, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
          codigo_promocional = e.codigo_promocional, publica = e.publica, titulo_busca = e.titulo_busca,

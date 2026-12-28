@@ -14,11 +14,12 @@ export default function manifesto(): MetadataRoute.Manifest {
     display: "standalone",
     background_color: "#0f2942",
     theme_color: "#0f2942",
+    // O Chrome guarda o ícone pelo endereço: se o desenho mudar, mude também o nome do arquivo.
     icons: [
-      { src: "/icones/icone-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icones/icone-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icones/nexo-icone-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icones/nexo-icone-512.png", sizes: "512x512", type: "image/png" },
       // O Android recorta este em círculo ou gota: o desenho fica no centro.
-      { src: "/icones/recortavel-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icones/nexo-recortavel-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

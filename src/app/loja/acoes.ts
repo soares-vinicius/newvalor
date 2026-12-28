@@ -9,8 +9,8 @@ type Dados = Record<"loja" | "cupom" | "compra", string>;
 export type EstadoDoCaixa = {
   dados: Dados;
   erros: Partial<Dados>;
-  /** Sem valores quando a vantagem não é um desconto em dinheiro. */
-  aceito?: { titulo: string; vantagem: string; valores: { compra: string; economia: string; cobrar: string } | null };
+  /** Sem valores quando a vantagem não depende da compra. No cashback, a pessoa paga tudo e não há economia. */
+  aceito?: { titulo: string; vantagem: string; valores: { compra: string; economia: string | null; cobrar: string } | null };
 };
 
 const TEXTOS: Record<RecusaDoCaixa, string> = {
@@ -52,9 +52,13 @@ export async function validar(_: EstadoDoCaixa, formulario: FormData): Promise<E
       titulo,
       vantagem: descreverVantagem(resultado),
       valores:
-        compra === null || economia === null
+        compra === null || (economia === null && resultado.tipo !== "cashback")
           ? null
-          : { compra: formatarCentavos(compra), economia: formatarCentavos(economia), cobrar: formatarCentavos(compra - economia) },
+          : {
+              compra: formatarCentavos(compra),
+              economia: economia === null ? null : formatarCentavos(economia),
+              cobrar: formatarCentavos(compra - (economia ?? 0)),
+            },
     },
   };
 }

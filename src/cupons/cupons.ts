@@ -44,23 +44,37 @@ export async function listarCupons(contexto: ContextoColaborador): Promise<Cupom
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<Cupom>(
       `SELECT id, oferta_id AS "ofertaId", forma, codigo, expira_em AS "expiraEm", titulo, marca,
-              tipo, desconto, desconto_centavos AS "descontoCentavos", leve, pague, beneficio, lojas, suspensa FROM meus_cupons()`,
+              tipo, desconto, desconto_centavos AS "descontoCentavos", leve, pague, beneficio, cashback, lojas, suspensa FROM meus_cupons()`,
     ),
   );
   return rows;
 }
 
-/** Sem economia quando a vantagem não tem valor em reais, como um brinde. */
-export type Uso = { id: string; usadoEm: Date; titulo: string; marca: string; loja: string; economia: number | null };
+/**
+ * Sem economia quando a vantagem não tem valor em reais, como um brinde.
+ * "cashback" é o saldo fictício que o uso rendeu, só nas promoções de cashback; sem "resgatadoEm", ainda não foi resgatado.
+ */
+export type Uso = { id: string; usadoEm: Date; titulo: string; marca: string; loja: string; economia: number | null; cashback: number | null; resgatadoEm: Date | null };
 
-/** Só cupons usados, do mais recente para o mais antigo. O total é a soma exata do que aparece na lista. */
-export async function listarUsos(contexto: ContextoColaborador): Promise<{ usos: Uso[]; total: number }> {
+/** Só cupons usados, do mais recente para o mais antigo. O total e o saldo são a soma exata do que aparece na lista. */
+export async function listarUsos(contexto: ContextoColaborador): Promise<{ usos: Uso[]; total: number; saldo: number }> {
   const { rows: usos } = await comContexto(contexto, (banco) =>
     banco.query<Uso>(
-      `SELECT id, usado_em AS "usadoEm", titulo, marca, loja, economia_centavos AS economia FROM meus_usos()`,
+      `SELECT id, usado_em AS "usadoEm", titulo, marca, loja, economia_centavos AS economia,
+              cashback_centavos AS cashback, resgatado_em AS "resgatadoEm" FROM meus_usos()`,
     ),
   );
-  return { usos, total: usos.reduce((soma, { economia }) => soma + (economia ?? 0), 0) };
+  return {
+    usos,
+    total: usos.reduce((soma, { economia }) => soma + (economia ?? 0), 0),
+    saldo: usos.reduce((soma, { cashback, resgatadoEm }) => soma + (resgatadoEm ? 0 : (cashback ?? 0)), 0),
+  };
+}
+
+/** Resgate simulado de todo o saldo. Devolve quanto saiu dele, em centavos; 0 se já não havia nada. */
+export async function resgatarCashback(contexto: ContextoColaborador): Promise<number> {
+  const { rows } = await comContexto(contexto, (banco) => banco.query<{ total: number }>("SELECT resgatar_cashback() AS total"));
+  return rows[0]!.total;
 }
 
 /** "A1B2C3D4E5F6" vira "A1B2-C3D4-E5F6", mais fácil de ditar no caixa. */

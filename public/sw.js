@@ -26,8 +26,8 @@ self.addEventListener("push", (evento) => {
     buscarAviso().then(({ titulo, texto, endereco }) =>
       self.registration.showNotification(titulo, {
         body: texto,
-        icon: "/icones/icone-192.png",
-        badge: "/icones/selo-96.png",
+        icon: "/icones/nexo-icone-192.png",
+        badge: "/icones/nexo-selo-96.png",
         lang: "pt-BR",
         tag: "novidades", // o novo substitui o anterior, em vez de empilhar
         data: endereco,

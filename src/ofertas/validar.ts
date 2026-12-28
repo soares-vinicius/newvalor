@@ -23,6 +23,8 @@ export type CamposDaOferta = {
   pague: string;
   /** O brinde ou o serviço. */
   beneficio: string;
+  /** Em %. */
+  cashback: string;
   validade: string;
   /** "cupom" ou "codigo". */
   forma: string;
@@ -57,7 +59,7 @@ export type OfertaValida = {
   tituloBusca: string;
   descricaoBusca: string;
 } & Vantagem;
-export type Motivo = "invalido" | "nao_menor" | "passado" | "acima_do_total" | "abaixo_dos_gerados";
+export type Motivo = "invalido" | "nao_menor" | "so_com_cupom" | "passado" | "acima_do_total" | "abaixo_dos_gerados";
 export type ErrosDaOferta = Partial<Record<keyof CamposDaOferta | "lojas" | "imagem", Motivo>>;
 
 export const LIMITES = {
@@ -146,7 +148,7 @@ export function validarOferta(
 function lerVantagem(digitado: CamposDaOferta): { vantagem: Vantagem | null; erros: ErrosDaOferta } {
   const tipo = TIPOS.find(({ valor }) => valor === digitado.tipo)?.valor;
   if (!tipo) return { vantagem: null, erros: { tipo: "invalido" } };
-  const vantagem: Vantagem = { tipo, desconto: null, descontoCentavos: null, leve: null, pague: null, beneficio: null };
+  const vantagem: Vantagem = { tipo, desconto: null, descontoCentavos: null, leve: null, pague: null, beneficio: null, cashback: null };
   const erros: ErrosDaOferta = {};
   if (tipo === "percentual") {
     vantagem.desconto = inteiro(digitado.desconto.replace("%", ""), 100);
@@ -163,6 +165,11 @@ function lerVantagem(digitado: CamposDaOferta): { vantagem: Vantagem | null; err
   } else if (tipo === "brinde" || tipo === "servico") {
     vantagem.beneficio = umaLinha(digitado.beneficio);
     if (!vantagem.beneficio || vantagem.beneficio.length > LIMITES.beneficio) erros.beneficio = "invalido";
+  } else if (tipo === "cashback") {
+    vantagem.cashback = inteiro(digitado.cashback.replace("%", ""), 100);
+    if (!vantagem.cashback) erros.cashback = "invalido";
+    // Com o código da marca, o caixa da Nexo não sabe o valor da compra.
+    if (digitado.forma === "codigo") erros.tipo = "so_com_cupom";
   }
   return { vantagem: Object.keys(erros).length > 0 ? null : vantagem, erros };
 }
