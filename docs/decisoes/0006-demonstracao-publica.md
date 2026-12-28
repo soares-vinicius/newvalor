@@ -18,4 +18,4 @@ O site roda na Vercel, com um banco Neon só para ele. Com `DEMONSTRACAO=1`, a t
 
 - Todas as visitas usam as mesmas contas e veem o que as outras fizeram.
 - O site da demonstração guarda a conexão do dono do banco, usada na publicação. Isso só é aceitável porque os dados são fictícios; o ambiente real precisa de migrações e de um banco separado.
-- Os convites não saem, porque não há serviço de e-mail. Uma faixa no topo avisa e pede para não digitar dado real.
+- Os convites não saem. O código recusa qualquer envio com `DEMONSTRACAO=1`, mesmo com a chave do serviço: o site é aberto, e uma visita poderia mandar mensagens para qualquer endereço. Uma faixa no topo avisa e pede para não digitar dado real.
