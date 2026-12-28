@@ -83,7 +83,7 @@ async function enviarCodigo(email: string, codigo: string): Promise<void> {
     if (!rows[0] || !(await buscarContexto(conexoesDaEntrada(), rows[0].id))) return;
     await enviarEmail({
       para: email,
-      assunto: `Seu código do ${NOME_PRODUTO}: ${codigo}`,
+      assunto: `Seu código da ${NOME_PRODUTO}: ${codigo}`,
       texto: `Use o código ${codigo} para entrar. Ele vale por ${MINUTOS_DO_CODIGO} minutos e só uma vez. Se não foi você, ignore este e-mail.`,
     });
   } catch (erro) {

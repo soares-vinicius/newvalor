@@ -70,7 +70,7 @@ export const TERMOS = [
   {
     titulo: "Se você sair da empresa",
     itens: [
-      `Seu acesso ao ${NOME_PRODUTO} termina, e os cupons não usados são cancelados.`,
+      `Seu acesso à ${NOME_PRODUTO} termina, e os cupons não usados são cancelados.`,
       "O que você escreveu no perfil, seus favoritos, seus pedidos de loja e os avisos no celular são apagados.",
     ],
   },

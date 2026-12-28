@@ -53,13 +53,13 @@ async function enviarCodigo(convite: string, empresa: Convite, cpf: Buffer, emai
     if (resposta === "codigo") {
       await tentarEnviar({
         para: email,
-        assunto: `Seu código do ${NOME_PRODUTO}: ${codigo}`,
+        assunto: `Seu código da ${NOME_PRODUTO}: ${codigo}`,
         texto: `Use o código ${codigo} para entrar no clube da ${empresa.nome}. Ele vale por 10 minutos. Se não foi você, ignore este e-mail e não passe o código a ninguém.`,
       });
     } else if (resposta === "ja_tem_conta") {
       await tentarEnviar({
         para: email,
-        assunto: `Este e-mail já tem uma conta no ${NOME_PRODUTO}`,
+        assunto: `Este e-mail já tem uma conta na ${NOME_PRODUTO}`,
         texto: `Alguém usou este e-mail no convite da ${empresa.nome}, mas ele já tem uma conta. Se foi você, volte ao convite e use outro e-mail. Para entrar na conta que já existe, acesse ${new URL("/entrar", variavel("SITE_URL")).href}.`,
       });
     }

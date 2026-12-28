@@ -16,7 +16,7 @@ export const PROMESSA = "O RH não vê onde você compra nem quais cupons você 
 /** Pronta para colar no WhatsApp: o asterisco vira negrito lá. */
 export const mensagemDoWhatsApp = (dados: Dados): string =>
   [
-    `Oi, pessoal! A ${dados.empresa} oferece o *${NOME_PRODUTO}*, um clube de descontos para a equipe.`,
+    `Oi, pessoal! A ${dados.empresa} oferece a *${NOME_PRODUTO}*, um clube de descontos para a equipe.`,
     passos(dados)
       .map((passo, i) => `${i + 1}. ${passo}`)
       .join("\n"),

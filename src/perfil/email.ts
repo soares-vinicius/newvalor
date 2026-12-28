@@ -38,12 +38,12 @@ export async function pedirTroca(contexto: Contexto, digitado: string): Promise<
   const saiu = await Promise.all([
     tentarEnviar({
       para: atual,
-      assunto: `Código para trocar seu e-mail do ${NOME_PRODUTO}: ${doAtual}`,
-      texto: `Alguém pediu, na sua conta, para trocar o e-mail do ${NOME_PRODUTO}. Se foi você, use o código ${doAtual} no campo do e-mail atual. Ele vale por 10 minutos. Se não foi você, não passe este código a ninguém.`,
+      assunto: `Código para trocar seu e-mail da ${NOME_PRODUTO}: ${doAtual}`,
+      texto: `Alguém pediu, na sua conta, para trocar o e-mail da ${NOME_PRODUTO}. Se foi você, use o código ${doAtual} no campo do e-mail atual. Ele vale por 10 minutos. Se não foi você, não passe este código a ninguém.`,
     }),
     tentarEnviar({
       para: novo,
-      assunto: `Código para confirmar este e-mail no ${NOME_PRODUTO}: ${doNovo}`,
+      assunto: `Código para confirmar este e-mail na ${NOME_PRODUTO}: ${doNovo}`,
       texto: `Use o código ${doNovo} no campo do e-mail novo. Ele vale por 10 minutos. Se você não pediu, ignore este e-mail.`,
     }),
   ]);

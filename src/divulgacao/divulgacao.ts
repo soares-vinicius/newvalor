@@ -97,6 +97,6 @@ export async function enviarLembrete(contexto: ContextoRh): Promise<boolean> {
 const lembrar = ({ email, empresa }: { email: string; empresa: string }) =>
   tentarEnviar({
     para: email,
-    assunto: `Seus descontos no ${NOME_PRODUTO} esperam por você`,
-    texto: `A empresa ${empresa} oferece o ${NOME_PRODUTO}, um clube de descontos, e sua conta ainda não foi ativada. Para começar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail. O RH não sabe quem recebeu esta mensagem.`,
+    assunto: `Seus descontos na ${NOME_PRODUTO} esperam por você`,
+    texto: `A empresa ${empresa} oferece a ${NOME_PRODUTO}, um clube de descontos, e sua conta ainda não foi ativada. Para começar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail. O RH não sabe quem recebeu esta mensagem.`,
   });
