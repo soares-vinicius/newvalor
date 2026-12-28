@@ -16,7 +16,7 @@ async function criarSenha(page: Page, link: string) {
   await page.getByLabel("Crie uma senha").fill(SENHA);
   await page.getByLabel("Repita a senha").fill(SENHA);
   await page.getByRole("button", { name: "Salvar e entrar" }).click();
-  await expect(page).toHaveURL(/\/(inicio|admin|rh|parceiro)/);
+  await expect(page).toHaveURL(/\/(admin|clube)/);
 }
 
 async function entrarCom(page: Page, quem: string) {
