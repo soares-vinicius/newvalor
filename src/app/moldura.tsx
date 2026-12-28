@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Papel } from "@/acesso/contexto";
-import { sair } from "@/app/entrar/acoes";
 import { Icone, type NomeDoIcone } from "./icone";
 import { Logo } from "./logo";
 import estilos from "./moldura.module.css";
+import { Sair } from "./sair";
 
 type Pagina = { icone: NomeDoIcone; endereco: string; rotulo: string };
 
@@ -69,9 +69,7 @@ export function Moldura({ papel, atual, estreita, children }: Props) {
               Meu perfil
             </Link>
           )}
-          <form action={sair}>
-            <button className={estilos.sair}>Sair</button>
-          </form>
+          <Sair className={estilos.sair} />
         </div>
       </header>
       <main className={estreita ? `${estilos.conteudo} ${estilos.estreita}` : estilos.conteudo}>{children}</main>

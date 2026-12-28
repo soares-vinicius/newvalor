@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { exigirPapel } from "@/acesso/exigir";
+import { avisarNovidades } from "@/avisos/avisos";
 import { campo } from "@/comum/formulario";
 import { aprovarOferta, devolverOferta } from "@/ofertas/aprovacao";
 
@@ -18,6 +20,7 @@ export async function decidir(_: EstadoDaDecisao, formulario: FormData): Promise
 
   if (campo(formulario, "acao") === "aprovar") {
     if (!(await aprovarOferta(contexto, ofertaId, envio))) return { falha: MUDOU };
+    after(() => avisarNovidades(contexto)); // depois da resposta: a equipe não espera os envios
     revalidatePath("/admin/promocoes");
     return { feito: "aprovada" };
   }
