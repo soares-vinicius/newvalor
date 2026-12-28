@@ -21,24 +21,23 @@ export async function avisarTrocas(contexto: ContextoRh): Promise<void> {
           AND (c.troca_avisada_em IS NULL OR c.troca_avisada_em < now() - interval '24 hours')`,
     ),
   );
-  const avisadas: { id: string; novo: string }[] = [];
   for (const { id, email, novo } of rows) {
     const saiu = await tentarEnviar({
       para: email,
       assunto: `Confirme a troca do seu e-mail: ${NOME_PRODUTO}`,
       texto: `O RH da sua empresa pediu para trocar seu e-mail no ${NOME_PRODUTO}. Nada muda sem a sua confirmação. Para ver o e-mail novo e confirmar ou recusar, entre com o e-mail atual em ${new URL("/clube/email", variavel("SITE_URL")).href}. Se você não conhece o e-mail novo, recuse.`,
     });
-    if (saiu) avisadas.push({ id, novo });
+    // Anota uma por uma: se a lista for longa e o tempo acabar no meio, ninguém recebe o aviso de novo.
+    if (saiu) await anotarAviso(contexto, id, novo);
   }
-  if (avisadas.length === 0) return;
+}
+
+async function anotarAviso(contexto: ContextoRh, id: string, novo: string): Promise<void> {
   await comContexto(contexto, async (banco) => {
-    await banco.query("UPDATE colaborador SET troca_avisada_em = now() WHERE empresa_id = ctx_empresa() AND id = ANY($1)", [
-      avisadas.map(({ id }) => id),
-    ]);
+    await banco.query("UPDATE colaborador SET troca_avisada_em = now() WHERE empresa_id = ctx_empresa() AND id = $1", [id]);
     await banco.query(
-      `UPDATE troca_de_email t SET avisada_em = now() FROM unnest($1::uuid[], $2::text[]) AS a (id, novo)
-        WHERE t.empresa_id = ctx_empresa() AND t.colaborador_id = a.id AND t.email_novo = a.novo`,
-      [avisadas.map(({ id }) => id), avisadas.map(({ novo }) => novo)],
+      "UPDATE troca_de_email SET avisada_em = now() WHERE empresa_id = ctx_empresa() AND colaborador_id = $1 AND email_novo = $2",
+      [id, novo],
     );
   });
 }
