@@ -1,4 +1,4 @@
--- Vantaê: esquema inicial do MVP (Postgres 16 ou superior).
+-- Nexo: esquema inicial do MVP (Postgres 16 ou superior).
 -- Valores em centavos, datas em UTC. Ver docs/arquitetura/README.md.
 
 -- Papéis de conexão. Nenhum é dono das tabelas nem ignora RLS.

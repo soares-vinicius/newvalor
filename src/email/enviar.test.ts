@@ -42,7 +42,7 @@ it("com a chave, envia pelo serviço e não grava na pasta", async () => {
   expect(endereco).toBe("https://api.resend.com/emails");
   expect(new Headers(pedido?.headers).get("authorization")).toBe("Bearer re_teste");
   expect(JSON.parse(String(pedido?.body))).toEqual({
-    from: "Vantaê <acesso@vantae.example>",
+    from: "Nexo <acesso@vantae.example>",
     to: ["ana@aurora.example"],
     subject: "Seu código",
     text: "Use o código 123456.",

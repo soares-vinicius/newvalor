@@ -5,9 +5,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 2rem;
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 1.25rem;
-  background: var(--degrade);
+  background: var(--destaque);
   box-shadow: var(--sombra);
   color: #fff;
 }
@@ -17,8 +17,10 @@
 }
 
 .economia strong {
+  font-family: var(--fonte-numero), sans-serif;
   display: block;
-  font-size: 1.5rem;
+  color: var(--acao);
+  font-size: 1.75rem;
   line-height: 1.2;
 }
 
@@ -141,8 +143,8 @@
 .aviso {
   margin: 1rem 0;
   border: 1px solid var(--linha);
-  border-left: 4px solid var(--dourado);
-  border-radius: 0.5rem;
+  border-left: 4px solid var(--ambar);
+  border-radius: var(--raio);
   padding: 0.75rem 1rem;
   background: var(--superficie);
 }

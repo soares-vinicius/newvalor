@@ -1,4 +1,4 @@
-# Vantaê: o caso
+# Nexo: o caso
 
 Clube de descontos para empresas. As marcas publicam promoções, o RH cadastra os funcionários e cada funcionário gera cupons no celular.
 
@@ -46,7 +46,7 @@ Os detalhes estão em [docs/decisoes](decisoes).
 
 ## Limites
 
-- Não há empresa, marca nem funcionário real usando o Vantaê. Os números da demonstração são inventados.
+- Não há empresa, marca nem funcionário real usando a Nexo. Os números da demonstração são inventados.
 - Os e-mails ainda não são enviados. O envio está pronto no código; faltam o domínio e a conta no serviço.
 - Os termos de uso precisam de revisão jurídica.
 - O valor economizado é informado pela loja e não é conferido com a nota.

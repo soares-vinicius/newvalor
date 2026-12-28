@@ -1,4 +1,4 @@
-# Vantaê na tela inicial, com avisos
+# Nexo na tela inicial, com avisos
 
 Situação: proposta, 28/12/2026
 

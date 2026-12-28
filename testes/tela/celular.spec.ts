@@ -18,7 +18,7 @@ test("o site pode ser instalado: o navegador não aponta nenhum erro no manifest
 
 test("o convite para instalar aparece, instala e pode ser dispensado", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
-  const convite = page.getByText("Vantaê na tela inicial");
+  const convite = page.getByText("Nexo na tela inicial");
   const oferecer = () =>
     page.evaluate(() => {
       const oferta = Object.assign(new Event("beforeinstallprompt"), { prompt: async () => ({ outcome: "dismissed" }) });

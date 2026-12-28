@@ -1,4 +1,4 @@
-# Vantaê: UML e arquitetura
+# Nexo: UML e arquitetura
 
 Marcas e empresas dos exemplos são fictícias.
 
@@ -16,7 +16,7 @@ Leia também o [contrato do servidor MCP](mcp.md), as [decisões técnicas](../d
 
 ## Componentes
 
-![Componentes do Vantaê](imagens/componentes.svg)
+![Componentes da Nexo](imagens/componentes.svg)
 
 O site e o servidor MCP são entradas do mesmo sistema e chamam as mesmas regras de negócio.
 

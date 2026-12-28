@@ -105,7 +105,7 @@ const falhar = (mensagem: string): CallToolResult => ({ isError: true, content: 
 /** Um servidor por pedido. Empresa e papel vêm do acesso, nunca do que o assistente escreve. */
 function criarServidor(): McpServer {
   const servidor = new McpServer(
-    { name: "vantae", title: NOME_PRODUTO, version: "1.0.0" },
+    { name: "nexo", title: NOME_PRODUTO, version: "1.0.0" },
     {
       instructions:
         `${NOME_PRODUTO} é um clube de descontos oferecido por empresas aos funcionários. Só há consultas, nada é alterado. ` +
@@ -114,7 +114,7 @@ function criarServidor(): McpServer {
   );
 
   servidor.registerTool(
-    "vantae_buscar_ofertas",
+    "nexo_buscar_ofertas",
     {
       title: "Buscar promoções",
       description: "Lista as promoções que a pessoa pode usar agora. O cupom é gerado no site, não por aqui.",
@@ -149,7 +149,7 @@ function criarServidor(): McpServer {
   );
 
   servidor.registerTool(
-    "vantae_consultar_relatorio",
+    "nexo_consultar_relatorio",
     {
       title: "Consultar relatório mensal",
       description:

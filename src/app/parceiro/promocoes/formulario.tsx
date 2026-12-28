@@ -43,7 +43,7 @@ const DO_CODIGO = [
   {
     nome: "codigoPromocional",
     rotulo: "Código promocional",
-    ajuda: "O mesmo para todos, como VANTAE15. Só quem é do clube vê, depois de pegar.",
+    ajuda: "O mesmo para todos, como NEXO15. Só quem é do clube vê, depois de pegar.",
     maximo: 30,
   },
 ] as const;

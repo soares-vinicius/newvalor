@@ -11,7 +11,7 @@
 
 .barra :focus-visible,
 .menu a:focus-visible {
-  outline-color: var(--dourado);
+  outline-color: var(--acao);
 }
 
 .conta {
@@ -27,7 +27,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
   padding: 0 0.75rem;
   color: inherit;
   text-decoration: none;
@@ -46,7 +46,7 @@
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 1px solid rgb(255 255 255 / 45%);
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
   background: none;
   color: inherit;
   font: inherit;
@@ -68,7 +68,7 @@
   border-top: 1px solid var(--linha);
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--superficie);
-  box-shadow: 0 -4px 16px rgb(11 31 63 / 8%);
+  box-shadow: 0 -4px 16px rgb(15 41 66 / 8%);
 }
 
 .menu a {
@@ -95,7 +95,7 @@
 }
 
 .menu a[aria-current] {
-  border-top-color: var(--dourado);
+  border-top-color: var(--acao);
   color: var(--destaque);
   font-weight: 700;
 }
@@ -199,11 +199,11 @@
   }
 
   .menu a:focus-visible {
-    outline-color: var(--dourado);
+    outline-color: var(--acao);
   }
 
   .menu a[aria-current] {
-    border-left-color: var(--dourado);
+    border-left-color: var(--acao);
     background: rgb(255 255 255 / 14%);
     color: #fff;
   }

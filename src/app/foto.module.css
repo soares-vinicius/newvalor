@@ -12,7 +12,7 @@
   width: 2.75rem;
   height: 2.75rem;
   border: 1px solid var(--linha);
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
   background: var(--superficie);
   color: var(--destaque);
   font-weight: 700;

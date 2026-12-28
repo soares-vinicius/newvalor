@@ -12,8 +12,8 @@
   display: grid;
   gap: 0.5rem;
   border: 1px solid var(--linha);
-  border-top: 4px solid var(--dourado);
-  border-radius: 0.75rem;
+  border-top: 4px solid var(--acao);
+  border-radius: var(--raio-do-cartao);
   padding: 1rem 1rem 0.5rem;
   background: var(--superficie);
   box-shadow: var(--sombra);
@@ -42,7 +42,7 @@
   border-block: 2px dashed var(--linha);
   padding: 1rem 0;
   color: var(--destaque);
-  font-family: ui-monospace, monospace;
+  font-family: var(--fonte-numero), monospace;
   font-size: clamp(1.25rem, 6.5vw, 1.75rem);
   font-weight: 700;
   text-align: center;
@@ -65,9 +65,9 @@
 }
 
 .resumo {
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 1.25rem;
-  background: var(--degrade);
+  background: var(--destaque);
   color: #fff;
 }
 
@@ -76,6 +76,8 @@
 }
 
 .total {
+  color: var(--acao);
+  font-family: var(--fonte-numero), sans-serif;
   font-size: 2rem;
   font-weight: 700;
 }
@@ -102,6 +104,7 @@
 }
 
 .valor {
+  font-family: var(--fonte-numero), sans-serif;
   color: var(--verde);
   font-weight: 700;
   white-space: nowrap;

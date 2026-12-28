@@ -59,7 +59,7 @@ UPDATE oferta
  WHERE titulo = '15% no almoço';
 
 -- Uma marca que usa o próprio código, em vez do cupom do clube.
-UPDATE oferta SET forma = 'codigo', codigo_promocional = 'VANTAE15', etiquetas = '{roupas,coleção nova}'
+UPDATE oferta SET forma = 'codigo', codigo_promocional = 'NEXO15', etiquetas = '{roupas,coleção nova}'
  WHERE titulo = '15% na coleção nova';
 
 -- Daqui em diante, dados para testar cada filtro, etiqueta e situação. O que cada conta mostra está em docs/contas-de-teste.md.
@@ -156,7 +156,7 @@ SELECT m.id, n.titulo, n.categoria, n.desconto, now() + n.comeca * interval '1 d
 -- Mudança pedida em uma promoção que está no ar, para a fila da equipe.
 INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, etiquetas,
                     forma, codigo_promocional, edicao_de)
-SELECT marca_id, '18% na coleção nova', categoria, 18, inicio, fim, limite_total, limite_por_pessoa, etiquetas, forma, 'VANTAE18', id
+SELECT marca_id, '18% na coleção nova', categoria, 18, inicio, fim, limite_total, limite_por_pessoa, etiquetas, forma, 'NEXO18', id
   FROM oferta WHERE titulo = '15% na coleção nova';
 
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id)

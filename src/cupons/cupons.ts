@@ -5,7 +5,7 @@ import type { FormaDeUso } from "@/ofertas/validar";
 export type Cupom = {
   id: string;
   ofertaId: string;
-  /** "codigo" é o código da própria marca, igual para todos, que o caixa do Vantaê não valida. */
+  /** "codigo" é o código da própria marca, igual para todos, que o caixa da Nexo não valida. */
   forma: FormaDeUso;
   codigo: string;
   expiraEm: Date;

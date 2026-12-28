@@ -71,7 +71,7 @@
   width: 100%;
   max-width: 24rem;
   height: auto;
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
 }
 
 .escondido {

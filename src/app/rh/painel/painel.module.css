@@ -33,7 +33,7 @@
   display: block;
   height: 100%;
   border-radius: 0.25rem;
-  background: var(--azul);
+  background: var(--acao);
 }
 
 .tabela .barra {
@@ -50,7 +50,7 @@
 .meses a {
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--borda-campo);
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
   background: var(--superficie);
   color: var(--destaque);
   text-decoration: none;
@@ -64,6 +64,7 @@
 }
 
 .numero {
+  font-family: var(--fonte-numero), sans-serif;
   color: var(--destaque);
   font-size: 2rem;
   font-weight: 700;
@@ -99,7 +100,7 @@
 }
 
 .tabela thead th {
-  border-bottom: 2px solid var(--dourado);
+  border-bottom: 2px solid var(--acao);
   color: var(--texto-suave);
   font-size: 0.75rem;
   font-weight: 600;

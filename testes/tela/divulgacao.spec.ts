@@ -81,7 +81,7 @@ test("o Parceiro divulga com imagem e código, a pessoa pega o código, e a muda
   const endereco = (await minha.getByRole("link", { name: "Ver página pública" }).getAttribute("href"))!;
   const visitante = await (await browser.newContext(celular)).newPage();
   await visitante.goto(endereco);
-  await expect(visitante).toHaveTitle(`Massas com 15% ${titulo} | Vantaê`);
+  await expect(visitante).toHaveTitle(`Massas com 15% ${titulo} | Nexo`);
   await expect(visitante.locator('meta[name="description"]')).toHaveAttribute("content", "Vale no jantar. Não inclui bebidas.");
   await expect(visitante.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/api\/imagens\//);
   await expect(visitante.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`${endereco}$`));

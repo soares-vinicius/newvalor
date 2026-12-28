@@ -1,12 +1,14 @@
 import { NOME_PRODUTO } from "@/config/produto";
 
-/** Símbolo em V e nome. O nome herda a cor de quem o contém, clara ou escura. */
+/** Dois elos entrelaçados e o nome. O nome e um dos elos herdam a cor de quem os contém, clara ou escura. */
 export function Logo() {
   return (
     <span className="logo">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M2 4h5.6L14 20h-3.6a2 2 0 0 1-1.9-1.3z" fill="var(--dourado)" />
-        <path d="M16.6 4H22l-5.7 14.7a2 2 0 0 1-1.9 1.3H12l-1.1-2.8z" fill="currentColor" opacity="0.85" />
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" strokeWidth="3.2" aria-hidden="true">
+        <rect x="2.6" y="2.6" width="12" height="12" rx="3.6" stroke="currentColor" />
+        <rect x="9.4" y="9.4" width="12" height="12" rx="3.6" stroke="var(--acao)" />
+        {/* O primeiro elo volta por cima em um dos cruzamentos. */}
+        <path d="M14.6 6.6v5.2" stroke="currentColor" />
       </svg>
       {NOME_PRODUTO}
     </span>

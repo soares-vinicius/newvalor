@@ -1,4 +1,4 @@
-# Vantaê
+# Nexo
 
 Clube de descontos e cupons que o RH oferece aos colaboradores.
 

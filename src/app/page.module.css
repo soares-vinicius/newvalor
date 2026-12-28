@@ -4,7 +4,7 @@
 
 .abertura {
   padding: 3rem 1.25rem 6.5rem;
-  background: var(--degrade);
+  background: var(--destaque);
   color: #fff;
   text-align: center;
 }
@@ -24,13 +24,26 @@
   text-wrap: balance;
 }
 
-.abertura .chamada {
-  background: var(--dourado);
-  color: var(--destaque);
+.abertura .selo {
+  margin: 0 auto 1rem;
+  color: var(--acao);
+  font-weight: 600;
 }
 
-.abertura .chamada:hover {
-  background: #dab63d;
+.chamadas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.abertura .clara {
+  border-color: rgb(255 255 255 / 60%);
+  color: #fff;
+}
+
+.abertura .clara:hover {
+  background: rgb(255 255 255 / 10%);
 }
 
 .abertura :focus-visible {
@@ -83,7 +96,7 @@
   gap: 0.375rem;
   min-height: 5.75rem;
   border: 1px solid var(--linha);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 0.5rem 0.25rem;
   background: var(--superficie);
   box-shadow: var(--sombra);
@@ -105,7 +118,7 @@
 .fotos li {
   overflow: hidden;
   border: 1px solid var(--linha);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   background: var(--superficie);
   box-shadow: var(--sombra);
 }
@@ -146,29 +159,29 @@
   height: 2.25rem;
   border-radius: 50%;
   background: var(--destaque);
-  color: var(--dourado);
+  color: var(--acao);
   font-weight: 700;
 }
 
 .passos p,
-.aviso {
+.apoio {
   color: var(--texto-suave);
 }
 
-.empresas {
+.publico {
   --icone-frente: #fff;
 
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 1.75rem 1.25rem;
-  background: var(--degrade);
+  background: var(--destaque);
   color: #fff;
 }
 
-.empresas p {
+.publico p {
   color: #dbe3f1;
 }
 
-.empresas ul {
+.publico ul {
   display: grid;
   gap: 0.75rem;
   margin: 1.25rem 0 0;
@@ -176,16 +189,112 @@
   list-style: none;
 }
 
-.empresas li {
+.publico li {
   border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 1rem;
   background: rgb(255 255 255 / 8%);
 }
 
-.aviso {
-  margin-top: -1.5rem;
+.simulador {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+}
+
+.controle {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1rem;
+}
+
+.controle label {
+  font-weight: 600;
+}
+
+.controle span,
+.resultado strong {
+  font-family: var(--fonte-numero), sans-serif;
+  font-weight: 700;
+}
+
+.controle input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  accent-color: var(--verde);
+}
+
+.resultado {
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+  border-radius: var(--raio);
+  padding: 1.25rem;
+  background: var(--destaque);
+  color: #dbe3f1;
+}
+
+.resultado strong {
+  display: block;
+  color: var(--acao);
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.resultado p:last-child {
   font-size: 0.875rem;
+}
+
+.perguntas {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.perguntas details {
+  padding: 0 1.25rem;
+}
+
+.perguntas summary {
+  padding: 1rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.perguntas details p {
+  padding-bottom: 1rem;
+  color: var(--texto-suave);
+}
+
+.final {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: center;
+  padding: 1rem 0;
+  text-align: center;
+}
+
+.rodape {
+  background: var(--destaque);
+  color: #dbe3f1;
+}
+
+.rodape > div {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+.rodape a {
+  color: #fff;
+}
+
+.rodape :focus-visible {
+  outline-color: var(--acao);
 }
 
 @media (min-width: 48rem) {
@@ -224,12 +333,18 @@
   }
 
   .bloco,
-  .empresas {
+  .publico {
     padding: 2rem;
   }
 
   .passos,
-  .empresas ul {
+  .publico ul {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .simulador {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.5rem;
+    padding: 2rem;
   }
 }

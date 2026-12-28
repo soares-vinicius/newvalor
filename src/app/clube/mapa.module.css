@@ -13,7 +13,7 @@
   aspect-ratio: 4 / 3; /* PROPORCAO, em src/ofertas/mapa.ts */
   overflow: hidden;
   border: 1px solid var(--linha);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   background: #d6e3f3;
 }
 
@@ -31,7 +31,7 @@
 }
 
 .desenho .comPromocao {
-  fill: #f3e6b8;
+  fill: #c9f0e4;
 }
 
 .desenho ul,
@@ -64,6 +64,7 @@
 }
 
 .total {
+  font-family: var(--fonte-numero), sans-serif;
   display: grid;
   place-items: center;
   min-width: 2rem;
@@ -72,7 +73,7 @@
   border-radius: 1rem;
   padding: 0 0.375rem;
   background: var(--azul);
-  box-shadow: 0 1px 4px rgb(11 31 63 / 40%);
+  box-shadow: 0 1px 4px rgb(15 41 66 / 40%);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 700;
@@ -80,7 +81,7 @@
 
 .desenho button[aria-pressed="true"] .total {
   background: var(--destaque);
-  outline: 3px solid var(--dourado);
+  outline: 3px solid var(--ambar);
 }
 
 .nome {
@@ -139,7 +140,7 @@
   gap: 1rem;
   align-content: start;
   border: 1px solid var(--linha);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 1rem;
   background: var(--superficie);
 }

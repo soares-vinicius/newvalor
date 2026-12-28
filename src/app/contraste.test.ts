@@ -25,11 +25,12 @@ describe("contraste das cores da marca", () => {
     ["destaque", "fundo", 4.5],
     ["erro", "fundo", 4.5],
     ["azul", "fundo", 4.5],
-    ["superficie", "azul", 4.5],
+    ["azul", "superficie", 4.5],
+    ["destaque", "acao", 4.5],
+    ["destaque", "acao-forte", 4.5],
     ["verde", "superficie", 4.5],
     ["verde", "verde-claro", 4.5],
-    ["dourado", "azul", 3],
-    ["dourado", "destaque", 4.5],
+    ["ambar", "destaque", 4.5],
     ["borda-campo", "fundo", 3],
   ])("%s sobre %s chega a %s", (frente, atras, minimo) => {
     expect(contraste(cor(frente), cor(atras))).toBeGreaterThanOrEqual(minimo);

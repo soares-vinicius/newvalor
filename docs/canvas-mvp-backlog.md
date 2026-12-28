@@ -1,10 +1,10 @@
-# Vantaê: Canvas, MVP e backlog ágil
+# Nexo: Canvas, MVP e backlog ágil
 
 25 de dezembro de 2026
 
 ## Termo de abertura
 
-O Vantaê é um clube de descontos para colaboradores, contratado pelo RH, e será construído em 5 sprints de duas semanas. Ele tem duas funções: propor um concorrente viável para a New Value e servir de portfólio em desenvolvimento e gestão de projetos.
+A Nexo é um clube de descontos para colaboradores, contratado pelo RH, e será construído em 5 sprints de duas semanas. Ele tem duas funções: propor um concorrente viável para a New Value e servir de portfólio em desenvolvimento e gestão de projetos.
 
 | Item | Definição |
 | --- | --- |
@@ -169,7 +169,7 @@ Rascunho, ainda não enviado:
 ```text
 Olá, equipe!
 
-Vamos construir o Vantaê, um clube de descontos que o RH oferece aos
+Vamos construir a Nexo, um clube de descontos que o RH oferece aos
 colaboradores. Em 10 semanas, queremos mostrar o percurso completo: o RH
 libera o acesso, a pessoa usa um cupom e o RH vê a economia.
 
