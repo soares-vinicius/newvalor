@@ -175,6 +175,7 @@ CREATE TABLE oferta (
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
   descricao          text NOT NULL DEFAULT '' CHECK (length(descricao) <= 1000),
   nao_vale_para      text NOT NULL DEFAULT '' CHECK (length(nao_vale_para) <= 300),  -- em destaque ao lado do botão
+  preco_inicial_centavos int CHECK (preco_inicial_centavos > 0),  -- o menor valor que a pessoa paga, já com a vantagem. NULL: a marca não informou
   etiquetas          text[] NOT NULL DEFAULT '{}' CHECK (cardinality(etiquetas) <= 8),
   imagem_id          uuid,
   imagem_descricao   text NOT NULL DEFAULT '' CHECK (length(imagem_descricao) <= 200),
@@ -511,10 +512,10 @@ GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codig
 -- A situação fica fora do INSERT: promoção nova sempre entra em análise.
 GRANT SELECT,
       INSERT (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
-              inicio, fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, etiquetas,
+              inicio, fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, preco_inicial_centavos, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca, edicao_de),
       UPDATE (titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
-              fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, etiquetas,
+              fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, preco_inicial_centavos, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca,
               situacao, motivo_devolucao, envio),
       DELETE  -- só a edição pendente; ver conferir_mudanca_do_parceiro
@@ -1108,7 +1109,7 @@ BEGIN
          tipo = e.tipo, desconto_percent = e.desconto_percent, desconto_centavos = e.desconto_centavos,
          leve = e.leve, pague = e.pague, beneficio = e.beneficio,
          limite_total = greatest(e.limite_total, emitidos), limite_por_pessoa = e.limite_por_pessoa,
-         descricao = e.descricao, nao_vale_para = e.nao_vale_para, alterada_em = now(), conferida_em = NULL, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
+         descricao = e.descricao, nao_vale_para = e.nao_vale_para, preco_inicial_centavos = e.preco_inicial_centavos, alterada_em = now(), conferida_em = NULL, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
          codigo_promocional = e.codigo_promocional, publica = e.publica, titulo_busca = e.titulo_busca,
          descricao_busca = e.descricao_busca
    WHERE id = v_oferta;

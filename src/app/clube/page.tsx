@@ -6,6 +6,7 @@ import { exigirTermos } from "@/acesso/exigir";
 import { obterSessao } from "@/acesso/sessao";
 import { Moldura } from "@/app/moldura";
 import { comContexto } from "@/banco/conexao";
+import { lerCentavos } from "@/comum/formatar";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { buscarNoMapa, buscarOfertas } from "@/ofertas/buscar";
 import { Catalogo, POR_PAGINA } from "./catalogo";
@@ -22,7 +23,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
   if (contexto.papel === "admin") redirect("/admin/empresas");
   if (contexto.papel === "parceiro") redirect("/parceiro");
   exigirTermos(contexto);
-  const { busca, loja, categoria, cidade, perto, ordem, pagina: paginaPedida } = await searchParams;
+  const { busca, loja, categoria, cidade, perto, ate, ordem, pagina: paginaPedida } = await searchParams;
   const pagina = Math.min(Math.max(Math.trunc(Number(paginaPedida)) || 1, 1), 10_000);
   const [empresa, catalogo] = await Promise.all([
     comContexto(contexto, (banco) => buscarEmpresa(banco, contexto.empresaId)),
@@ -34,6 +35,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
         categoria: texto(categoria),
         cidade: texto(cidade),
         perto: [perto ?? []].flat(),
+        precoMaximo: lerCentavos(texto(ate) ?? "") ?? undefined,
         ordem: texto(ordem),
       },
       { limite: POR_PAGINA, deslocamento: (pagina - 1) * POR_PAGINA },
@@ -58,7 +60,10 @@ export default async function PaginaDoClube({ searchParams }: Props) {
       <Catalogo dados={catalogo} noMapa={noMapa} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
       {contexto.papel === "colaborador" && (
         <p className={estilos.pedirLoja}>
-          Não achou a loja que queria?{" "}
+          <Link href="/clube/perguntar" className="link">
+            Pergunte ao assistente
+          </Link>{" "}
+          ou peça a loja que falta:{" "}
           {/* O que a pessoa buscou sem achar já vai escrito no pedido. */}
           <Link
             href={enderecoDoPedido({ nome: catalogo.total === 0 ? catalogo.filtro.busca : undefined, cidade: catalogo.filtro.cidade })}

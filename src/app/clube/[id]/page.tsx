@@ -6,7 +6,7 @@ import { Etiquetas } from "@/app/etiquetas";
 import { Foto, SeloDaMarca } from "@/app/foto";
 import { Icone, type NomeDoIcone } from "@/app/icone";
 import { Moldura } from "@/app/moldura";
-import { formatarData } from "@/comum/formatar";
+import { formatarCentavos, formatarData } from "@/comum/formatar";
 import { buscarLojaFavorita } from "@/favoritos/favoritos";
 import { buscarCondicoes, buscarOfertas, type LojaDaOferta } from "@/ofertas/buscar";
 import { exemploDePreco } from "@/ofertas/exemplo";
@@ -90,6 +90,11 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
             {oferta.naoValePara && (
               <p className={estilos.naoVale}>
                 <strong>Não vale para:</strong> {oferta.naoValePara}
+              </p>
+            )}
+            {oferta.precoInicialCentavos && (
+              <p>
+                <strong>A partir de</strong> {formatarCentavos(oferta.precoInicialCentavos)}, já com a vantagem.
               </p>
             )}
             {exemplo && (

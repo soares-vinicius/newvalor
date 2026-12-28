@@ -17,6 +17,7 @@ const CERTO: CamposDaOferta = {
   limitePorPessoa: "2",
   descricao: "",
   naoValePara: "",
+  precoInicial: "",
   forma: "cupom",
   codigoPromocional: "",
   imagemDescricao: "",
@@ -31,6 +32,11 @@ const erros = (mudanca: Partial<CamposDaOferta>) => {
 };
 
 describe("validarOferta", () => {
+  it("o preço inicial é opcional, mas não pode estar errado", () => {
+    expect(validarOferta({ ...CERTO, precoInicial: "R$ 29,90" }, HOJE)).toMatchObject({ oferta: { precoInicialCentavos: 29_90 } });
+    for (const precoInicial of ["0", "-5", "vinte"]) expect(erros({ precoInicial })).toEqual({ precoInicial: "invalido" });
+  });
+
   it("aceita a promoção completa e converte os números", () => {
     expect(validarOferta(CERTO, HOJE)).toEqual({
       ok: true,
@@ -48,6 +54,7 @@ describe("validarOferta", () => {
         limitePorPessoa: 2,
         descricao: "",
         naoValePara: "",
+        precoInicialCentavos: null,
         forma: "cupom",
         codigoPromocional: null,
         imagemDescricao: "",

@@ -17,6 +17,7 @@ const TEXTOS: Record<keyof ErrosDaOferta, Partial<Record<Motivo, string>>> = {
   titulo: { invalido: "Escreva o nome da promoção, com até 120 letras." },
   descricao: ate(LIMITES.descricao),
   naoValePara: ate(LIMITES.naoValePara),
+  precoInicial: { invalido: "Confira o valor, ou deixe vazio. Exemplo: 29,90" },
   categoria: { invalido: "Escolha uma categoria." },
   tipo: { invalido: "Escolha o tipo de oferta." },
   desconto: { invalido: "Use um número inteiro de 1 a 100." },

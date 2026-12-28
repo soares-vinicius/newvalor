@@ -4,6 +4,7 @@ export const ORDENS = [
   { valor: "antigas", rotulo: "Mais antigas" },
   { valor: "maior-desconto", rotulo: "Maior desconto" },
   { valor: "menor-desconto", rotulo: "Menor desconto" },
+  { valor: "menor-preco", rotulo: "Menor preço" },
   { valor: "a-z", rotulo: "Nome, de A a Z" },
   { valor: "z-a", rotulo: "Nome, de Z a A" },
 ] as const;

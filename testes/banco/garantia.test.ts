@@ -185,9 +185,10 @@ it("o selo usa o último cupom aceito e recomeça quando as condições mudam", 
   const equipe: ContextoAdmin = ADMIN;
   const versao = (await buscarVersao(equipe, OFERTA))!;
   const { campos, lojas } = (await buscarParaEditar(equipe, OFERTA))!;
-  const novos = { ...campos, desconto: "30", naoValePara: "  Bebidas\n e feriados " };
+  const novos = { ...campos, desconto: "30", naoValePara: "  Bebidas\n e feriados ", precoInicial: "R$ 1.029,90" };
   expect(await editarOferta(equipe, OFERTA, novos, lojas, "manter", versao)).toEqual({ ok: true });
-  expect(await buscarCondicoes(ANA, OFERTA)).toMatchObject({ desconto: 30, naoValePara: "Bebidas e feriados", conferidaEm: null });
+  expect(await buscarCondicoes(ANA, OFERTA)).toMatchObject({ desconto: 30, naoValePara: "Bebidas e feriados", precoInicialCentavos: 1029_90, conferidaEm: null });
+  expect((await buscarParaEditar(equipe, OFERTA))!.campos.precoInicial).toBe("1029,90");
 
   await responderCupom(BIA, await gerar(BIA), true);
   expect(await selo()).not.toBeNull();

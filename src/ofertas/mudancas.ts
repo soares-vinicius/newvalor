@@ -1,4 +1,4 @@
-import { formatarData } from "@/comum/formatar";
+import { formatarCentavos, formatarData } from "@/comum/formatar";
 import { nomeDaCategoria } from "./categorias";
 import type { ConteudoDaOferta } from "./ofertas";
 import { descreverVantagem } from "./vantagem";
@@ -11,6 +11,7 @@ const DADOS: { nome: string; ler: (oferta: ConteudoDaOferta) => string }[] = [
   { nome: "Nome", ler: ({ titulo }) => titulo },
   { nome: "Descrição", ler: ({ descricao }) => ouVazio(descricao) },
   { nome: "Não vale para", ler: ({ naoValePara }) => ouVazio(naoValePara) },
+  { nome: "A partir de", ler: ({ precoInicialCentavos: preco }) => (preco ? formatarCentavos(preco) : "vazio") },
   { nome: "Categoria", ler: ({ categoria }) => nomeDaCategoria(categoria) },
   { nome: "Vantagem", ler: descreverVantagem },
   { nome: "Validade", ler: ({ fim }) => formatarData(fim) },

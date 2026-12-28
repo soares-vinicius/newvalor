@@ -255,6 +255,14 @@ UPDATE oferta o SET nao_vale_para = v.nao_vale, conferida_em = now() - v.ha_dias
        AS v (titulo, nao_vale, ha_dias)
  WHERE o.titulo = v.titulo;
 
+-- O menor preço de algumas, para "até R$ 50" ter resposta. As outras ficam sem preço, como a marca que não informa.
+UPDATE oferta o SET preco_inicial_centavos = v.centavos
+  FROM (VALUES ('35% no combo da casa', 2590), ('Milk-shake em dobro', 1690), ('Ingresso com 40% de desconto', 1800),
+               ('24% na lavagem de edredom', 4500), ('26% em banho e tosa', 5900), ('45% no passaporte de um dia', 8900),
+               ('15% na revisão do carro', 21000), ('28% na segunda diária', 26000))
+       AS v (titulo, centavos)
+ WHERE o.titulo = v.titulo;
+
 -- Favoritos do Bruno. A Burger Exemplo publicou duas promoções depois que ele ligou o aviso.
 INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id, avisar_desde)
 SELECT c.id, c.empresa_id, m.id, CASE m.nome WHEN 'Burger Exemplo' THEN now() - interval '5 days' END

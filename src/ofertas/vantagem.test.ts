@@ -4,7 +4,7 @@ import { descreverVantagem } from "./vantagem";
 
 const CAMPOS: CamposDaOferta = {
   titulo: "Promoção", categoria: "outros", tipo: "", desconto: "", descontoEmReais: "", leve: "", pague: "", beneficio: "",
-  validade: "2027-02-28", limiteTotal: "10", limitePorPessoa: "1", descricao: "", naoValePara: "", forma: "cupom", codigoPromocional: "",
+  validade: "2027-02-28", limiteTotal: "10", limitePorPessoa: "1", descricao: "", naoValePara: "", precoInicial: "", forma: "cupom", codigoPromocional: "",
   imagemDescricao: "", etiquetas: "", publica: "", tituloBusca: "", descricaoBusca: "",
 };
 const validar = (mudanca: Partial<CamposDaOferta>) => validarOferta({ ...CAMPOS, ...mudanca }, "2027-02-10");

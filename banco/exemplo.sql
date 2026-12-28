@@ -21,8 +21,8 @@ WITH m AS (
   INSERT INTO loja (marca_id, nome, cidade, codigo_hash) SELECT id, 'Centro', 'São Paulo', 'sem-codigo' FROM m
   RETURNING id, marca_id
 ), o AS (
-  INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao)
-  SELECT id, '15% no almoço', 'alimentacao', 15, now(), now() + interval '60 days', 500, 2, 'publicada' FROM m
+  INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao, preco_inicial_centavos)
+  SELECT id, '15% no almoço', 'alimentacao', 15, now(), now() + interval '60 days', 500, 2, 'publicada', 2890 FROM m
   RETURNING id
 )
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marca_id FROM o, l;

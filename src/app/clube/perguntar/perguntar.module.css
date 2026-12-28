@@ -1,0 +1,87 @@
+.abertura {
+  margin-top: 0.25rem;
+  color: var(--texto-suave);
+}
+
+.pergunta {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 1.25rem;
+}
+
+/* No celular, os exemplos correm de lado, como as categorias. */
+.exemplos {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem -1.25rem 0;
+  padding: 0.25rem 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.exemplos li {
+  flex: none;
+}
+
+.exemplos button {
+  min-height: 2.75rem;
+  border: 1px solid var(--linha);
+  border-radius: 1.5rem;
+  padding: 0 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.exemplos button:hover {
+  border-color: var(--azul);
+}
+
+.resposta {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.resposta:focus {
+  outline: none;
+}
+
+.resposta [role="status"]:empty {
+  display: none;
+}
+
+/* A pergunta feita, como em uma conversa. */
+.feita {
+  justify-self: end;
+  max-width: 85%;
+  border-radius: var(--raio-do-cartao) var(--raio-do-cartao) 0.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--destaque);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.todas {
+  width: 100%;
+}
+
+.privacidade {
+  margin-top: 1.5rem;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 60rem) {
+  .exemplos {
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .todas {
+    width: auto;
+  }
+}

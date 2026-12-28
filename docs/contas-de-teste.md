@@ -49,6 +49,17 @@ São 31 promoções visíveis, em duas páginas, com pelo menos duas em cada cat
 | "frete" | Frete grátis |
 | "servico exclusivo" | Serviço exclusivo: avaliação física sem custo |
 
+## Assistente
+
+Na conta de um funcionário, toque em "Pergunte ao assistente", no Início.
+
+| Pergunta | Resposta esperada |
+| --- | --- |
+| "O que vale perto de mim por até R$ 50?" | Promoções das cidades próximas que informam o preço, e quantas não informam |
+| "Onde almoçar em São Paulo?" | 15% no almoço, da Cantina Exemplo |
+| "pizza em Santos" | Nenhuma com pizza; mostra o mais parecido |
+| "Quanto eu já economizei?" | Com o Bruno, R$ 42,30 |
+
 ## Quero esta loja aqui
 
 O link fica no fim das promoções. O Bruno já tem três pedidos, e um deles aparece como "Já está no clube". A equipe vê o total em Marcas, "Ver as lojas mais pedidas": Sorveteria Imaginária com 3 pessoas e Papelaria Inventada com 2.
