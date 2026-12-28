@@ -51,7 +51,7 @@ export default async function PaginaDeAutorizacao({ searchParams }: Endereco) {
       <div className={`cartao ${estilos.texto}`}>
         <h1>Autorizar o assistente?</h1>
         <p>
-          <strong>{assistente.client_name}</strong> quer consultar o {NOME_PRODUTO} em seu nome.
+          <strong>{assistente.client_name}</strong> quer consultar a {NOME_PRODUTO} em seu nome.
         </p>
         <dl className={estilos.origem}>
           <dt>Site que identifica o assistente</dt>

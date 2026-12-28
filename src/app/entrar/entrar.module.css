@@ -1,9 +1,10 @@
 .lateral {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.75rem;
   min-height: 3.5rem;
-  padding: 0.5rem 1.25rem;
-  background: var(--degrade);
+  padding: 0.875rem 1.25rem;
+  background: var(--destaque);
   color: #fff;
 }
 
@@ -13,12 +14,35 @@
 }
 
 .lateral a:focus-visible {
-  outline-color: var(--dourado);
+  outline-color: var(--acao);
 }
 
-/* A frase só aparece quando há uma coluna para ela. */
-.lateral p {
+/* No celular, só os nomes dos passos: o formulário precisa aparecer sem rolar. */
+.lateral p,
+.passos span {
   display: none;
+}
+
+.passos {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  counter-reset: passo;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.passos li {
+  counter-increment: passo;
+}
+
+.passos li::before {
+  content: counter(passo) " ";
+  color: var(--acao);
+  font-family: var(--fonte-numero), sans-serif;
+  font-weight: 700;
 }
 
 .conteudo {
@@ -37,7 +61,6 @@
 
   .lateral {
     flex-direction: column;
-    align-items: flex-start;
     justify-content: space-between;
     padding: 3rem;
   }
@@ -45,10 +68,23 @@
   .lateral p {
     display: block;
     max-width: 26rem;
+    font-family: var(--fonte-titulo), sans-serif;
     font-size: 2.25rem;
     font-weight: 700;
     line-height: 1.2;
     text-wrap: balance;
+  }
+
+  .passos {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 2rem;
+    font-size: 1rem;
+  }
+
+  .passos span {
+    display: inline;
+    color: #dbe3f1;
   }
 
   .conteudo {
@@ -78,7 +114,7 @@
   width: 100%;
   padding: 0.875rem 1rem;
   border: 1px solid var(--borda-campo);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   background: var(--superficie);
   box-shadow: var(--sombra);
   color: inherit;
@@ -111,4 +147,8 @@
 .outrasContas h2 {
   margin: 1rem 0 0.75rem;
   font-size: 1.125rem;
+}
+
+.outroCaminho {
+  margin-top: 1.5rem;
 }

@@ -28,10 +28,10 @@ test("a pessoa entra e sai usando só o teclado", async ({ page }) => {
   });
 
   await page.goto("/entrar");
-  await expect(page).toHaveURL(/\/clube$/);
+  await expect(page).toHaveURL(/\/inicio$/);
   await page.getByRole("button", { name: "Sair" }).press("Enter");
   await expect(page).toHaveURL(/\/entrar$/);
-  await page.goto("/clube");
+  await page.goto("/inicio");
   await expect(page).toHaveURL(/\/entrar$/);
 });
 

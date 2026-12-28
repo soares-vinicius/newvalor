@@ -14,7 +14,7 @@
 .aceito {
   margin-bottom: 1rem;
   border: 2px dashed var(--verde);
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
   padding: 1rem;
   background: var(--verde-claro);
 }
@@ -37,6 +37,7 @@
 }
 
 .cobrar {
+  font-family: var(--fonte-numero), sans-serif;
   color: var(--destaque);
   font-size: 1.5rem;
   font-weight: 700;

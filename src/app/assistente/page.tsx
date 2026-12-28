@@ -14,14 +14,14 @@ export default async function PaginaDoAssistente() {
     <Moldura papel={papel} atual="assistente" estreita>
       <div className={`cartao ${estilos.texto}`}>
         <h1>Assistente de IA</h1>
-        <p>Pergunte ao seu assistente sobre o {NOME_PRODUTO}. Ele só consulta: não gera cupom e não altera nada.</p>
+        <p>Pergunte ao seu assistente sobre a {NOME_PRODUTO}. Ele só consulta: não gera cupom e não altera nada.</p>
         <ol>
           <li>No assistente, adicione um conector personalizado (servidor MCP).</li>
           <li>
             Cole este endereço:
             <code className={estilos.endereco}>{enderecoDoMcp()}</code>
           </li>
-          <li>Entre no {NOME_PRODUTO} quando ele pedir e toque em “Autorizar”.</li>
+          <li>Entre na {NOME_PRODUTO} quando ele pedir e toque em “Autorizar”.</li>
           <li>Pergunte, por exemplo: “{exemplo}”</li>
         </ol>
         <p>

@@ -1,17 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { emDemonstracao } from "@/config/demonstracao";
-import { NOME_PRODUTO } from "@/config/produto";
+import { DESCRICAO, NOME_PRODUTO } from "@/config/produto";
 import "./globals.css";
+
+// O Next baixa as fontes ao publicar e serve do próprio site: o navegador da pessoa não chama o Google.
+const titulo = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--fonte-titulo" });
+const corpo = Inter({ subsets: ["latin"], variable: "--fonte-texto" });
+const numero = Space_Grotesk({ subsets: ["latin"], variable: "--fonte-numero" });
 
 export const metadata: Metadata = {
   title: { default: NOME_PRODUTO, template: `%s | ${NOME_PRODUTO}` },
-  description: "Clube de descontos que a empresa oferece aos colaboradores.",
+  description: DESCRICAO,
   // Os dados são inventados: a demonstração não deve aparecer em buscadores.
   robots: emDemonstracao() ? { index: false } : undefined,
 };
 
-export const viewport: Viewport = { themeColor: "#0b1f3f" };
+export const viewport: Viewport = { themeColor: "#0f2942" };
 
 /** O navegador oferece a instalação uma vez, às vezes antes de a página ligar. Guarda a oferta para o botão "Instalar". */
 const GUARDAR_INSTALACAO = `addEventListener("beforeinstallprompt", (e) => {
@@ -19,7 +25,7 @@ const GUARDAR_INSTALACAO = `addEventListener("beforeinstallprompt", (e) => {
 
 export default function LayoutRaiz({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className={`${titulo.variable} ${corpo.variable} ${numero.variable}`}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: GUARDAR_INSTALACAO }} />
         {emDemonstracao() && (

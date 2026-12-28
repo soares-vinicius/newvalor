@@ -9,15 +9,17 @@ import { Sair } from "./sair";
 type Pagina = { icone: NomeDoIcone; endereco: string; rotulo: string };
 
 const PROMOCOES: Pagina = { icone: "promocoes", endereco: "/clube", rotulo: "Promoções" };
+const PERFIL: Pagina = { icone: "perfil", endereco: "/perfil", rotulo: "Perfil" };
+const FAVORITOS: Pagina = { icone: "favoritos", endereco: "/clube/favoritos", rotulo: "Favoritos" };
 const ASSISTENTE: Pagina = { icone: "assistente", endereco: "/assistente", rotulo: "Assistente de IA" };
 
 /** No máximo quatro por perfil: é o que cabe na barra do celular. */
 const PAGINAS: Record<Papel, Pagina[]> = {
   colaborador: [
-    PROMOCOES,
-    { icone: "favoritos", endereco: "/clube/favoritos", rotulo: "Favoritos" },
-    { icone: "cupons", endereco: "/clube/cupons", rotulo: "Meus cupons" },
-    ASSISTENTE,
+    { icone: "casa", endereco: "/inicio", rotulo: "Início" },
+    { ...PROMOCOES, rotulo: "Explorar" },
+    { icone: "cupons", endereco: "/clube/cupons", rotulo: "Carteira" },
+    PERFIL,
   ],
   rh: [
     PROMOCOES,
@@ -48,10 +50,12 @@ type Props = {
 
 /** Estrutura das telas de quem já entrou: menu ao lado no computador e embaixo no celular. */
 export function Moldura({ papel, atual, estreita, children }: Props) {
+  // O perfil do funcionário fica no menu, então o canto da tela leva aos favoritos.
+  const atalho = papel === "colaborador" ? FAVORITOS : { ...PERFIL, rotulo: "Meu perfil" };
   return (
     <div className={papel ? `${estilos.moldura} ${estilos.comMenu}` : estilos.moldura}>
       <header className={estilos.barra}>
-        <Logo />
+        <Logo sobreAzul />
         {papel && (
           <nav aria-label="Menu" className={estilos.menu}>
             {PAGINAS[papel].map(({ icone, endereco, rotulo }) => (
@@ -64,9 +68,9 @@ export function Moldura({ papel, atual, estreita, children }: Props) {
         )}
         <div className={estilos.conta}>
           {papel && (
-            <Link href="/perfil" className={estilos.perfil} aria-current={atual === "perfil" ? "page" : undefined}>
-              <Icone nome="perfil" tamanho={22} />
-              Meu perfil
+            <Link href={atalho.endereco} className={estilos.perfil} aria-current={atual === atalho.icone ? "page" : undefined}>
+              <Icone nome={atalho.icone} tamanho={22} />
+              {atalho.rotulo}
             </Link>
           )}
           <Sair className={estilos.sair} />

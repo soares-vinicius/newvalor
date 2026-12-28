@@ -2,6 +2,7 @@ import { Foto } from "@/app/foto";
 import { formatarData } from "@/comum/formatar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
 import type { OfertaNaLista } from "@/ofertas/ofertas";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { Etiquetas } from "./etiquetas";
 import estilos from "./resumo-da-promocao.module.css";
 
@@ -22,7 +23,7 @@ export function ResumoDaPromocao({ oferta }: { oferta: OfertaNaLista }) {
         </div>
       )}
       <p>
-        {nomeDaCategoria(oferta.categoria)}, {oferta.desconto}% de desconto
+        {nomeDaCategoria(oferta.categoria)}, {descreverVantagem(oferta)}
       </p>
       <p>
         {oferta.vencida ? "Venceu em" : "Vale até"} {formatarData(oferta.fim)}
@@ -36,6 +37,11 @@ export function ResumoDaPromocao({ oferta }: { oferta: OfertaNaLista }) {
         </p>
       )}
       <p>Lojas: {oferta.lojas.join("; ")}</p>
+      {oferta.naoValePara && (
+        <p>
+          <strong>Não vale para:</strong> {oferta.naoValePara}
+        </p>
+      )}
       {oferta.descricao && <p className={estilos.descricao}>{oferta.descricao}</p>}
       <Etiquetas etiquetas={oferta.etiquetas} />
       {oferta.publica && (

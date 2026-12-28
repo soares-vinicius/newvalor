@@ -1,4 +1,4 @@
--- Vantaê: esquema inicial do MVP (Postgres 16 ou superior).
+-- Nexo: esquema inicial do MVP (Postgres 16 ou superior).
 -- Valores em centavos, datas em UTC. Ver docs/arquitetura/README.md.
 
 -- Papéis de conexão. Nenhum é dono das tabelas nem ignora RLS.
@@ -17,6 +17,8 @@ CREATE TYPE situacao_colaborador AS ENUM ('convidado', 'ativo', 'desligado');
 CREATE TYPE situacao_oferta      AS ENUM ('em_analise', 'devolvida', 'publicada', 'pausada', 'encerrada');
 -- cupom: código de cada pessoa, validado no caixa. codigo: um código da própria marca, igual para todos.
 CREATE TYPE forma_de_uso         AS ENUM ('cupom', 'codigo');
+-- O que a pessoa ganha. Só 'percentual' e 'valor' viram economia em reais; nos outros, conta apenas o uso.
+CREATE TYPE tipo_de_oferta       AS ENUM ('percentual', 'valor', 'leve_pague', 'brinde', 'frete_gratis', 'servico');
 CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
 
 CREATE TABLE empresa (
@@ -24,7 +26,9 @@ CREATE TABLE empresa (
   nome      text NOT NULL,
   -- Sem pontuação. Aceita letras nas 12 primeiras posições, como a Receita emite desde julho de 2026.
   cnpj      text NOT NULL UNIQUE CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'),
-  situacao  situacao_empresa NOT NULL DEFAULT 'ativa'
+  situacao  situacao_empresa NOT NULL DEFAULT 'ativa',
+  -- Quanto a empresa paga por pessoa cadastrada, ao mês. Vazio até a equipe informar.
+  preco_centavos  int CHECK (preco_centavos > 0)
 );
 
 -- Marca inativa some da busca, para de gerar cupom e bloqueia o Parceiro. Cupom já gerado continua valendo.
@@ -60,7 +64,8 @@ CREATE TABLE colaborador (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id         uuid NOT NULL REFERENCES empresa,
   usuario_id         uuid UNIQUE,
-  email              text NOT NULL,
+  email              text,            -- vazio: a pessoa informa o dela ao entrar pelo convite da empresa
+  convite_em         timestamptz,     -- entrou pelo convite, ou o RH refez a entrada: cupom anterior não aparece para ela
   cpf_hmac           bytea NOT NULL,  -- HMAC com chave fora do banco; hash simples de CPF é reversível
   situacao           situacao_colaborador NOT NULL DEFAULT 'convidado',
   termos_aceitos_em  timestamptz,
@@ -70,6 +75,7 @@ CREATE TABLE colaborador (
   UNIQUE (id, empresa_id),
   FOREIGN KEY (usuario_id, empresa_id) REFERENCES usuario (id, empresa_id),
   CHECK (situacao <> 'ativo' OR termos_aceitos_em IS NOT NULL),
+  CHECK (usuario_id IS NULL OR email IS NOT NULL),
   CHECK ((termos_aceitos_em IS NULL) = (termos_versao IS NULL))
 );
 
@@ -80,6 +86,24 @@ CREATE TABLE troca_de_email (
   email_novo      text NOT NULL CHECK (email_novo = lower(email_novo)),
   pedida_em       timestamptz NOT NULL DEFAULT now(),
   avisada_em      timestamptz,  -- vazio até a mensagem sair para o e-mail atual
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
+-- Como o RH divulga o clube. O convite é um só para a empresa inteira e pode ficar em um cartaz: sozinho, não dá acesso.
+CREATE TABLE divulgacao (
+  empresa_id   uuid PRIMARY KEY REFERENCES empresa,
+  convite      text UNIQUE CHECK (convite ~ '^[0-9a-f]{20}$'),  -- vazio: desligado
+  lembrete_em  timestamptz                                      -- no máximo um lembrete por semana
+);
+
+-- Quem digitou o CPF e o próprio e-mail no convite e ainda não digitou o código recebido. Vale por 10 minutos.
+CREATE TABLE entrada_por_convite (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  email           text NOT NULL CHECK (email = lower(email)),
+  codigo          bytea NOT NULL CHECK (octet_length(codigo) = 32),  -- HMAC do código
+  expira_em       timestamptz NOT NULL,
+  PRIMARY KEY (colaborador_id, email),
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
@@ -133,7 +157,13 @@ CREATE TABLE oferta (
   marca_id           uuid NOT NULL REFERENCES marca,
   titulo             text NOT NULL,
   categoria          text NOT NULL,
-  desconto_percent   int NOT NULL CHECK (desconto_percent BETWEEN 1 AND 100),
+  tipo               tipo_de_oferta NOT NULL DEFAULT 'percentual',
+  -- Cada tipo preenche só as suas colunas; frete grátis não preenche nenhuma.
+  desconto_percent   int CHECK (desconto_percent BETWEEN 1 AND 100),
+  desconto_centavos  int CHECK (desconto_centavos > 0),
+  leve               int CHECK (leve BETWEEN 2 AND 99),
+  pague              int CHECK (pague >= 1),
+  beneficio          text CHECK (length(beneficio) BETWEEN 1 AND 80),
   inicio             timestamptz NOT NULL,
   fim                timestamptz NOT NULL,
   limite_total       int NOT NULL CHECK (limite_total > 0),
@@ -144,6 +174,7 @@ CREATE TABLE oferta (
   publicada_em       timestamptz,             -- primeira vez no ar; retomar uma pausa não faz dela uma novidade
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
   descricao          text NOT NULL DEFAULT '' CHECK (length(descricao) <= 1000),
+  nao_vale_para      text NOT NULL DEFAULT '' CHECK (length(nao_vale_para) <= 300),  -- em destaque ao lado do botão
   etiquetas          text[] NOT NULL DEFAULT '{}' CHECK (cardinality(etiquetas) <= 8),
   imagem_id          uuid,
   imagem_descricao   text NOT NULL DEFAULT '' CHECK (length(imagem_descricao) <= 200),
@@ -154,8 +185,16 @@ CREATE TABLE oferta (
   descricao_busca    text NOT NULL DEFAULT '' CHECK (length(descricao_busca) <= 160),
   -- Mudança pedida em uma promoção já aprovada. A que está no ar só muda quando a equipe aprova; ver aplicar_edicao.
   edicao_de          uuid UNIQUE,
+  conferida_em       timestamptz,  -- a equipe conferiu com a loja; o selo também conta uso aceito, ver ultima_conferencia
+  alterada_em        timestamptz,  -- última edição aplicada: o que foi conferido antes dela não vale para o selo
+  -- Fora do ar porque lojas recusaram cupons. É independente da pausa, para o Parceiro não desfazer; ver conferir_oferta.
+  suspensa_em        timestamptz,
   FOREIGN KEY (imagem_id, marca_id) REFERENCES imagem_da_oferta (id, marca_id),
   FOREIGN KEY (edicao_de, marca_id) REFERENCES oferta (id, marca_id),
+  CHECK ((tipo = 'percentual') = (desconto_percent IS NOT NULL)),
+  CHECK ((tipo = 'valor') = (desconto_centavos IS NOT NULL)),
+  CHECK ((tipo = 'leve_pague') = (leve IS NOT NULL) AND (tipo = 'leve_pague') = (pague IS NOT NULL) AND pague < leve),
+  CHECK ((tipo IN ('brinde', 'servico')) = (beneficio IS NOT NULL)),
   CHECK (edicao_de IS NULL OR situacao IN ('em_analise', 'devolvida')),
   CHECK ((forma = 'codigo') = (codigo_promocional IS NOT NULL)),
   CHECK ((situacao = 'devolvida') = (motivo_devolucao IS NOT NULL)),
@@ -182,7 +221,13 @@ CREATE TABLE cupom (
   colaborador_id     uuid NOT NULL,
   oferta_id          uuid NOT NULL REFERENCES oferta,
   codigo             text NOT NULL UNIQUE,
-  desconto_percent   int NOT NULL CHECK (desconto_percent BETWEEN 1 AND 100),  -- o prometido ao gerar: editar a promoção não muda
+  -- O prometido ao gerar, igual à oferta naquela hora: editar a promoção não muda.
+  tipo               tipo_de_oferta NOT NULL DEFAULT 'percentual',
+  desconto_percent   int CHECK (desconto_percent BETWEEN 1 AND 100),
+  desconto_centavos  int CHECK (desconto_centavos > 0),
+  leve               int CHECK (leve BETWEEN 2 AND 99),
+  pague              int CHECK (pague >= 1),
+  beneficio          text CHECK (length(beneficio) BETWEEN 1 AND 80),
   situacao           situacao_cupom NOT NULL DEFAULT 'gerado',
   gerado_em          timestamptz NOT NULL DEFAULT now(),
   expira_em          timestamptz NOT NULL,
@@ -191,11 +236,35 @@ CREATE TABLE cupom (
   economia_centavos  int CHECK (economia_centavos >= 0),
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id),
   FOREIGN KEY (oferta_id, loja_id) REFERENCES oferta_loja (oferta_id, loja_id),
-  CHECK ((situacao = 'usado')
-         = (usado_em IS NOT NULL AND loja_id IS NOT NULL AND economia_centavos IS NOT NULL))
+  CHECK ((tipo = 'percentual') = (desconto_percent IS NOT NULL)),
+  CHECK ((tipo = 'valor') = (desconto_centavos IS NOT NULL)),
+  CHECK ((tipo = 'leve_pague') = (leve IS NOT NULL) AND (tipo = 'leve_pague') = (pague IS NOT NULL) AND pague < leve),
+  CHECK ((tipo IN ('brinde', 'servico')) = (beneficio IS NOT NULL)),
+  CHECK ((situacao = 'usado') = (usado_em IS NOT NULL AND loja_id IS NOT NULL)),
+  CHECK ((economia_centavos IS NOT NULL) = (situacao = 'usado' AND tipo IN ('percentual', 'valor')))
 );
 -- Dois cliques simultâneos geram um só cupom em aberto.
 CREATE UNIQUE INDEX cupom_um_aberto ON cupom (oferta_id, colaborador_id) WHERE situacao = 'gerado';
+
+CREATE INDEX cupom_ultimo_uso ON cupom (oferta_id, usado_em DESC) WHERE situacao = 'usado';
+
+-- Resposta a "Funcionou na loja?". Uma por cupom. A equipe só recebe a contagem; ver recusas_abertas.
+CREATE TABLE aviso_do_cupom (
+  cupom_id        uuid PRIMARY KEY REFERENCES cupom ON DELETE CASCADE,
+  empresa_id      uuid NOT NULL,
+  colaborador_id  uuid NOT NULL,
+  oferta_id       uuid NOT NULL REFERENCES oferta,
+  funcionou       boolean NOT NULL,
+  loja_id         uuid REFERENCES loja,  -- só na recusa; vazio se a pessoa não lembra
+  avisado_em      timestamptz NOT NULL DEFAULT now(),
+  conferido_em    timestamptz,           -- a equipe conferiu a recusa com a loja
+  novo_cupom_id   uuid UNIQUE REFERENCES cupom,  -- o cupom dado no lugar do recusado, uma vez por promoção
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id),
+  CHECK (NOT funcionou OR (loja_id IS NULL AND conferido_em IS NULL)),
+  CHECK (novo_cupom_id IS NULL OR conferido_em IS NOT NULL)
+);
+CREATE INDEX aviso_da_oferta ON aviso_do_cupom (oferta_id, avisado_em);
+CREATE UNIQUE INDEX aviso_um_novo_cupom ON aviso_do_cupom (oferta_id, colaborador_id) WHERE novo_cupom_id IS NOT NULL;
 
 -- O que a pessoa marcou. Só ela vê: diz do que ela gosta, e o RH não pode saber.
 CREATE TABLE favorito_oferta (
@@ -212,6 +281,26 @@ CREATE TABLE favorito_marca (
   marca_id        uuid NOT NULL REFERENCES marca ON DELETE CASCADE,
   avisar_desde    timestamptz,  -- vazio: sem avisos. É novidade a promoção que entrou no ar depois disto
   PRIMARY KEY (colaborador_id, marca_id),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
+-- Compara nomes digitados por pessoas diferentes: "McDonald's" e "Mc Donalds" dão no mesmo.
+CREATE FUNCTION chave_do_nome(p_nome text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT regexp_replace(translate(lower(p_nome), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), '[^a-z0-9]', '', 'g')
+$$;
+
+-- "Quero esta loja aqui". A pessoa vê os próprios pedidos; a equipe vê só o nome, a cidade e a contagem; o RH não vê nada.
+CREATE TABLE pedido_de_loja (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  -- Com menos de 8 números, para ninguém guardar um CPF ou telefone aqui.
+  nome            text NOT NULL CHECK (length(nome) <= 120 AND length(regexp_replace(nome, '[^0-9]', '', 'g')) < 8),
+  cidade          text NOT NULL CHECK (length(cidade) <= 120 AND cidade !~ '[0-9]'),
+  chave_nome      text NOT NULL GENERATED ALWAYS AS (chave_do_nome(nome)) STORED CHECK (chave_nome <> ''),
+  chave_cidade    text NOT NULL GENERATED ALWAYS AS (chave_do_nome(cidade)) STORED CHECK (chave_cidade <> ''),
+  criado_em       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (colaborador_id, chave_nome, chave_cidade),  -- pedir de novo não conta duas vezes
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
@@ -250,6 +339,7 @@ CREATE TABLE adesao_mensal (
   mes         date NOT NULL CHECK (extract(day FROM mes) = 1),
   elegiveis   int NOT NULL CHECK (elegiveis >= 10),
   ativos      int CHECK (ativos BETWEEN 10 AND elegiveis - 10),  -- NULL: menos de 10 ativaram, ou faltam menos de 10
+  custo_centavos bigint CHECK (custo_centavos > 0),  -- pessoas x preço no fechamento. NULL: a equipe não tinha informado o preço
   PRIMARY KEY (empresa_id, mes)
 );
 
@@ -270,11 +360,13 @@ CREATE TABLE registro_auditoria (
                 'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
+                'convite.ligado', 'convite.trocado', 'convite.desligado', 'colaborador.lembrete',
+                'colaborador.entrou_pelo_convite', 'colaborador.convite_refeito',
                 'colaborador.importacao', 'colaborador.desligado', 'colaborador.reativado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
-                'oferta.alterada',
-                'cupom.gerado', 'cupom.usado',
+                'oferta.alterada', 'oferta.suspensa', 'oferta.conferida',
+                'cupom.gerado', 'cupom.usado', 'cupom.recusado',
                 'assistente.promocoes', 'assistente.relatorio')),
   alvo_id     uuid,
   quantidade  int CHECK (quantidade >= 0)  -- pessoas em uma importação
@@ -299,11 +391,15 @@ ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE divulgacao         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entrada_por_convite ENABLE ROW LEVEL SECURITY;
 ALTER TABLE perfil             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_do_proprio_email ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE aviso_do_cupom     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorito_oferta    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorito_marca     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pedido_de_loja     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE aparelho_com_aviso ENABLE ROW LEVEL SECURITY;
 ALTER TABLE aviso_enviado      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
@@ -323,12 +419,19 @@ CREATE POLICY app_colaborador ON colaborador TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR id = ctx_colaborador()));
 CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
+CREATE POLICY app_divulgacao ON divulgacao TO vantae_app USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
+-- Se o RH refez a entrada, quem entra agora não vê o que a conta anterior usou.
 CREATE POLICY app_cupom ON cupom TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador()
+         AND gerado_em >= (SELECT coalesce(convite_em, '-infinity') FROM colaborador WHERE id = ctx_colaborador()));
+CREATE POLICY app_aviso_do_cupom ON aviso_do_cupom TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_favorito_oferta ON favorito_oferta TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_favorito_marca ON favorito_marca TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_pedido_de_loja ON pedido_de_loja TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_aparelho ON aparelho_com_aviso TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
@@ -348,7 +451,7 @@ CREATE POLICY app_loja ON loja FOR SELECT TO vantae_app
   USING (EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
 -- O SELECT em volta do contexto faz o banco lê-lo uma vez por consulta, e não uma por linha.
 CREATE POLICY app_oferta ON oferta TO vantae_app
-  USING (situacao = 'publicada' AND (publica OR (SELECT ctx_empresa() IS NOT NULL))
+  USING (situacao = 'publicada' AND suspensa_em IS NULL AND (publica OR (SELECT ctx_empresa() IS NOT NULL))
          AND EXISTS (SELECT 1 FROM marca m WHERE m.id = marca_id));
 CREATE POLICY app_oferta_loja ON oferta_loja FOR SELECT TO vantae_app
   USING (removida_em IS NULL AND oferta_id IN (SELECT id FROM oferta));  -- com IN, o banco lê as ofertas uma vez só
@@ -381,18 +484,23 @@ CREATE POLICY admin_loja        ON loja               TO vantae_admin USING (tru
 CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (true);
 CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
 CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (true);
+CREATE POLICY admin_pedido_de_loja ON pedido_de_loja  FOR SELECT TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
-GRANT SELECT ON empresa, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT ON marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT (id, nome, cnpj, situacao) ON empresa TO vantae_app;  -- sem o preço: o funcionário também lê esta linha
+GRANT SELECT, INSERT, UPDATE ON divulgacao TO vantae_app;
 -- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
 GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
 GRANT SELECT ON imagem_da_oferta TO vantae_app, vantae_admin;
 GRANT SELECT (id, marca_id, nome, cidade) ON loja TO vantae_app;
 GRANT UPDATE (emitidos) ON oferta TO vantae_app;
 GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
+GRANT SELECT, UPDATE (novo_cupom_id) ON aviso_do_cupom TO vantae_app;  -- responder só por responder_cupom
 GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
 GRANT SELECT, INSERT, DELETE ON favorito_oferta, favorito_marca TO vantae_app;
 GRANT UPDATE (avisar_desde) ON favorito_marca TO vantae_app;
+GRANT SELECT, INSERT (colaborador_id, empresa_id, nome, cidade), DELETE ON pedido_de_loja TO vantae_app;
 GRANT SELECT, INSERT, DELETE ON aparelho_com_aviso TO vantae_app;
 GRANT SELECT ON aviso_enviado TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
@@ -402,9 +510,11 @@ GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codig
   ON loja TO vantae_parceiro;
 -- A situação fica fora do INSERT: promoção nova sempre entra em análise.
 GRANT SELECT,
-      INSERT (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
+      INSERT (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+              inicio, fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca, edicao_de),
-      UPDATE (titulo, categoria, desconto_percent, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
+      UPDATE (titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+              fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca,
               situacao, motivo_devolucao, envio),
       DELETE  -- só a edição pendente; ver conferir_mudanca_do_parceiro
@@ -414,7 +524,8 @@ GRANT SELECT, INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_parceiro;
 GRANT INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_admin;  -- a equipe também edita a promoção
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
-GRANT SELECT (id, empresa_id, oferta_id, codigo, desconto_percent, situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
+GRANT SELECT (id, empresa_id, oferta_id, codigo, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+              situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
 GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
 
 GRANT SELECT, INSERT, UPDATE ON empresa, marca, loja, oferta, oferta_loja TO vantae_admin;
@@ -425,16 +536,30 @@ GRANT DELETE ON usuario TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
+-- Sem a pessoa nem a empresa: para vender, basta saber quantos pediram.
+GRANT SELECT (nome, cidade, chave_nome, chave_cidade, criado_em) ON pedido_de_loja TO vantae_admin;
 
 -- Regras que precisam de uma única transação. Rodam com as permissões de quem chama.
 
+-- O cupom recusado que ainda dá direito a outro: a equipe já conferiu, e a pessoa não ganhou outro nesta promoção.
+-- O código da marca é igual para todos, então não há o que repor.
+CREATE FUNCTION cupom_a_repor(p_oferta uuid) RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT a.cupom_id FROM aviso_do_cupom a JOIN cupom c ON c.id = a.cupom_id
+   WHERE a.oferta_id = p_oferta AND a.colaborador_id = ctx_colaborador() AND a.conferido_em IS NOT NULL
+     AND c.situacao IN ('gerado', 'vencido')
+     AND EXISTS (SELECT 1 FROM oferta o WHERE o.id = p_oferta AND o.forma = 'cupom')
+     AND NOT EXISTS (SELECT 1 FROM aviso_do_cupom n
+                      WHERE n.oferta_id = p_oferta AND n.colaborador_id = ctx_colaborador() AND n.novo_cupom_id IS NOT NULL)
+   ORDER BY a.avisado_em LIMIT 1
+$$;
+
 CREATE FUNCTION gerar_cupom(p_oferta uuid) RETURNS cupom LANGUAGE plpgsql AS $$
 DECLARE
-  o oferta; c cupom; quem uuid := ctx_colaborador();
+  o oferta; c cupom; quem uuid := ctx_colaborador(); v_a_repor uuid;
 BEGIN
   -- Trava a oferta: pedidos simultâneos da mesma oferta passam um por vez.
   SELECT * INTO o FROM oferta WHERE id = p_oferta FOR UPDATE;
-  IF NOT FOUND OR o.situacao <> 'publicada' OR now() NOT BETWEEN o.inicio AND o.fim THEN
+  IF NOT FOUND OR o.situacao <> 'publicada' OR o.suspensa_em IS NOT NULL OR now() NOT BETWEEN o.inicio AND o.fim THEN
     RAISE EXCEPTION 'oferta_indisponivel';
   END IF;
   -- Trava a pessoa: um desligamento simultâneo espera ou vence, nunca se perde.
@@ -451,15 +576,21 @@ BEGIN
        WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'usado') >= o.limite_por_pessoa THEN
     RAISE EXCEPTION 'limite_por_pessoa';
   END IF;
-  IF o.emitidos >= o.limite_total THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
-
-  UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
-  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, expira_em)
+  -- O cupom recusado já gastou uma unidade do total. O que entra no lugar dele não gasta outra.
+  v_a_repor := cupom_a_repor(p_oferta);
+  IF v_a_repor IS NULL THEN
+    IF o.emitidos >= o.limite_total THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
+    UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
+  END IF;
+  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo,
+                     tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, expira_em)
   VALUES (ctx_empresa(), quem, p_oferta,
-          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)), o.desconto_percent,
+          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),
+          o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio,
           -- O código da marca é o mesmo para todos: a pessoa fica com ele enquanto a promoção durar.
           CASE o.forma WHEN 'codigo' THEN o.fim ELSE least(o.fim, now() + interval '24 hours') END)
   RETURNING * INTO c;
+  UPDATE aviso_do_cupom SET novo_cupom_id = c.id WHERE cupom_id = v_a_repor;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   VALUES (c.empresa_id, ctx_ator(), 'cupom.gerado', c.id);
   RETURN c;
@@ -471,16 +602,20 @@ END $$;
 -- O cupom individual guarda as condições de quando foi gerado. O código da marca segue a promoção como ela está hoje.
 CREATE FUNCTION meus_cupons()
 RETURNS TABLE (id uuid, oferta_id uuid, forma forma_de_uso, codigo text, expira_em timestamptz, titulo text, marca text,
-               desconto int, lojas text[])
+               tipo tipo_de_oferta, desconto int, desconto_centavos int, leve int, pague int, beneficio text, lojas text[], suspensa boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT c.id, c.oferta_id, o.forma, coalesce(o.codigo_promocional, c.codigo), v.expira_em, o.titulo, m.nome,
-         CASE o.forma WHEN 'codigo' THEN o.desconto_percent ELSE c.desconto_percent END,
+         p.tipo, p.desconto_percent, p.desconto_centavos, p.leve, p.pague, p.beneficio,
          ARRAY(SELECT l.nome || ', ' || l.cidade FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
                 WHERE ol.oferta_id = o.id
                   AND (ol.removida_em IS NULL OR (o.forma = 'cupom' AND ol.removida_em > c.gerado_em))
-                ORDER BY lower(l.cidade), lower(l.nome))
+                ORDER BY lower(l.cidade), lower(l.nome)),
+         o.suspensa_em IS NOT NULL
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id
    CROSS JOIN LATERAL (SELECT CASE o.forma WHEN 'codigo' THEN o.fim ELSE c.expira_em END AS expira_em) v
+   CROSS JOIN LATERAL (SELECT o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio WHERE o.forma = 'codigo'
+                       UNION ALL
+                       SELECT c.tipo, c.desconto_percent, c.desconto_centavos, c.leve, c.pague, c.beneficio WHERE o.forma = 'cupom') p
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao = 'gerado' AND v.expira_em > now()
    ORDER BY v.expira_em, c.id
@@ -493,10 +628,131 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id JOIN loja l ON l.id = c.loja_id
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao = 'usado'
+     AND c.gerado_em >= (SELECT coalesce(p.convite_em, '-infinity') FROM colaborador p WHERE p.id = c.colaborador_id)
    ORDER BY c.usado_em DESC, c.id
 $$;
 REVOKE EXECUTE ON FUNCTION meus_cupons(), meus_usos() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION meus_cupons(), meus_usos() TO vantae_app;
+
+-- Garantia do cupom. As funções abaixo rodam com o dono das tabelas: a contagem junta pessoas de todas as empresas,
+-- e nenhum papel pode ler o aviso de outra pessoa. A pessoa vem sempre do contexto.
+
+-- Os cupons que a pessoa pode avaliar: os que valem agora e os que venceram há até 7 dias sem uso.
+CREATE FUNCTION cupons_a_avaliar()
+RETURNS TABLE (id uuid, titulo text, marca text, vencido boolean, funcionou boolean, conferida boolean, lojas jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT c.id, o.titulo, m.nome, v.expira_em <= now(), a.funcionou, a.conferido_em IS NOT NULL,
+         (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'nome', l.nome || ', ' || l.cidade)
+                                    ORDER BY lower(l.cidade), lower(l.nome)), '[]')
+            FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
+           WHERE ol.oferta_id = o.id AND (ol.removida_em IS NULL OR ol.removida_em > c.gerado_em))
+    FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id
+    LEFT JOIN aviso_do_cupom a ON a.cupom_id = c.id
+   CROSS JOIN LATERAL (SELECT CASE o.forma WHEN 'codigo' THEN o.fim ELSE c.expira_em END AS expira_em) v
+   WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
+     AND c.situacao IN ('gerado', 'vencido') AND v.expira_em > now() - interval '7 days'
+     AND c.gerado_em >= (SELECT coalesce(p.convite_em, '-infinity') FROM colaborador p WHERE p.id = c.colaborador_id)
+   ORDER BY v.expira_em DESC, c.id
+$$;
+
+-- Guarda a resposta e, na segunda recusa de pessoas diferentes em 7 dias, tira a promoção do ar.
+-- False se o cupom não é da pessoa, já foi usado, venceu há mais de 7 dias ou a recusa já foi conferida.
+CREATE FUNCTION responder_cupom(p_cupom uuid, p_funcionou boolean, p_loja uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_oferta uuid; v_loja uuid; v_antes boolean;
+BEGIN
+  SELECT oferta_id INTO v_oferta FROM cupom WHERE id = p_cupom AND colaborador_id = ctx_colaborador();
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- Trava a oferta: duas recusas simultâneas contam uma à outra.
+  PERFORM 1 FROM oferta WHERE id = v_oferta FOR UPDATE;
+  PERFORM 1 FROM cupons_a_avaliar() a WHERE a.id = p_cupom AND NOT a.conferida;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF NOT p_funcionou THEN
+    SELECT loja_id INTO v_loja FROM oferta_loja WHERE oferta_id = v_oferta AND loja_id = p_loja;
+  END IF;
+  SELECT funcionou INTO v_antes FROM aviso_do_cupom WHERE cupom_id = p_cupom;
+  INSERT INTO aviso_do_cupom (cupom_id, empresa_id, colaborador_id, oferta_id, funcionou, loja_id)
+  VALUES (p_cupom, ctx_empresa(), ctx_colaborador(), v_oferta, p_funcionou, v_loja)
+  ON CONFLICT (cupom_id) DO UPDATE SET funcionou = p_funcionou, loja_id = v_loja, avisado_em = now();
+  IF p_funcionou THEN RETURN true; END IF;
+
+  IF v_antes IS DISTINCT FROM false THEN
+    INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+    VALUES (ctx_empresa(), ctx_ator(), 'cupom.recusado', p_cupom);
+  END IF;
+  -- Se a loja aceitou o cupom depois, a recusa deixa de contar.
+  UPDATE oferta SET suspensa_em = now()
+   WHERE id = v_oferta AND suspensa_em IS NULL AND 2 <= (
+     SELECT count(DISTINCT a.colaborador_id) FROM aviso_do_cupom a JOIN cupom c ON c.id = a.cupom_id
+      WHERE a.oferta_id = v_oferta AND NOT a.funcionou AND a.conferido_em IS NULL
+        AND a.avisado_em > now() - interval '7 days' AND c.situacao <> 'usado');
+  IF FOUND THEN
+    INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES ('sistema', 'oferta.suspensa', v_oferta);
+  END IF;
+  RETURN true;
+END $$;
+
+-- As promoções em que a pessoa pode pegar outro cupom no lugar do recusado. Roda com as permissões de quem chama:
+-- promoção fora do ar não aparece.
+CREATE FUNCTION cupons_a_repor() RETURNS TABLE (oferta_id uuid, titulo text, marca text) LANGUAGE sql STABLE AS $$
+  SELECT o.id, o.titulo, m.nome FROM oferta o JOIN marca m ON m.id = o.marca_id
+   WHERE ctx_papel() = 'colaborador' AND o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim
+     AND o.id IN (SELECT a.oferta_id FROM aviso_do_cupom a WHERE a.colaborador_id = ctx_colaborador() AND a.conferido_em IS NOT NULL)
+     AND cupom_a_repor(o.id) IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()
+                        AND c.situacao = 'gerado' AND c.expira_em > now())
+     AND o.limite_por_pessoa > (SELECT count(*) FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()
+                                   AND c.situacao = 'usado')
+   ORDER BY o.titulo
+$$;
+
+-- Data do selo "Conferida em": a equipe conferiu, uma loja aceitou um cupom ou alguém disse que funcionou.
+-- A tela não diz qual dos três, para a data não revelar o uso de uma pessoa.
+CREATE FUNCTION ultima_conferencia(p_oferta uuid) RETURNS timestamptz
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT greatest(o.conferida_em,
+         (SELECT max(c.usado_em) FROM cupom c
+           WHERE c.oferta_id = o.id AND c.situacao = 'usado' AND c.gerado_em >= coalesce(o.alterada_em, '-infinity')),
+         (SELECT max(a.avisado_em) FROM aviso_do_cupom a
+           WHERE a.oferta_id = o.id AND a.funcionou AND a.avisado_em >= coalesce(o.alterada_em, '-infinity')))
+    FROM oferta o WHERE o.id = p_oferta
+$$;
+
+-- O que a equipe precisa para ligar para a loja: quantas pessoas, onde e quando. Nunca quem.
+CREATE FUNCTION recusas_abertas()
+RETURNS TABLE (oferta_id uuid, titulo text, marca text, suspensa boolean, pessoas int, ultima timestamptz, lojas jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  WITH aberta AS (
+    SELECT a.* FROM aviso_do_cupom a JOIN cupom c ON c.id = a.cupom_id
+     WHERE NOT a.funcionou AND a.conferido_em IS NULL AND c.situacao <> 'usado')
+  SELECT o.id, o.titulo, m.nome, o.suspensa_em IS NOT NULL,
+         (SELECT count(DISTINCT a.colaborador_id)::int FROM aberta a WHERE a.oferta_id = o.id),
+         (SELECT max(a.avisado_em) FROM aberta a WHERE a.oferta_id = o.id),
+         (SELECT coalesce(jsonb_agg(jsonb_build_object('nome', p.nome, 'recusas', p.recusas) ORDER BY p.recusas DESC, p.nome), '[]')
+            FROM (SELECT l.nome || ', ' || l.cidade AS nome, count(*)::int AS recusas
+                    FROM aberta a JOIN loja l ON l.id = a.loja_id WHERE a.oferta_id = o.id GROUP BY l.id) p)
+    FROM oferta o JOIN marca m ON m.id = o.marca_id
+   WHERE ctx_papel() = 'admin' AND o.situacao IN ('publicada', 'pausada') AND o.fim > now()
+     AND (o.suspensa_em IS NOT NULL OR o.id IN (SELECT a.oferta_id FROM aberta a))
+   ORDER BY o.suspensa_em IS NULL, 6, o.titulo
+$$;
+
+-- A equipe conferiu com a loja: o selo ganha a data, a promoção volta ao ar e quem teve recusa pode pegar outro cupom.
+CREATE FUNCTION conferir_oferta(p_oferta uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'admin' THEN RAISE EXCEPTION 'somente_admin' USING ERRCODE = '42501'; END IF;
+  UPDATE oferta SET conferida_em = now(), suspensa_em = NULL
+   WHERE id = p_oferta AND situacao IN ('publicada', 'pausada') AND fim > now();
+  IF NOT FOUND THEN RETURN false; END IF;
+  UPDATE aviso_do_cupom SET conferido_em = now() WHERE oferta_id = p_oferta AND NOT funcionou AND conferido_em IS NULL;
+  INSERT INTO registro_auditoria (ator, acao, alvo_id) VALUES (ctx_ator(), 'oferta.conferida', p_oferta);
+  RETURN true;
+END $$;
+REVOKE EXECUTE ON FUNCTION cupons_a_avaliar(), responder_cupom(uuid, boolean, uuid), ultima_conferencia(uuid),
+  recusas_abertas(), conferir_oferta(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION cupons_a_avaliar(), responder_cupom(uuid, boolean, uuid), ultima_conferencia(uuid) TO vantae_app;
+GRANT EXECUTE ON FUNCTION recusas_abertas(), conferir_oferta(uuid), ultima_conferencia(uuid) TO vantae_admin;
 
 -- Perfil de quem está pedindo. Estas funções rodam com o dono das tabelas porque nenhum papel lê a tabela perfil
 -- nem o nome de outra pessoa. Quem é a pessoa vem sempre do contexto.
@@ -621,29 +877,39 @@ GRANT EXECUTE ON FUNCTION meu_perfil(), guardar_meu_cpf(bytea), guardar_minha_fo
   salvar_meu_perfil(text, text, text, text, text, text, text, text, text),
   pedir_minha_troca(text, bytea), confirmar_minha_troca(text, bytea) TO vantae_app, vantae_admin, vantae_parceiro;
 
+-- Quanto a pessoa deixou de pagar. NULL nos tipos sem valor em reais.
+CREATE FUNCTION economia_do_cupom(p_tipo tipo_de_oferta, p_percent int, p_centavos int, p_compra int) RETURNS int
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE p_tipo WHEN 'percentual' THEN (p_compra::bigint * p_percent / 100)::int
+                     WHEN 'valor' THEN least(p_centavos, p_compra) END
+$$;
+
 -- A aplicação confere antes o código do atendente e limita as tentativas.
+-- O valor da compra só é obrigatório quando o desconto é em reais ou em porcentagem. Devolve a economia.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
 RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
   v_id uuid; v_empresa uuid; v_economia int; v_motivo text;
 BEGIN
-  IF p_compra_centavos IS NULL OR p_compra_centavos <= 0 THEN RAISE EXCEPTION 'valor_invalido'; END IF;
+  IF p_compra_centavos <= 0 THEN RAISE EXCEPTION 'valor_invalido'; END IF;
   -- Um só UPDATE condicional: quem chegar em segundo não encontra a linha.
   UPDATE cupom c
      SET situacao = 'usado', usado_em = now(), loja_id = p_loja,
-         economia_centavos = (p_compra_centavos::bigint * c.desconto_percent / 100)::int
+         economia_centavos = economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos)
     FROM oferta o
    WHERE c.codigo = p_codigo AND o.id = c.oferta_id AND o.forma = 'cupom'
      AND c.situacao = 'gerado' AND c.expira_em > now()
+     AND (p_compra_centavos IS NOT NULL OR c.tipo NOT IN ('percentual', 'valor'))
      AND EXISTS (SELECT 1 FROM oferta_loja ol WHERE ol.oferta_id = o.id AND ol.loja_id = p_loja
                    AND (ol.removida_em IS NULL OR ol.removida_em > c.gerado_em))
-  RETURNING c.id, c.empresa_id, (p_compra_centavos::bigint * c.desconto_percent / 100)::int
+  RETURNING c.id, c.empresa_id, economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos)
        INTO v_id, v_empresa, v_economia;
   IF NOT FOUND THEN
     -- Só explica a recusa; a decisão já foi tomada no UPDATE acima.
     SELECT CASE
              WHEN situacao <> 'gerado' THEN 'cupom_' || situacao
              WHEN expira_em <= now()   THEN 'cupom_vencido'
+             WHEN p_compra_centavos IS NULL AND tipo IN ('percentual', 'valor') THEN 'valor_invalido'
              ELSE 'loja_nao_participa'
            END INTO v_motivo FROM cupom WHERE codigo = p_codigo;
     RAISE EXCEPTION '%', coalesce(v_motivo, 'cupom_inexistente');
@@ -667,8 +933,8 @@ BEGIN
   INSERT INTO mes_fechado (mes) VALUES (p_mes) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN false; END IF;
 
-  INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
-  SELECT empresa_id, p_mes, count(*),
+  INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, custo_centavos, ativos)
+  SELECT empresa_id, p_mes, count(*), count(*) * (SELECT e.preco_centavos FROM empresa e WHERE e.id = colaborador.empresa_id),
          -- Um grupo pequeno também se deduz por subtração: "118 de 120" mostra que faltam 2.
          CASE WHEN count(*) FILTER (WHERE situacao = 'ativo') BETWEEN 10 AND count(*) - 10
               THEN count(*) FILTER (WHERE situacao = 'ativo') END
@@ -693,7 +959,7 @@ BEGIN
 
     INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
     SELECT v_empresa, p_mes, CASE WHEN o.categoria = ANY (v_demais) THEN 'demais' ELSE o.categoria END,
-           count(DISTINCT c.colaborador_id), count(*), sum(c.economia_centavos)
+           count(DISTINCT c.colaborador_id), count(*), coalesce(sum(c.economia_centavos), 0)
       FROM cupom c JOIN oferta o ON o.id = c.oferta_id
      WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim
      GROUP BY 3 HAVING count(DISTINCT c.colaborador_id) >= 10;
@@ -711,8 +977,10 @@ BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
   DELETE FROM sessao WHERE usuario_id = NEW.usuario_id;
   DELETE FROM troca_de_email WHERE colaborador_id = NEW.id;
+  DELETE FROM entrada_por_convite WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_oferta WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_marca WHERE colaborador_id = NEW.id;
+  DELETE FROM pedido_de_loja WHERE colaborador_id = NEW.id;
   DELETE FROM aparelho_com_aviso WHERE colaborador_id = NEW.id;
   DELETE FROM aviso_enviado WHERE colaborador_id = NEW.id;
   DELETE FROM troca_do_proprio_email WHERE usuario_id = NEW.usuario_id;
@@ -781,7 +1049,7 @@ BEGIN
       JOIN marca m ON m.id = f.marca_id AND m.situacao = 'ativa'
       JOIN oferta o ON o.marca_id = m.id
       LEFT JOIN aviso_enviado v ON v.colaborador_id = a.colaborador_id
-     WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total
+     WHERE o.situacao = 'publicada' AND o.suspensa_em IS NULL AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total
        AND greatest(o.inicio, o.publicada_em) > greatest(f.avisar_desde, a.ligado_em, v.ultimo)
        AND (v.penultimo IS NULL OR v.penultimo <= now() - interval '7 days')
   ), conta AS (
@@ -834,10 +1102,13 @@ BEGIN
    WHERE id = p_edicao AND envio = p_envio AND situacao = 'em_analise' AND fim > now() FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
 
+  -- O selo "Conferida em" recomeça: o que foi conferido eram as condições antigas.
   -- A forma de uso não muda: quem já pegou um cupom ficaria sem saber como usar.
-  UPDATE oferta SET titulo = e.titulo, categoria = e.categoria, desconto_percent = e.desconto_percent, fim = e.fim,
+  UPDATE oferta SET titulo = e.titulo, categoria = e.categoria, fim = e.fim,
+         tipo = e.tipo, desconto_percent = e.desconto_percent, desconto_centavos = e.desconto_centavos,
+         leve = e.leve, pague = e.pague, beneficio = e.beneficio,
          limite_total = greatest(e.limite_total, emitidos), limite_por_pessoa = e.limite_por_pessoa,
-         descricao = e.descricao, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
+         descricao = e.descricao, nao_vale_para = e.nao_vale_para, alterada_em = now(), conferida_em = NULL, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
          codigo_promocional = e.codigo_promocional, publica = e.publica, titulo_busca = e.titulo_busca,
          descricao_busca = e.descricao_busca
    WHERE id = v_oferta;
@@ -1095,6 +1366,7 @@ BEGIN
            WHEN c.situacao = 'desligado' THEN 'desligada'
            WHEN u.id IS NOT NULL AND u.id IS DISTINCT FROM c.usuario_id THEN 'email_em_uso'
            WHEN c.id IS NULL THEN 'nova'
+           WHEN l.email IS NULL THEN 'igual'  -- lista sem e-mail não apaga o que a pessoa já tem
            -- Quem recebe no e-mail entra na conta e vê onde a pessoa comprou. Por isso o RH só pede, e a pessoa confirma.
            -- A resposta é igual para conta ativada ou não, porque o RH só vê a adesão em número agregado.
            WHEN c.usuario_id IS NOT NULL AND c.email <> l.email THEN 'a_confirmar'
@@ -1124,8 +1396,8 @@ BEGIN
    WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.usuario_id IS NULL;
 
   -- Vale o último pedido do RH. Repetir o mesmo não avisa a pessoa de novo; voltar ao e-mail atual cancela.
-  DELETE FROM troca_de_email t USING unnest(p_cpfs, v_situacoes) AS l (cpf, situacao), colaborador c
-   WHERE l.situacao = 'igual' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
+  DELETE FROM troca_de_email t USING unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao), colaborador c
+   WHERE l.situacao = 'igual' AND l.email IS NOT NULL AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
   WITH pedida AS (
     INSERT INTO troca_de_email AS t (colaborador_id, empresa_id, email_novo)
     SELECT c.id, c.empresa_id, l.email
@@ -1139,17 +1411,17 @@ BEGIN
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   SELECT ctx_empresa(), ctx_ator(), 'colaborador.troca_pedida', colaborador_id FROM pedida;
 
-  -- Cria o acesso de quem ainda não tem e liga à pessoa.
+  -- Cria o acesso de quem ainda não tem e liga à pessoa. Sem e-mail, a pessoa cria o próprio acesso pelo convite.
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT l.email, 'colaborador', ctx_empresa()
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
     LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
-   WHERE l.situacao = 'nova' OR (l.situacao = 'atualizada' AND c.usuario_id IS NULL);
+   WHERE (l.situacao = 'nova' AND l.email IS NOT NULL) OR (l.situacao = 'atualizada' AND c.usuario_id IS NULL);
 
   INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
   SELECT ctx_empresa(), u.id, l.email, l.cpf
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
-    JOIN usuario u ON u.email = l.email
+    LEFT JOIN usuario u ON u.email = l.email
    WHERE l.situacao = 'nova';
 
   UPDATE colaborador c SET usuario_id = u.id
@@ -1191,3 +1463,76 @@ REVOKE EXECUTE ON FUNCTION responder_troca_de_email(text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION responder_troca_de_email(text, boolean) TO vantae_app;
 REVOKE EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) TO vantae_app;
+
+-- Entrada pelo convite da empresa, para quem o RH cadastrou sem e-mail. São as únicas portas da entrada para estes dados.
+CREATE FUNCTION empresa_do_convite(p_convite text) RETURNS TABLE (id uuid, nome text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT e.id, e.nome FROM divulgacao d JOIN empresa e ON e.id = d.empresa_id
+   WHERE d.convite = p_convite AND e.situacao = 'ativa'
+$$;
+
+-- Devolve 'codigo' se o código pode ser enviado, 'ja_tem_conta' se o e-mail já entra no clube, ou NULL se o CPF não está
+-- à espera do convite. A tela não mostra a diferença; só quem lê o e-mail a conhece.
+CREATE FUNCTION pedir_entrada_por_convite(p_convite text, p_cpf bytea, p_email text, p_codigo bytea) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador;
+BEGIN
+  SELECT c.* INTO v_colaborador FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
+   WHERE c.cpf_hmac = p_cpf AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF EXISTS (SELECT 1 FROM usuario WHERE email = p_email) THEN RETURN 'ja_tem_conta'; END IF;
+  -- E-mail que ninguém confirmou não fica guardado. O SKIP LOCKED evita que dois pedidos esperem um pelo outro.
+  DELETE FROM entrada_por_convite WHERE (colaborador_id, email) IN
+    (SELECT x.colaborador_id, x.email FROM entrada_por_convite x WHERE x.expira_em <= now() FOR UPDATE SKIP LOCKED);
+  DELETE FROM entrada_por_convite WHERE colaborador_id = v_colaborador.id AND email = p_email;
+  INSERT INTO entrada_por_convite VALUES (v_colaborador.id, v_colaborador.empresa_id, p_email, p_codigo, now() + interval '10 minutes');
+  RETURN 'codigo';
+END $$;
+
+-- Cria o acesso de quem provou que o e-mail é seu. A linha travada faz dois envios simultâneos criarem um só.
+CREATE FUNCTION confirmar_entrada_por_convite(p_convite text, p_cpf bytea, p_email text, p_codigo bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador; v_usuario uuid;
+BEGIN
+  SELECT c.* INTO v_colaborador FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
+   WHERE c.cpf_hmac = p_cpf AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM entrada_por_convite
+   WHERE colaborador_id = v_colaborador.id AND email = p_email AND codigo = p_codigo AND expira_em > now();
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO usuario (email, papel, empresa_id) VALUES (p_email, 'colaborador', v_colaborador.empresa_id)
+  ON CONFLICT (email) DO NOTHING RETURNING id INTO v_usuario;
+  IF v_usuario IS NULL THEN RETURN false; END IF;
+  UPDATE colaborador SET usuario_id = v_usuario, email = p_email, convite_em = now() WHERE id = v_colaborador.id;
+  DELETE FROM entrada_por_convite WHERE colaborador_id = v_colaborador.id;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_colaborador.empresa_id, 'colaborador:' || v_usuario, 'colaborador.entrou_pelo_convite', v_colaborador.id);
+  RETURN true;
+END $$;
+
+-- Outra pessoa usou o CPF, ou quem entrou perdeu o e-mail: o RH refaz a entrada. A conta anterior acaba na hora,
+-- e o que ela usou não aparece para quem entrar depois. Só vale para quem entrou pelo convite.
+CREATE FUNCTION refazer_entrada_por_convite(p_colaborador text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador;
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'rh' THEN RAISE EXCEPTION 'somente_rh' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO v_colaborador FROM colaborador
+   WHERE id::text = p_colaborador AND empresa_id = ctx_empresa() AND situacao <> 'desligado'
+     AND convite_em IS NOT NULL AND usuario_id IS NOT NULL FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- O gatilho do desligamento cancela os cupons e apaga sessões, perfil e favoritos.
+  UPDATE colaborador SET situacao = 'desligado' WHERE id = v_colaborador.id;
+  UPDATE colaborador SET situacao = 'convidado', usuario_id = NULL, email = NULL, convite_em = clock_timestamp(),
+         termos_aceitos_em = NULL, termos_versao = NULL WHERE id = v_colaborador.id;
+  DELETE FROM usuario WHERE id = v_colaborador.usuario_id;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_colaborador.empresa_id, ctx_ator(), 'colaborador.convite_refeito', v_colaborador.id);
+  RETURN true;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION empresa_do_convite(text), pedir_entrada_por_convite(text, bytea, text, bytea),
+  confirmar_entrada_por_convite(text, bytea, text, bytea), refazer_entrada_por_convite(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION empresa_do_convite(text), pedir_entrada_por_convite(text, bytea, text, bytea),
+  confirmar_entrada_por_convite(text, bytea, text, bytea) TO vantae_entrada;
+GRANT EXECUTE ON FUNCTION refazer_entrada_por_convite(text) TO vantae_app;

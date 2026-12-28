@@ -45,6 +45,7 @@ test("o RH confere, importa, reenvia sem duplicar, e a pessoa importada entra", 
   await expect(page).toHaveURL(/\/termos$/);
   await page.getByRole("button", { name: "Aceitar e ativar minha conta" }).press("Enter");
   await expect(page.getByText("Você entrou pela")).toBeVisible();
+  await page.getByRole("link", { name: "Perfil" }).click();
   await page.getByRole("link", { name: "Como usamos seus dados" }).click();
   await expect(page.getByText("Você aceitou a versão de")).toBeVisible();
   await expect(page.getByRole("button", { name: "Aceitar e ativar minha conta" })).toHaveCount(0);
@@ -97,10 +98,10 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   const telaDoCaio = await outroAparelho.newPage();
   await entrar(telaDoCaio, email);
   await telaDoCaio.getByRole("button", { name: "Aceitar e ativar minha conta" }).click();
-  await expect(telaDoCaio).toHaveURL(/\/clube$/);
+  await expect(telaDoCaio).toHaveURL(/\/inicio$/);
 
   await page.getByRole("link", { name: "Ver colaboradores" }).click();
-  await page.getByLabel("Buscar por nome ou e-mail").fill(email);
+  await page.getByLabel("Buscar por nome, e-mail ou CPF completo").fill(email);
   await page.keyboard.press("Enter");
   await expect(page.getByText("1 pessoa encontrada.")).toBeVisible();
   expect(page.url()).not.toContain("caio");
@@ -112,7 +113,7 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   await page.keyboard.press("Escape");
   await expect(abrir).toBeFocused();
   await telaDoCaio.reload();
-  await expect(telaDoCaio).toHaveURL(/\/clube$/);
+  await expect(telaDoCaio).toHaveURL(/\/inicio$/);
 
   await abrir.click();
   await page.getByRole("button", { name: "Desligar e bloquear" }).click();
@@ -213,7 +214,7 @@ test("o RH valida o CPF e o perfil que a pessoa preencheu", async ({ page, brows
 
   const abrirFicha = async () => {
     await page.goto("/rh/colaboradores");
-    await page.getByLabel("Buscar por nome ou e-mail").fill(email);
+    await page.getByLabel("Buscar por nome, e-mail ou CPF completo").fill(email);
     await page.keyboard.press("Enter");
     await expect(page.getByText("1 pessoa encontrada.")).toBeVisible();
     await page.getByRole("link", { name: email }).click();
@@ -267,7 +268,7 @@ test("na ficha, o RH pede e cancela a troca de e-mail, desliga a pessoa e reativ
   await page.keyboard.press("Enter");
   await expect(page.getByText(`${email} já pode entrar`)).toBeVisible();
   await page.goto("/rh/colaboradores");
-  await page.getByLabel("Buscar por nome ou e-mail").fill(email);
+  await page.getByLabel("Buscar por nome, e-mail ou CPF completo").fill(email);
   await page.keyboard.press("Enter");
   await page.getByRole("link", { name: email }).click();
 

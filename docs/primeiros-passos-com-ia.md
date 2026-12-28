@@ -1,4 +1,4 @@
-# Vantaê: primeiros passos com agentes de IA
+# Nexo: primeiros passos com agentes de IA
 
 25 de dezembro de 2026
 
@@ -74,7 +74,7 @@ Um agente constrói e outro, em sessão nova, revisa. Quem escreveu o código n�
 Texto inicial para o arquivo `CLAUDE.md`:
 
 ```text
-# Vantaê
+# Nexo
 
 Clube de descontos e cupons. Marcas publicam ofertas, o RH contrata
 e o colaborador gera cupons.

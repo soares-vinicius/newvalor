@@ -13,4 +13,5 @@ mostram o produto nem a loja da promoção, e nenhuma traz marca de empresa em d
 | moda | photo-1445205170230-053b83016050 |
 | saude | photo-1584308666744-24d5c474f2ae |
 | servicos | photo-1530124566582-a618bc2615dc |
+| viagens | photo-1436491865332-7a61a109cc05 |
 | outros | photo-1549465220-1a8b9238cd48 |

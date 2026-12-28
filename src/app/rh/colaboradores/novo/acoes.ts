@@ -16,6 +16,9 @@ export async function cadastrar(_: EstadoDaPessoa, formulario: FormData): Promis
   const resultado = await cadastrarColaborador(contexto, dados);
   if (!resultado.ok) return { dados, erros: resultado.erros };
   const email = dados.email.trim();
+  if (!email && resultado.situacao === "nova") {
+    return { dados: { email: "", cpf: "" }, erros: {}, aviso: "Pessoa cadastrada sem e-mail. Mostre a ela o convite, em “Divulgar o clube”." };
+  }
   const avisos = {
     nova: `${email} já pode entrar com o código enviado por e-mail.`,
     atualizada: `Esta pessoa já estava na lista e agora pode entrar com ${email}.`,

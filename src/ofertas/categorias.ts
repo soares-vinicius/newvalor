@@ -9,6 +9,7 @@ export const CATEGORIAS = [
   { valor: "moda", rotulo: "Moda" },
   { valor: "saude", rotulo: "Saúde" },
   { valor: "servicos", rotulo: "Serviços" },
+  { valor: "viagens", rotulo: "Viagens" },
   { valor: "outros", rotulo: "Outros" },
 ] as const;
 

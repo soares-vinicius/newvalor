@@ -1,4 +1,4 @@
-# Vantaê: plano de negócios
+# Nexo: plano de negócios
 
 25 de dezembro de 2026
 
@@ -6,7 +6,7 @@
 
 A recomendação é aprovar só a primeira fase: três meses e cerca de R$ 180 mil para provar que o RH paga pelo clube, antes de investir na escala.
 
-O Vantaê é um clube de bonificação, descontos e cupons, concorrente da New Value. O projeto também serve de portfólio: a demonstração usa dados fictícios, e este plano mostra o que seria preciso para operar de verdade. Marcas oferecem condições especiais, o RH contrata o acesso e o colaborador economiza em compras do dia a dia.
+A Nexo é um clube de bonificação, descontos e cupons, concorrente da New Value. O projeto também serve de portfólio: a demonstração usa dados fictícios, e este plano mostra o que seria preciso para operar de verdade. Marcas oferecem condições especiais, o RH contrata o acesso e o colaborador economiza em compras do dia a dia.
 
 - **Receita:** a assinatura paga pela empresa sustenta o negócio. A comissão das marcas é complemento, porque rende pouco por pessoa.
 - **Investimento:** no cenário base, o caixa chega a R$ 2,2 milhões negativos e a operação se paga a partir do mês 28. Com 25% de reserva, a captação seria de R$ 2,8 milhões.
@@ -15,7 +15,7 @@ O Vantaê é um clube de bonificação, descontos e cupons, concorrente da New V
 
 ### Decisões necessárias
 
-- [ ] O nome Vantaê está aprovado? Falta a consulta ao INPI.
+- [ ] O nome Nexo (manual da marca, 28/12/2026) está livre no INPI? Falta a consulta.
 - [ ] Quais das empresas citadas já têm conversa aberta, e com quem?
 - [ ] Em que cidade fica o piloto?
 - [ ] Quem financia a primeira fase e quem se dedica em tempo integral?
@@ -168,7 +168,7 @@ A primeira fase cabe em quatro papéis: direção comercial, parcerias, produto 
 | Risco | Chance | Impacto | Resposta |
 | --- | --- | --- | --- |
 | RH não paga, pois já tem clube sem custo | Alta | Alto | Testar preço antes de construir; vender relatório e ofertas locais |
-| Nome Vantaê já registrado por outra empresa | Média | Alto | Consultar o INPI antes de divulgar |
+| Nome Nexo já registrado por outra empresa | Média | Alto | Consultar o INPI antes de divulgar |
 | Poucas marcas grandes no início | Alta | Médio | Começar por redes de afiliados e comércio local |
 | Vazamento de dados de colaboradores | Baixa | Alto | Coletar o mínimo e separar os dados por empresa |
 | Cupom não aceito no caixa | Média | Alto | Testar cada oferta na loja e retirar a que falhar |

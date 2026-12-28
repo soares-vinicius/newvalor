@@ -35,10 +35,15 @@ export async function criarDados(dono: pg.Client) {
         VALUES ('${colaborador}', '${colaborador}', '${empresa}', 'pessoa@${dominio}', '\\x01', 'ativo', now(), '${VERSAO_DOS_TERMOS}');
       INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, expira_em)
         VALUES ('${empresa}', '${colaborador}', '${OFERTA}', 'TESTE${nome}', 10, now() + interval '1 day');
+      INSERT INTO aviso_do_cupom (cupom_id, empresa_id, colaborador_id, oferta_id, funcionou)
+        SELECT id, empresa_id, colaborador_id, oferta_id, true FROM cupom WHERE codigo = 'TESTE${nome}';
       INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo, avisada_em)
         VALUES ('${colaborador}', '${empresa}', 'pessoa.nova@${dominio}', now());
+      INSERT INTO divulgacao (empresa_id, convite) VALUES ('${empresa}', md5('${nome}')::varchar(20));
+      INSERT INTO entrada_por_convite VALUES ('${colaborador}', '${empresa}', 'x@${dominio}', sha256('x'), now());
       INSERT INTO favorito_oferta (colaborador_id, empresa_id, oferta_id) VALUES ('${colaborador}', '${empresa}', '${OFERTA}');
       INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id) VALUES ('${colaborador}', '${empresa}', '${MARCA}');
+      INSERT INTO pedido_de_loja (colaborador_id, empresa_id, nome, cidade) VALUES ('${colaborador}', '${empresa}', 'Loja Pedida', 'Santos');
       INSERT INTO aparelho_com_aviso (colaborador_id, empresa_id, endereco) VALUES ('${colaborador}', '${empresa}', 'https://fcm.googleapis.com/${nome}');
       INSERT INTO aviso_enviado (colaborador_id, empresa_id, ultimo) VALUES ('${colaborador}', '${empresa}', now());
       INSERT INTO relatorio_mensal VALUES ('${empresa}', '2026-12-01', 'mercado', 12, 20, 50000);

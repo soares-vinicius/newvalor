@@ -25,7 +25,7 @@ export async function avisarTrocas(contexto: ContextoRh): Promise<void> {
     const saiu = await tentarEnviar({
       para: email,
       assunto: `Confirme a troca do seu e-mail: ${NOME_PRODUTO}`,
-      texto: `O RH da sua empresa pediu para trocar seu e-mail no ${NOME_PRODUTO}. Nada muda sem a sua confirmação. Para ver o e-mail novo e confirmar ou recusar, entre com o e-mail atual em ${new URL("/clube/email", variavel("SITE_URL")).href}. Se você não conhece o e-mail novo, recuse.`,
+      texto: `O RH da sua empresa pediu para trocar seu e-mail na ${NOME_PRODUTO}. Nada muda sem a sua confirmação. Para ver o e-mail novo e confirmar ou recusar, entre com o e-mail atual em ${new URL("/clube/email", variavel("SITE_URL")).href}. Se você não conhece o e-mail novo, recuse.`,
     });
     // Anota uma por uma: se a lista for longa e o tempo acabar no meio, ninguém recebe o aviso de novo.
     if (saiu) await anotarAviso(contexto, id, novo);

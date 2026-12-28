@@ -145,6 +145,7 @@ export function Importacao() {
 function Totais({ resumo }: { resumo: Resumo }) {
   const totais = [
     ["Novas", resumo.novas],
+    ["Novas sem e-mail", resumo.semEmail],
     ["Com acesso criado", resumo.atualizadas],
     ["E-mail a confirmar", resumo.aConfirmar],
     ["Sem mudança", resumo.semMudanca],

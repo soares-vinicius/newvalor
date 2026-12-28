@@ -40,8 +40,8 @@
 }
 
 .botao[aria-pressed="true"] .desenho {
-  fill: var(--dourado);
-  stroke: var(--dourado);
+  fill: var(--ambar);
+  stroke: var(--ambar);
 }
 
 .falha {

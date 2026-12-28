@@ -20,7 +20,7 @@
   margin: 0;
   padding: 1rem;
   border: 1px solid var(--linha);
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
 }
 
 .origem dt {

@@ -78,7 +78,7 @@ test("o RH entra, autoriza pelo teclado, e o assistente lê o relatório", async
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": "2025-11-25",
     },
-    data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "vantae_buscar_ofertas", arguments: {} } },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "nexo_buscar_ofertas", arguments: {} } },
   });
   expect(resposta.status()).toBe(200);
   expect(await resposta.text()).toContain("15% no almoço");
@@ -86,7 +86,8 @@ test("o RH entra, autoriza pelo teclado, e o assistente lê o relatório", async
 
 test("o funcionário só pode liberar as promoções e pode recusar", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
-  await page.getByRole("link", { name: "Assistente de IA" }).click();
+  await page.getByRole("link", { name: "Perfil" }).click();
+  await page.getByRole("link", { name: "Ligar um assistente de IA" }).click();
   await expect(page.getByText(MCP)).toBeVisible();
   await semRolagemLateral(page);
   await page.goto(pedido);

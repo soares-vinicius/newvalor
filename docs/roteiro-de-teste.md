@@ -6,7 +6,7 @@
 
 ## Quem convidar
 
-Cinco pessoas que trabalham em empresas e nunca viram o Vantaê. Evite quem ajudou no projeto. Procure variar idade e costume com aplicativos.
+Cinco pessoas que trabalham em empresas e nunca viram a Nexo. Evite quem ajudou no projeto. Procure variar idade e costume com aplicativos.
 
 ## Antes de começar
 

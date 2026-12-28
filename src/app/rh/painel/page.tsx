@@ -5,6 +5,7 @@ import { Moldura } from "@/app/moldura";
 import { formatarCentavos, formatarMes } from "@/comum/formatar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
 import { buscarPainel, type Painel } from "@/relatorio/painel";
+import { calcularRetorno } from "@/relatorio/retorno";
 import estilos from "./painel.module.css";
 
 export const metadata: Metadata = { title: "Painel" };
@@ -23,7 +24,7 @@ export default async function PaginaDoPainel({ searchParams }: Props) {
   );
 }
 
-function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
+function Mes({ meses, mes, adesao, custo, linhas, total }: Painel & { mes: string }) {
   const maior = Math.max(...linhas.map(({ economia }) => economia), 1);
   return (
     <>
@@ -45,7 +46,10 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
             <section aria-labelledby="total" className="cartao">
               <h2 id="total">Economia total</h2>
               <p className={estilos.numero}>{formatarCentavos(total.economia)}</p>
-              <p className={estilos.nota}>As lojas informam os valores, que não são conferidos com a nota.</p>
+              <p className={estilos.nota}>
+                As lojas informam os valores, que não são conferidos com a nota. Brinde, frete grátis e outras vantagens sem valor em
+                reais contam como cupom usado, mas não somam aqui.
+              </p>
             </section>
             <section aria-labelledby="cupons" className="cartao">
               <h2 id="cupons">Cupons usados</h2>
@@ -55,6 +59,8 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
           </>
         )}
       </div>
+
+      {adesao && <Retorno elegiveis={adesao.elegiveis} painel={{ custo, linhas, total }} />}
 
       <section aria-labelledby="economia" className={`cartao ${estilos.economia}`}>
         <h2 id="economia">Economia dos funcionários</h2>
@@ -96,13 +102,43 @@ function Mes({ meses, mes, adesao, linhas, total }: Painel & { mes: string }) {
           </>
         )}
       </section>
-      <p>
+      <p className={estilos.botoes}>
         <a href={`/api/relatorio/${mes}`} download className="botao">
           Baixar relatório de {formatarMes(mes)}
         </a>
+        <Link href="/rh/divulgar" className="botao botao-secundario">
+          Divulgar o clube
+        </Link>
       </p>
       <p className={estilos.formato}>Arquivo CSV, que abre no Excel e no Google Planilhas.</p>
     </>
+  );
+}
+
+function Retorno({ elegiveis, painel }: { elegiveis: number; painel: Pick<Painel, "custo" | "linhas" | "total"> }) {
+  const retorno = calcularRetorno(painel);
+  return (
+    <section aria-labelledby="retorno" className={`cartao ${estilos.retorno}`}>
+      <h2 id="retorno">Retorno do clube</h2>
+      {retorno ? (
+        <>
+          <p className={estilos.frase}>
+            Para cada R$ 1,00 pago, a equipe economizou <strong>{formatarCentavos(retorno.porReal)}</strong>.
+          </p>
+          <p>
+            A empresa pagou {formatarCentavos(retorno.custo)} por {elegiveis.toLocaleString("pt-BR")} pessoas cadastradas, e a
+            equipe economizou {formatarCentavos(retorno.economia)}.
+          </p>
+          <p className={estilos.nota}>
+            É uma estimativa: quem informa a economia é a loja, e o valor não é conferido com a nota.
+          </p>
+        </>
+      ) : painel.custo ? (
+        <p>O retorno aparece quando pelo menos 10 pessoas usam cupons no mês.</p>
+      ) : (
+        <p>Falta o valor que a empresa paga. Peça à equipe do clube para informar; o retorno aparece no fechamento seguinte.</p>
+      )}
+    </section>
   );
 }
 

@@ -235,14 +235,14 @@ describe("consultas", () => {
     const { result } = JSON.parse((await resposta.text()).match(/\{.*\}/s)![0]) as {
       result: { tools: { name: string; annotations: object }[] };
     };
-    expect(result.tools.map(({ name }) => name).sort()).toEqual(["vantae_buscar_ofertas", "vantae_consultar_relatorio"]);
+    expect(result.tools.map(({ name }) => name).sort()).toEqual(["nexo_buscar_ofertas", "nexo_consultar_relatorio"]);
     for (const { annotations } of result.tools) expect(annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 
   it("o relatório é igual ao do painel e só da empresa de quem autorizou", async () => {
     await dono.query("UPDATE relatorio_mensal SET economia_centavos = 77700 WHERE empresa_id = $1", [BRISA.empresa]);
     const acesso = await acessoDe("rh@aurora.example", "rh");
-    const { structuredContent } = await usar(acesso, "vantae_consultar_relatorio", { mes: "2026-12" });
+    const { structuredContent } = await usar(acesso, "nexo_consultar_relatorio", { mes: "2026-12" });
     const painel = await buscarPainel(RH_AURORA as Extract<ContextoDeEmpresa, { papel: "rh" }>, "2026-12");
     expect(structuredContent).toEqual({
       mes: "2026-12",
@@ -250,14 +250,14 @@ describe("consultas", () => {
       grupos: [{ categoria: "mercado", pessoas: 12, cupons_usados: 20, economia_centavos: 50000 }],
       economia_total_centavos: painel.total.economia,
     });
-    const daBrisa = await usar(await acessoDe("rh@brisa.example", "rh"), "vantae_consultar_relatorio", { mes: "2026-12" });
+    const daBrisa = await usar(await acessoDe("rh@brisa.example", "rh"), "nexo_consultar_relatorio", { mes: "2026-12" });
     expect(daBrisa.structuredContent?.economia_total_centavos).toBe(77700);
   });
 
   it("não aceita empresa como parâmetro", async () => {
     const acesso = await acessoDe("rh@aurora.example", "rh");
     const resposta = await chamar(acesso, "tools/call", {
-      name: "vantae_consultar_relatorio",
+      name: "nexo_consultar_relatorio",
       arguments: { mes: "2026-12", empresa_id: BRISA.empresa },
     });
     const texto = await resposta.text();
@@ -266,30 +266,30 @@ describe("consultas", () => {
   });
 
   it("mês aberto ou inexistente diz qual é o último disponível", async () => {
-    const resultado = await usar(await acessoDe("rh@aurora.example", "rh"), "vantae_consultar_relatorio", { mes: "2027-01" });
+    const resultado = await usar(await acessoDe("rh@aurora.example", "rh"), "nexo_consultar_relatorio", { mes: "2027-01" });
     expect(resultado.isError).toBe(true);
     expect(resultado.content[0]!.text).toContain("2026-12");
   });
 
   it("funcionário busca promoções, mas recebe 403 no relatório", async () => {
     const acesso = await acessoDe("pessoa@aurora.example", "colaborador");
-    const { structuredContent } = await usar(acesso, "vantae_buscar_ofertas", { categoria: "mercado" });
+    const { structuredContent } = await usar(acesso, "nexo_buscar_ofertas", { categoria: "mercado" });
     expect(structuredContent).toMatchObject({ total: 1, tem_mais: false, ofertas: [{ marca: "Mercado Exemplo", desconto_percentual: 10 }] });
-    const recusa = await chamar(acesso, "tools/call", { name: "vantae_consultar_relatorio", arguments: { mes: "2026-12" } });
+    const recusa = await chamar(acesso, "tools/call", { name: "nexo_consultar_relatorio", arguments: { mes: "2026-12" } });
     expect(recusa.status).toBe(403);
     expect(recusa.headers.get("www-authenticate")).toContain("insufficient_scope");
   });
 
   it("filtro sem resultado sugere tirar um filtro", async () => {
-    const { structuredContent } = await usar(await acessoDe("rh@aurora.example", "rh"), "vantae_buscar_ofertas", { categoria: "moda" });
+    const { structuredContent } = await usar(await acessoDe("rh@aurora.example", "rh"), "nexo_buscar_ofertas", { categoria: "moda" });
     expect(structuredContent).toMatchObject({ ofertas: [], total: 0, sugestao: expect.stringContaining("Tente tirar") });
   });
 
   it("nenhuma resposta traz e-mail, id de pessoa ou código de cupom", async () => {
     const acesso = await acessoDe("rh@aurora.example", "rh");
     const respostas = JSON.stringify([
-      await usar(acesso, "vantae_buscar_ofertas"),
-      await usar(acesso, "vantae_consultar_relatorio", { mes: "2026-12" }),
+      await usar(acesso, "nexo_buscar_ofertas"),
+      await usar(acesso, "nexo_consultar_relatorio", { mes: "2026-12" }),
     ]);
     expect(respostas).not.toMatch(/@|TESTEAurora|TESTEBrisa/);
     for (const id of [...Object.values(AURORA), ...Object.values(BRISA)]) expect(respostas).not.toContain(id);
@@ -297,7 +297,7 @@ describe("consultas", () => {
 
   it("desligamento, suspensão da empresa e perda do aceite cortam o acesso na hora", async () => {
     const acesso = await acessoDe("pessoa@aurora.example", "colaborador");
-    await usar(acesso, "vantae_buscar_ofertas");
+    await usar(acesso, "nexo_buscar_ofertas");
     await dono.query("UPDATE colaborador SET situacao = 'convidado', termos_aceitos_em = NULL, termos_versao = NULL WHERE id = $1", [AURORA.colaborador]);
     expect((await chamar(acesso, "tools/list")).status).toBe(401);
     await dono.query("UPDATE colaborador SET situacao = 'desligado' WHERE id = $1", [AURORA.colaborador]);
@@ -307,7 +307,7 @@ describe("consultas", () => {
     expect((await chamar(doRh, "tools/list")).status).toBe(401);
   });
 
-  it("sair do Vantaê corta também o acesso do assistente, só o daquela pessoa", async () => {
+  it("sair da Nexo corta também o acesso do assistente, só o daquela pessoa", async () => {
     const acesso = await acessoDe("rh@aurora.example", "rh");
     const deOutra = await acessoDe("rh@brisa.example", "rh");
     expect((await chamar(acesso, "tools/list")).status).toBe(200);
@@ -318,10 +318,10 @@ describe("consultas", () => {
 
   it("caractere nulo e falha do banco não mostram mensagem interna", async () => {
     const acesso = await acessoDe("rh@aurora.example", "rh");
-    expect((await usar(acesso, "vantae_buscar_ofertas", { cidade: "\0" })).isError).toBeFalsy();
+    expect((await usar(acesso, "nexo_buscar_ofertas", { cidade: "\0" })).isError).toBeFalsy();
     await dono.query("ALTER TABLE oferta RENAME TO oferta_fora");
     try {
-      const { isError, content } = await usar(acesso, "vantae_buscar_ofertas");
+      const { isError, content } = await usar(acesso, "nexo_buscar_ofertas");
       expect(isError).toBe(true);
       expect(content[0]!.text).toBe("Não foi possível consultar agora. Tente de novo.");
     } finally {
@@ -331,8 +331,8 @@ describe("consultas", () => {
 
   it("cada consulta fica no registro de auditoria", async () => {
     const acesso = await acessoDe("rh@aurora.example", "rh");
-    await usar(acesso, "vantae_buscar_ofertas");
-    await usar(acesso, "vantae_consultar_relatorio", { mes: "2026-12" });
+    await usar(acesso, "nexo_buscar_ofertas");
+    await usar(acesso, "nexo_consultar_relatorio", { mes: "2026-12" });
     const { rows } = await dono.query("SELECT empresa_id, ator, acao FROM registro_auditoria WHERE acao LIKE 'assistente.%' ORDER BY id");
     expect(rows).toEqual([
       { empresa_id: AURORA.empresa, ator: `rh:${AURORA.rh}`, acao: "assistente.promocoes" },

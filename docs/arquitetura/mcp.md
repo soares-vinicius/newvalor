@@ -1,17 +1,17 @@
 # Servidor MCP
 
-O MCP (Model Context Protocol) é o padrão que liga assistentes de IA a sistemas. No Vantaê, ele deixa o RH perguntar pela economia da empresa e o colaborador procurar ofertas conversando. No MVP, o servidor só lê.
+O MCP (Model Context Protocol) é o padrão que liga assistentes de IA a sistemas. Na Nexo, ele deixa o RH perguntar pela economia da empresa e o colaborador procurar ofertas conversando. No MVP, o servidor só lê.
 
 ## Ferramentas
 
 | Ferramenta | Quem usa | Escopo | Entrada | Saída |
 |---|---|---|---|---|
-| `vantae_buscar_ofertas` | Colaborador e RH | `ofertas:ler` | `categoria?`, `cidade?`, `limite` (1 a 50, padrão 20), `deslocamento` | `ofertas[]`, `total`, `tem_mais`, `proximo_deslocamento?`, `sugestao?` |
-| `vantae_consultar_relatorio` | RH | `relatorios:ler` | `mes` (`AAAA-MM`, mês já fechado) | `mes`, `adesao`, `grupos[]`, `economia_total_centavos` |
+| `nexo_buscar_ofertas` | Colaborador e RH | `ofertas:ler` | `categoria?`, `cidade?`, `limite` (1 a 50, padrão 20), `deslocamento` | `ofertas[]`, `total`, `tem_mais`, `proximo_deslocamento?`, `sugestao?` |
+| `nexo_consultar_relatorio` | RH | `relatorios:ler` | `mes` (`AAAA-MM`, mês já fechado) | `mes`, `adesao`, `grupos[]`, `economia_total_centavos` |
 
 As duas têm `readOnlyHint: true`, `destructiveHint: false` e `idempotentHint: true`. Essas marcas só orientam o assistente; quem garante a regra é o servidor.
 
-Exemplo de saída de `vantae_consultar_relatorio`, com números fictícios:
+Exemplo de saída de `nexo_consultar_relatorio`, com números fictícios:
 
 ```json
 {
@@ -56,7 +56,7 @@ sequenceDiagram
   O->>R: Código por e-mail e consentimento
   R-->>O: Autoriza
   O-->>A: Token válido só para este servidor
-  A->>M: vantae_consultar_relatorio(2026-11)
+  A->>M: nexo_consultar_relatorio(2026-11)
   M->>M: Confere token, escopo e papel
   M->>B: Lê com o contexto da empresa do token
   B-->>M: Só grupos com 10 pessoas ou mais
@@ -80,7 +80,7 @@ sequenceDiagram
 ## Critérios de aceite
 
 1. Sem token, a chamada recebe 401 com o endereço de autorização.
-2. Token de colaborador em `vantae_consultar_relatorio` recebe 403.
+2. Token de colaborador em `nexo_consultar_relatorio` recebe 403.
 3. RH da empresa A nunca recebe número da empresa B, mesmo pedindo pelo nome.
 4. Nenhuma resposta contém e-mail, CPF ou código de cupom.
 5. O número do assistente é igual ao do painel do RH no mesmo mês.

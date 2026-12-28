@@ -6,31 +6,62 @@ import { Moldura } from "@/app/moldura";
 import { QrCode } from "@/app/qr-code";
 import { formatarCentavos, formatarData, formatarDataEHora } from "@/comum/formatar";
 import { listarCupons, listarUsos, separarCodigo } from "@/cupons/cupons";
+import { listarAAvaliar, listarARepor } from "@/cupons/avaliar";
 import { variavel } from "@/config/ambiente";
+import { BotaoDeCupom } from "../[id]/gerar";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { CopiarCodigo } from "./copiar";
+import { Funcionou } from "./funcionou";
 import estilos from "./cupons.module.css";
 
-export const metadata: Metadata = { title: "Meus cupons" };
+export const metadata: Metadata = { title: "Carteira" };
 
 export default async function PaginaDeCupons() {
   const contexto = await exigirPapel("colaborador");
-  const [cupons, { usos, total }] = await Promise.all([listarCupons(contexto), listarUsos(contexto)]);
+  const [cupons, { usos, total }, aAvaliar, aRepor] = await Promise.all([
+    listarCupons(contexto),
+    listarUsos(contexto),
+    listarAAvaliar(contexto),
+    listarARepor(contexto),
+  ]);
+  const vencidos = aAvaliar.filter(({ vencido, conferida }) => vencido && !conferida);
   return (
     <Moldura papel="colaborador" atual="cupons">
-      <h1>Meus cupons</h1>
+      <h1>Carteira</h1>
       <p>{cupons.length === 0 ? "Você não tem cupom para usar agora." : "Mostre o código a quem atende no caixa."}</p>
+      {aRepor.length > 0 && (
+        <section aria-labelledby="repor">
+          <h2 id="repor" className={estilos.secao}>
+            Outro cupom para você
+          </h2>
+          <ul className={estilos.cupons}>
+            {aRepor.map(({ ofertaId, titulo, marca }) => (
+              <li key={ofertaId}>
+                <h3>{titulo}</h3>
+                <p>A loja recusou seu cupom. Já conferimos com {marca}, e você pode pegar outro.</p>
+                <BotaoDeCupom ofertaId={ofertaId} forma="cupom" rotulo="Pegar outro cupom" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <ul className={estilos.cupons}>
-        {cupons.map(({ id, forma, codigo, expiraEm, titulo, marca, desconto, lojas }) => (
+        {cupons.map(({ id, forma, codigo, expiraEm, titulo, marca, lojas, suspensa, ...vantagem }) => (
           <li key={id}>
             <div className={estilos.promocao}>
               <SeloDaMarca marca={marca} />
               <div>
                 <h2>{titulo}</h2>
                 <p>
-                  {marca}, {desconto}% de desconto
+                  {marca}, {descreverVantagem(vantagem)}
                 </p>
               </div>
             </div>
+            {suspensa && (
+              <p className={estilos.alerta}>
+                Lojas recusaram cupons desta promoção, e estamos conferindo. Ligue antes de ir ou espere uns dias.
+              </p>
+            )}
             {forma === "cupom" ? (
               <>
                 <p className={estilos.codigo}>{separarCodigo(codigo)}</p>
@@ -54,9 +85,31 @@ export default async function PaginaDeCupons() {
                 ))}
               </ul>
             </details>
+            {aAvaliar
+              .filter((cupom) => cupom.id === id)
+              .map((cupom) => (
+                <Funcionou key={id} cupom={cupom} />
+              ))}
           </li>
         ))}
       </ul>
+      {vencidos.length > 0 && (
+        <section aria-labelledby="vencidos">
+          <h2 id="vencidos" className={estilos.secao}>
+            Venceram nos últimos 7 dias
+          </h2>
+          <p>Se a loja recusou, avise. Conferimos com ela, e a promoção que falha sai do ar.</p>
+          <ul className={estilos.cupons}>
+            {vencidos.map((cupom) => (
+              <li key={cupom.id}>
+                <h3>{cupom.titulo}</h3>
+                <p>{cupom.marca}</p>
+                <Funcionou cupom={cupom} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className={estilos.economia} aria-labelledby="economia">
         <div className={estilos.resumo}>
           <h2 id="economia">Quanto você economizou</h2>
@@ -64,7 +117,7 @@ export default async function PaginaDeCupons() {
           <p>
             {usos.length === 0
               ? "O valor aparece aqui depois que você usar um cupom."
-              : "Soma dos cupons usados, com os valores que as lojas informaram."}
+              : "Soma dos descontos em reais e em porcentagem, com os valores que as lojas informaram. Brindes e outras vantagens não entram na soma."}
           </p>
         </div>
         {usos.length > 0 && (
@@ -78,7 +131,9 @@ export default async function PaginaDeCupons() {
                     {loja}, em {formatarData(usadoEm)}
                   </p>
                 </div>
-                <p className={estilos.valor}>{formatarCentavos(economia)}</p>
+                <p className={economia === null ? estilos.nota : estilos.valor}>
+                  {economia === null ? "Sem valor em reais" : formatarCentavos(economia)}
+                </p>
               </li>
             ))}
           </ul>

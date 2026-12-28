@@ -10,5 +10,5 @@ export async function aceitar(formulario: FormData): Promise<void> {
   if (!contexto) redirect("/entrar");
   if (contexto.papel !== "colaborador") redirect("/clube");
   const aceitou = await aceitarTermos(contexto, String(formulario.get("versao") ?? ""));
-  redirect(aceitou ? "/clube" : "/termos?mudou=1");
+  redirect(aceitou ? "/inicio" : "/termos?mudou=1");
 }

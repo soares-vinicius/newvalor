@@ -8,7 +8,7 @@ export const enviarConvite = ({ marca, email }: { marca: string; email: string }
   tentarEnviar({
     para: email,
     assunto: `Convite para Parceiro: ${NOME_PRODUTO}`,
-    texto: `A marca ${marca} agora é parceira do ${NOME_PRODUTO}, e você foi indicado para cuidar dela. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
+    texto: `A marca ${marca} agora é parceira da ${NOME_PRODUTO}, e você foi indicado para cuidar dela. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
   });
 
 /** Devolve false se a marca não existe, está inativa ou se o e-mail não saiu. */

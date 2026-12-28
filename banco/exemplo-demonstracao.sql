@@ -53,13 +53,13 @@ SELECT empresa_id, id, email, convert_to(email, 'UTF8') FROM u WHERE papel = 'co
 
 -- Uma promoção com tudo preenchido, aberta também para quem não entrou.
 UPDATE oferta
-   SET descricao = E'Vale para o prato principal, de segunda a sexta, das 11h às 15h.\nNão inclui bebidas nem sobremesa.',
+   SET descricao = E'Vale para o prato principal, de segunda a sexta, das 11h às 15h.',
        etiquetas = '{almoço,massas,família}', publica = true,
        descricao_busca = '15% de desconto no almoço da Cantina Exemplo, de segunda a sexta, para quem é do clube.'
  WHERE titulo = '15% no almoço';
 
 -- Uma marca que usa o próprio código, em vez do cupom do clube.
-UPDATE oferta SET forma = 'codigo', codigo_promocional = 'VANTAE15', etiquetas = '{roupas,coleção nova}'
+UPDATE oferta SET forma = 'codigo', codigo_promocional = 'NEXO15', etiquetas = '{roupas,coleção nova}'
  WHERE titulo = '15% na coleção nova';
 
 -- Daqui em diante, dados para testar cada filtro, etiqueta e situação. O que cada conta mostra está em docs/contas-de-teste.md.
@@ -121,7 +121,8 @@ WITH novas (marca, titulo, categoria, desconto, ha_dias, por_dias, por_pessoa, e
          ('Livraria Exemplo',   '20% em livros didáticos',         'educacao',    20, 10, 50, 3, '{livros,volta às aulas,família}', ''),
          ('Livraria Exemplo',   '70% no curso de escrita on-line', 'educacao',    70, 11, 25, 1, '{curso,livros}', 'Use o código da loja para liberar o curso.'),
          ('Parque Exemplo',     '45% no passaporte de um dia',     'lazer',       45, 13, 80, 2, '{passeio,família,férias}', 'Para adultos e crianças, de quarta a domingo.'),
-         ('Hotel Modelo',       '28% na segunda diária',           'lazer',       28, 14, 100, 1, '{viagem,férias}', 'Com reserva feita direto no hotel.'),
+         ('Hotel Modelo',       '28% na segunda diária',           'viagens',     28, 14, 100, 1, '{viagem,férias}', 'Com reserva feita direto no hotel.'),
+         ('Hotel Modelo',       '17% na estadia de sete noites',   'viagens',     17, 24, 70, 1, '{viagem,férias}', 'Com café da manhã incluído.'),
          ('Calçados Exemplo',   '33% no segundo par',              'moda',        33, 16, 35, 2, '{tênis,calçados}', ''),
          ('Oficina Exemplo',    '15% na revisão do carro',         'servicos',    15, 17, 55, 1, '{carro,revisão}', 'Mão de obra. Peças são cobradas à parte.'),
          ('Lavanderia Modelo',  '24% na lavagem de edredom',       'servicos',    24, 19, 28, 2, '{casa,limpeza}', ''),
@@ -136,12 +137,27 @@ SELECT m.id, n.titulo, n.categoria, n.desconto, now() - n.ha_dias * interval '1 
        CASE WHEN n.titulo LIKE '%on-line' THEN 'ESCRITA70' END
   FROM novas n JOIN marca m ON m.nome = n.marca;
 
--- As que NÃO aparecem para o funcionário. O título diz o motivo.
+-- Uma de cada tipo sem porcentagem.
+WITH novas (marca, titulo, categoria, tipo, centavos, leve, pague, beneficio, ha_dias, descricao) AS (
+  VALUES ('Casa Modelo',      'Luminárias com desconto',      'casa',        'valor',        5000, NULL, NULL, NULL, 26, 'Vale para uma luminária por cupom.'),
+         ('Burger Exemplo',   'Milk-shake em dobro',          'alimentacao', 'leve_pague',   NULL, 2,    1,    NULL, 27, 'Os dois milk-shakes são do mesmo tamanho.'),
+         ('Livraria Exemplo', 'Presente na compra de um livro', 'educacao',  'brinde',       NULL, NULL, NULL, '1 caderno de bolso', 28, 'Um presente por compra, enquanto durar o estoque.'),
+         ('Farmácia Modelo',  'Entrega por nossa conta',      'saude',       'frete_gratis', NULL, NULL, NULL, NULL, 29, 'Para pedidos feitos na loja e entregues em Santos.'),
+         ('Academia Exemplo', 'Comece com um professor',      'saude',       'servico',      NULL, NULL, NULL, 'avaliação física sem custo', 30, 'Com hora marcada, só para quem é do clube.')
+)
+INSERT INTO oferta (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, inicio, publicada_em,
+                    fim, limite_total, limite_por_pessoa, situacao, descricao)
+SELECT m.id, n.titulo, n.categoria, n.tipo::tipo_de_oferta, NULL, n.centavos::int, n.leve::int, n.pague::int, n.beneficio,
+       now() - n.ha_dias * interval '1 day', now() - n.ha_dias * interval '1 day', now() + interval '60 days', 300, 2, 'publicada', n.descricao
+  FROM novas n JOIN marca m ON m.nome = n.marca;
+
+-- As que NÃO aparecem para o funcionário. O título diz o motivo, menos na de utilidades, que volta ao ar quando a equipe confere.
 WITH novas (marca, titulo, categoria, desconto, comeca, termina, situacao, motivo) AS (
   VALUES ('Mercado Exemplo',    '14% em carnes (só começa daqui a 10 dias)', 'mercado', 14,  10, 40, 'publicada', NULL),
          ('Mercado Exemplo',    '16% em refrigerantes (venceu ontem)',             'mercado', 16, -30, -1, 'publicada', NULL),
          ('Mercado Exemplo',    '40% em congelados (esgotada)',              'mercado', 40, -10, 30, 'publicada', NULL),
          ('Mercado Exemplo',    '12% em padaria e frios',                    'mercado', 12,   0, 30, 'em_analise', NULL),
+         ('Casa Modelo',        '19% em utilidades', 'casa', 19, -20, 30, 'publicada', NULL),
          ('Moda Exemplo',       '20% em jaquetas (pausada)',                 'moda',    20, -12, 30, 'pausada', NULL),
          ('Moda Exemplo',       '10% em acessórios (encerrada)',             'moda',    10, -50, 20, 'encerrada', NULL),
          ('Moda Exemplo',       '80% em toda a loja (devolvida)',            'moda',    80,   0, 30, 'devolvida', 'Diga quais peças entram no desconto.'),
@@ -156,7 +172,7 @@ SELECT m.id, n.titulo, n.categoria, n.desconto, now() + n.comeca * interval '1 d
 -- Mudança pedida em uma promoção que está no ar, para a fila da equipe.
 INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, etiquetas,
                     forma, codigo_promocional, edicao_de)
-SELECT marca_id, '18% na coleção nova', categoria, 18, inicio, fim, limite_total, limite_por_pessoa, etiquetas, forma, 'VANTAE18', id
+SELECT marca_id, '18% na coleção nova', categoria, 18, inicio, fim, limite_total, limite_por_pessoa, etiquetas, forma, 'NEXO18', id
   FROM oferta WHERE titulo = '15% na coleção nova';
 
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id)
@@ -170,7 +186,7 @@ SELECT v.email, 'parceiro', m.id
 
 -- Terceira empresa, com 60 pessoas: a lista do RH passa de uma página e tem todas as situações.
 WITH e AS (
-  INSERT INTO empresa (nome, cnpj) VALUES ('Empresa Cedro', 'EXEMPLO0003099') RETURNING id
+  INSERT INTO empresa (nome, cnpj, preco_centavos) VALUES ('Empresa Cedro', 'EXEMPLO0003099', 400) RETURNING id
 ), u AS (
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT v.nome || '@cedro.example', v.papel::papel_usuario, e.id
@@ -186,12 +202,16 @@ UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = now(),
        termos_versao = (SELECT termos_versao FROM colaborador WHERE email = 'ana@aurora.example')
  WHERE email IN ('bruno@aurora.example', 'fabio@boreal.example', 'helena@cedro.example', 'igor@cedro.example', 'julia@cedro.example');
 UPDATE colaborador SET situacao = 'desligado' WHERE email = 'kaio@cedro.example';
+-- Duas pessoas da Cedro sem e-mail, à espera do convite, que já está ligado nas três empresas.
+UPDATE colaborador SET usuario_id = NULL, email = NULL WHERE email IN ('pessoa55@cedro.example', 'pessoa56@cedro.example');
+DELETE FROM usuario WHERE email IN ('pessoa55@cedro.example', 'pessoa56@cedro.example');
+INSERT INTO divulgacao (empresa_id, convite) SELECT id, substr(replace(gen_random_uuid()::text, '-', ''), 1, 20) FROM empresa;
 INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo)
 SELECT id, empresa_id, 'julia.nova@cedro.example' FROM colaborador WHERE email = 'julia@cedro.example';
 
 -- Cedro: no último mês a adesão aparece; no anterior, os grupos têm menos de 10 pessoas e o painel esconde os números.
-INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
-SELECT e.id, f.mes, 60, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 24 END
+INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, custo_centavos, ativos)
+SELECT e.id, f.mes, 60, 24000, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 24 END
   FROM empresa e, mes_fechado f WHERE e.nome = 'Empresa Cedro';
 INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
 SELECT id, (SELECT max(mes) FROM mes_fechado), 'demais', 14, 21, 38750 FROM empresa WHERE nome = 'Empresa Cedro';
@@ -210,7 +230,30 @@ SELECT c.empresa_id, c.id, o.id, upper(substr(replace(gen_random_uuid()::text, '
          AS v (titulo, situacao, ha_dias, economia)
   JOIN oferta o ON o.titulo = v.titulo
  WHERE c.email = 'bruno@aurora.example';
+
+-- Duas pessoas tiveram o cupom recusado, e a promoção saiu do ar até a equipe conferir. Depois disso, Bruno pode pegar outro.
+WITH recusado AS (
+  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, gerado_em, expira_em)
+  SELECT c.empresa_id, c.id, o.id, upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)), o.desconto_percent,
+         now() - interval '2 days', now() - interval '1 day'
+    FROM colaborador c, oferta o
+   WHERE c.email IN ('bruno@aurora.example', 'fabio@boreal.example') AND o.titulo LIKE '19% em utilidades%'
+  RETURNING id, empresa_id, colaborador_id, oferta_id
+)
+INSERT INTO aviso_do_cupom (cupom_id, empresa_id, colaborador_id, oferta_id, funcionou, loja_id, avisado_em)
+SELECT r.id, r.empresa_id, r.colaborador_id, r.oferta_id, false, ol.loja_id, now() - interval '1 day'
+  FROM recusado r JOIN oferta_loja ol USING (oferta_id);
+UPDATE oferta SET suspensa_em = now() - interval '1 day' WHERE titulo LIKE '19% em utilidades%';
+
 UPDATE oferta o SET emitidos = n.total FROM (SELECT oferta_id, count(*) AS total FROM cupom GROUP BY 1) n WHERE n.oferta_id = o.id;
+
+-- O que não entra no desconto, e quando a equipe conferiu com a loja. As outras ainda não têm o selo ou o ganharam com o uso do Bruno.
+UPDATE oferta o SET nao_vale_para = v.nao_vale, conferida_em = now() - v.ha_dias * interval '1 day'
+  FROM (VALUES ('15% no almoço', 'Bebidas, sobremesas e feriados.', 1), ('35% no combo da casa', 'Combos infantis e entrega em casa.', 2),
+               ('45% no passaporte de um dia', 'Feriados e estacionamento.', 5), ('30% em óculos de grau', 'Lentes de contato e consulta.', 3),
+               ('22% em eletroportáteis', 'Celulares e produtos já em oferta.', 6), ('28% na segunda diária', 'Natal, Ano-Novo e Carnaval.', NULL))
+       AS v (titulo, nao_vale, ha_dias)
+ WHERE o.titulo = v.titulo;
 
 -- Favoritos do Bruno. A Burger Exemplo publicou duas promoções depois que ele ligou o aviso.
 INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id, avisar_desde)
@@ -219,3 +262,11 @@ SELECT c.id, c.empresa_id, m.id, CASE m.nome WHEN 'Burger Exemplo' THEN now() - 
 INSERT INTO favorito_oferta (colaborador_id, empresa_id, oferta_id)
 SELECT c.id, c.empresa_id, o.id FROM colaborador c, oferta o
  WHERE c.email = 'bruno@aurora.example' AND o.titulo IN ('45% no passaporte de um dia', '30% em óculos de grau');
+
+-- Lojas pedidas em "Quero esta loja aqui". A última já está no clube, então a equipe não a vê na lista.
+INSERT INTO pedido_de_loja (colaborador_id, empresa_id, nome, cidade)
+SELECT c.id, c.empresa_id, v.nome, v.cidade
+  FROM (VALUES ('bruno@aurora.example', 'Sorveteria Imaginária', 'São Paulo'), ('fabio@boreal.example', 'sorveteria imaginaria', 'São Paulo'),
+               ('helena@cedro.example', 'Sorveteria Imaginária', 'Sao Paulo'), ('igor@cedro.example', 'Papelaria Inventada', 'Campinas'),
+               ('bruno@aurora.example', 'Papelaria Inventada', 'Campinas'), ('bruno@aurora.example', 'Pet Exemplo', 'Campinas'))
+         AS v (email, nome, cidade) JOIN colaborador c ON c.email = v.email;

@@ -39,3 +39,13 @@
   overflow: hidden;
   background: var(--fundo);
 }
+
+.atalhos {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atalhos li {
+  padding: 0.625rem 0;
+}

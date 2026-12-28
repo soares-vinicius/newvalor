@@ -9,7 +9,9 @@ import { Moldura } from "@/app/moldura";
 import { formatarData } from "@/comum/formatar";
 import { buscarLojaFavorita } from "@/favoritos/favoritos";
 import { buscarCondicoes, buscarOfertas, type LojaDaOferta } from "@/ofertas/buscar";
-import { CartaoDaOferta, EtiquetaDaSituacao } from "../cartao";
+import { exemploDePreco } from "@/ofertas/exemplo";
+import { descreverVantagem } from "@/ofertas/vantagem";
+import { CartaoDaOferta, EtiquetaDaSituacao, SeloDeConferida } from "../cartao";
 import { AvisarDaLoja, Favoritar } from "../favoritar";
 import cartao from "../cartao.module.css";
 import { BotaoDeCupom } from "./gerar";
@@ -31,6 +33,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
   // Uma a mais, porque a própria promoção pode vir na lista.
   const { ofertas } = await buscarOfertas(contexto, { categoria: oferta.categoria }, { limite: PARECIDAS + 1 });
   const parecidas = ofertas.filter(({ id }) => id !== oferta.id).slice(0, PARECIDAS);
+  const exemplo = exemploDePreco(oferta);
   const doCodigo = oferta.forma === "codigo";
   const visiveis = oferta.lojas.slice(0, LOJAS_VISIVEIS);
   const outras = oferta.lojas.slice(LOJAS_VISIVEIS);
@@ -40,6 +43,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         <div className={estilos.titulo}>
           <h1>{oferta.titulo}</h1>
           <p>{oferta.marca}</p>
+          {oferta.conferidaEm && <SeloDeConferida em={oferta.conferidaEm} />}
         </div>
         <div className={estilos.foto}>
           <Foto
@@ -53,9 +57,11 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
           <EtiquetaDaSituacao situacao={oferta.situacao} />
         </div>
         <dl className={`cartao ${estilos.regras}`}>
-          <div>
-            <Rotulo icone="promocoes">Desconto</Rotulo>
-            <dd className={estilos.desconto}>{oferta.desconto}%</dd>
+          <div className={oferta.desconto ? undefined : estilos.larga}>
+            <Rotulo icone="promocoes">{oferta.desconto ? "Desconto" : "Vantagem"}</Rotulo>
+            <dd className={oferta.beneficio ? estilos.beneficio : estilos.desconto}>
+              {oferta.desconto ? `${oferta.desconto}%` : descreverVantagem(oferta)}
+            </dd>
           </div>
           <div>
             <Rotulo icone="validade">Vale até</Rotulo>
@@ -80,6 +86,18 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         </dl>
         <section aria-labelledby="cupom" className={estilos.cupom}>
           <h2 id="cupom">{doCodigo ? (aberto ? "Seu código está pronto" : "Código promocional") : aberto ? "Seu cupom está pronto" : "Cupom"}</h2>
+          <div className={estilos.antes}>
+            {oferta.naoValePara && (
+              <p className={estilos.naoVale}>
+                <strong>Não vale para:</strong> {oferta.naoValePara}
+              </p>
+            )}
+            {exemplo && (
+              <p>
+                <strong>Exemplo:</strong> {exemplo}
+              </p>
+            )}
+          </div>
           {contexto.papel === "rh" && <p>{doCodigo ? "Só os funcionários pegam o código." : "Só os funcionários geram cupons."}</p>}
           {oferta.situacao === "usada" && <p>Você já usou esta promoção o máximo de vezes.</p>}
           {pessoa &&

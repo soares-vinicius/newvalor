@@ -83,12 +83,20 @@ async function enviarCodigo(email: string, codigo: string): Promise<void> {
     if (!rows[0] || !(await buscarContexto(conexoesDaEntrada(), rows[0].id))) return;
     await enviarEmail({
       para: email,
-      assunto: `Seu código do ${NOME_PRODUTO}: ${codigo}`,
+      assunto: `Seu código da ${NOME_PRODUTO}: ${codigo}`,
       texto: `Use o código ${codigo} para entrar. Ele vale por ${MINUTOS_DO_CODIGO} minutos e só uma vez. Se não foi você, ignore este e-mail.`,
     });
   } catch (erro) {
     console.error("Falha ao enviar o código de entrada:", erro instanceof Error ? erro.name : "erro");
   }
+}
+
+/** Abre a sessão de quem já provou quem é por outro caminho. Devolve os cookies. */
+export async function abrirSessao(email: string, cabecalhos: Headers): Promise<string[]> {
+  const { api } = obterAutenticacao();
+  const otp = await api.createVerificationOTP({ body: { email, type: "sign-in" } });
+  const { headers } = await api.signInEmailOTP({ body: { email, otp }, headers: cabecalhos, returnHeaders: true });
+  return headers.getSetCookie();
 }
 
 let conexoes: pg.Pool | undefined;

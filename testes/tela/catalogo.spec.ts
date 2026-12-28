@@ -3,7 +3,8 @@ import { entrar, semRolagemLateral } from "./apoio";
 
 test("a pessoa filtra pelo teclado, e a busca vazia sugere outro caminho", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
-  await expect(page.getByRole("heading", { name: "Promoções" })).toBeVisible();
+  await page.goto("/clube");
+  await expect(page.getByRole("heading", { name: "Explorar" })).toBeVisible();
   const daCantina = page.getByRole("listitem").filter({ hasText: "15% no almoço" });
   const doMercado = page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" });
   await expect(daCantina).toContainText("Cantina Exemplo");
@@ -35,6 +36,7 @@ test("a pessoa filtra pelo teclado, e a busca vazia sugere outro caminho", async
 
 test("busca pelo nome, escolhe a loja e muda a ordem, e os filtros se somam", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   const daCantina = page.getByRole("listitem").filter({ hasText: "15% no almoço" });
   const doMercado = page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" });
   await page.getByLabel("Buscar").fill("almoco");
@@ -77,6 +79,7 @@ test("o RH vê as mesmas promoções e o aviso de que não gera cupom", async ({
 
 test("endereço com parâmetros estranhos não quebra a página", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   const resposta = await page.goto("/clube?categoria=x&cidade=Lugar%20Nenhum&cidade=Outro&pagina=-3");
   expect(resposta?.status()).toBe(200);
   const daCantina = page.getByRole("listitem").filter({ hasText: "15% no almoço" });

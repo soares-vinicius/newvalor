@@ -18,6 +18,13 @@ const SITUACOES: Record<OfertaDoParceiro["situacao"], string> = {
   encerrada: "Encerrada",
 };
 
+const estaSuspensa = ({ suspensa, vencida, situacao }: OfertaDoParceiro) => suspensa && !vencida && situacao !== "encerrada";
+
+function situacaoNaTela(oferta: OfertaDoParceiro): string {
+  if (oferta.vencida && oferta.situacao !== "devolvida") return "Vencida";
+  return estaSuspensa(oferta) ? "Fora do ar para conferência" : SITUACOES[oferta.situacao];
+}
+
 export default async function PaginaDePromocoes() {
   const ofertas = await listarOfertas(await exigirPapel("parceiro"));
   return (
@@ -34,10 +41,16 @@ export default async function PaginaDePromocoes() {
           <li key={oferta.id} className="cartao">
             <h2>{oferta.titulo}</h2>
             <p>
-              <span className={oferta.situacao === "publicada" && !oferta.vencida ? "etiqueta etiqueta-ativa" : "etiqueta"}>
-                {oferta.vencida && oferta.situacao !== "devolvida" ? "Vencida" : SITUACOES[oferta.situacao]}
+              <span className={situacaoNaTela(oferta) === SITUACOES.publicada ? "etiqueta etiqueta-ativa" : "etiqueta"}>
+                {situacaoNaTela(oferta)}
               </span>
             </p>
+            {estaSuspensa(oferta) && (
+              <p>
+                Pessoas avisaram que lojas recusaram o cupom. Nossa equipe vai conferir com você e colocar a promoção de volta.
+                Confira se os atendentes conhecem a regra.
+              </p>
+            )}
             {oferta.edicao && (
               <p>
                 <strong>
@@ -75,7 +88,7 @@ function Acoes({ oferta }: { oferta: OfertaDoParceiro }) {
         <BotaoDaPromocao ofertaId={id} titulo={titulo} acao={situacao === "pausada" ? "retomar" : "pausar"} />
       )}
       {edicao && <BotaoDaPromocao ofertaId={id} titulo={titulo} acao="descartar" />}
-      {publica && situacao === "publicada" && !vencida && (
+      {publica && situacao === "publicada" && !vencida && !oferta.suspensa && (
         <Link href={enderecoPublico(oferta)} className={`link ${estilos.editar}`} aria-label={`Ver página pública: ${titulo}`}>
           Ver página pública
         </Link>

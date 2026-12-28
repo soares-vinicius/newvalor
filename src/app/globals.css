@@ -1,19 +1,23 @@
 :root {
-  --fundo: #f5f7fb;
+  --fundo: #f4f6f8;
   --superficie: #ffffff;
-  --texto: #16202f;
+  --texto: #1e293b;
   --texto-suave: #4a5568;
-  /* Cores da marca. O dourado tem pouco contraste no fundo claro: só em detalhe, ou em texto sobre o azul. */
-  --destaque: #0b1f3f;
-  --dourado: #c9a227;
-  /* Azul de ação: botões, links em destaque e o fim do degradê. */
-  --azul: #1b3f8b;
-  --degrade: linear-gradient(120deg, var(--destaque) 35%, var(--azul));
-  /* Só para vantagem: desconto, economia e situação ativa. */
-  --verde: #08734a;
+  /* Azul institucional: cabeçalhos, menu e cartões escuros. */
+  --destaque: #0f2942;
+  /* Verde da marca: botões, selos e situação ativa. Some no fundo claro: use como fundo, com texto azul, ou sobre o azul. */
+  --acao: #00c896;
+  --acao-forte: #00b386;
+  /* Âmbar: só em detalhe de destaque, nunca em texto sobre fundo claro. */
+  --ambar: #f59e0b;
+  /* Tons derivados da marca, escuros o bastante para texto sobre fundo claro. */
+  --azul: #1d4e79;
+  --verde: #08704f;
   --verde-claro: #e6f5ee;
   --linha: #dde3ed;
-  --sombra: 0 1px 2px rgb(11 31 63 / 6%), 0 4px 14px rgb(11 31 63 / 6%);
+  --sombra: 0 1px 2px rgb(15 41 66 / 6%), 0 4px 14px rgb(15 41 66 / 6%);
+  --raio: 0.75rem;
+  --raio-do-cartao: 1rem;
   --borda-campo: #788296;
   --erro: #a3271f;
 }
@@ -26,7 +30,7 @@ body {
   margin: 0;
   background: var(--fundo);
   color: var(--texto);
-  font-family: system-ui, sans-serif;
+  font-family: var(--fonte-texto), system-ui, sans-serif;
   line-height: 1.5;
 }
 
@@ -41,6 +45,14 @@ p {
   margin: 0;
 }
 
+h1,
+h2,
+h3,
+.logo {
+  font-family: var(--fonte-titulo), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
 :focus-visible,
 /* O campo de data tem partes internas, e o foco fica nelas. */
 input[type="date"]:focus-within {
@@ -53,14 +65,13 @@ input[type="date"]:focus-within {
   align-items: center;
   gap: 0.5rem;
   font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 800;
 }
 
 /* Superfície branca que agrupa um formulário, uma lista ou um texto. */
 .cartao {
   border: 1px solid var(--linha);
-  border-radius: 0.75rem;
+  border-radius: var(--raio-do-cartao);
   padding: 1.25rem;
   background: var(--superficie);
   box-shadow: var(--sombra);
@@ -124,9 +135,9 @@ input[type="date"]:focus-within {
   min-height: 3rem;
   padding: 0.75rem 1.25rem;
   border: 0;
-  border-radius: 0.5rem;
-  background: var(--azul);
-  color: #fff;
+  border-radius: var(--raio);
+  background: var(--acao);
+  color: var(--destaque);
   font: inherit;
   font-weight: 600;
   text-align: center;
@@ -135,13 +146,13 @@ input[type="date"]:focus-within {
 }
 
 .botao-secundario {
-  border: 1px solid var(--azul);
+  border: 1px solid var(--destaque);
   background: none;
-  color: var(--azul);
+  color: var(--destaque);
 }
 
 .botao:hover {
-  background: var(--destaque);
+  background: var(--acao-forte);
 }
 
 .botao-secundario:hover {
@@ -180,7 +191,7 @@ input[type="date"]:focus-within {
   min-height: 3rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--borda-campo);
-  border-radius: 0.5rem;
+  border-radius: var(--raio);
   background: #fff;
   color: inherit;
   font: inherit;
@@ -242,4 +253,14 @@ input[type="date"]:focus-within {
   color: #fff;
   font-size: 0.875rem;
   text-align: center;
+}
+
+@media print {
+  body {
+    background: none;
+  }
+
+  .faixa-da-demonstracao {
+    display: none;
+  }
 }

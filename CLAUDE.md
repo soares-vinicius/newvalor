@@ -1,4 +1,4 @@
-# Vantaê
+# Nexo
 
 Clube de descontos e cupons. Marcas publicam ofertas, o RH contrata
 e o colaborador gera cupons.

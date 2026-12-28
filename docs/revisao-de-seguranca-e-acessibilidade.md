@@ -24,7 +24,7 @@ A revisão independente encontrou uma falha alta, que a primeira não viu. Ela f
 - **Alta:** o RH podia trocar o e-mail de um funcionário por outro, entrar na conta e ver onde a pessoa comprou. Agora o RH só pede a troca, na tela ou na planilha. Ela vale depois que a pessoa entra com o e-mail atual e confirma.
 - **Média:** o foco do teclado se perdia depois de aprovar ou cancelar uma promoção, trocar o código da loja, pausar e validar um cupom.
 - **Média:** o painel mostrava "118 de 120 ativaram", e a diferença revelava um grupo de 2. Agora a adesão some quando faltam menos de 10 pessoas.
-- Sair do Vantaê não cortava o acesso do assistente de IA, que durava até 1 hora.
+- Sair da Nexo não cortava o acesso do assistente de IA, que durava até 1 hora.
 - A tela de autorização mostrava o destino antes de conferir se o endereço era autêntico.
 - O banco deixava o Parceiro mudar as lojas de uma promoção já aprovada, embora a tela não oferecesse isso.
 - Um caractere inválido em buscas e endereços causava erro 500.

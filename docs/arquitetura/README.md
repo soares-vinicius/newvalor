@@ -1,4 +1,4 @@
-# Vantaê: UML e arquitetura
+# Nexo: UML e arquitetura
 
 Marcas e empresas dos exemplos são fictícias.
 
@@ -16,7 +16,7 @@ Leia também o [contrato do servidor MCP](mcp.md), as [decisões técnicas](../d
 
 ## Componentes
 
-![Componentes do Vantaê](imagens/componentes.svg)
+![Componentes da Nexo](imagens/componentes.svg)
 
 O site e o servidor MCP são entradas do mesmo sistema e chamam as mesmas regras de negócio.
 
@@ -73,7 +73,12 @@ classDiagram
     +UUID id
     +String titulo
     +String categoria
+    +TipoDeOferta tipo
     +int descontoPercent
+    +int descontoCentavos
+    +int leve
+    +int pague
+    +String beneficio
     +DateTime inicio
     +DateTime fim
     +int limiteTotal
@@ -92,6 +97,11 @@ classDiagram
     +String nome
     +SituacaoMarca situacao
   }
+  class PedidoDeLoja {
+    +String nome
+    +String cidade
+    +DateTime criadoEm
+  }
   class RegistroAuditoria {
     +DateTime ocorridoEm
     +String ator
@@ -107,6 +117,7 @@ classDiagram
   Colaborador "1" -- "0..*" Cupom
   Colaborador "0..*" -- "0..*" Oferta : favorita
   Colaborador "0..*" -- "0..*" Marca : favorita e pede avisos
+  Colaborador "1" -- "0..20" PedidoDeLoja : quer esta loja aqui
   Oferta "1" -- "0..*" Cupom
   Loja "0..1" -- "0..*" Cupom : usado em
   Oferta "0..*" -- "1..*" Loja : vale em
@@ -123,8 +134,8 @@ classDiagram
 |---|---|---|---|
 | Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca, com as lojas e promoções dela |
 | Empresa (RH) | `rh` | `vantae_app` | Pessoas da própria empresa, números agregados e o catálogo |
-| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons, favoritos e avisos, e o catálogo |
-| Equipe interna | `admin` | `vantae_admin` | Empresas, marcas, lojas, promoções e acesso da própria equipe |
+| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons, favoritos, avisos e pedidos de loja, e o catálogo |
+| Equipe interna | `admin` | `vantae_admin` | Empresas, marcas, lojas, promoções, quantas pessoas pediram cada loja e acesso da própria equipe |
 
 Os diagramas em imagem são de antes do perfil do Parceiro e ainda não o mostram.
 
@@ -143,7 +154,7 @@ stateDiagram-v2
   Pausada --> Encerrada : equipe encerra
 ```
 
-A aprovação pela equipe é uma regra provisória. Só a promoção publicada aparece e gera cupom. Depois de aprovada, o conteúdo não muda, porque há cupons gerados com aquele desconto: para mudar, o Parceiro pausa e cria outra. A equipe também pausa e retoma, e só ela encerra, sem volta. Cupom gerado antes continua valendo.
+A aprovação pela equipe é uma regra provisória. Só a promoção publicada aparece e gera cupom. Depois de aprovada, o conteúdo não muda, porque há cupons gerados com aquele desconto: para mudar, o Parceiro pausa e cria outra. A equipe também pausa e retoma, e só ela encerra, sem volta. Cupom gerado antes continua valendo. Duas recusas na loja, de pessoas diferentes, em sete dias, tiram a promoção do ar até a equipe conferir; ver a [garantia do cupom](../decisoes/0009-garantia-do-cupom.md).
 
 ## Estados do cupom
 

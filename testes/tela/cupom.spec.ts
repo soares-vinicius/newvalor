@@ -6,7 +6,7 @@ test("a pessoa gera o cupom pelo teclado e o reencontra depois", async ({ page }
   await page.getByRole("link", { name: "10% nas compras do mês" }).click();
   await page.getByRole("button", { name: "Gerar cupom" }).press("Enter");
 
-  await expect(page.getByRole("heading", { name: "Meus cupons" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Carteira" })).toBeVisible();
   const cupom = page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" });
   const codigo = cupom.getByText(/^([0-9A-F]{4}-){2}[0-9A-F]{4}$/);
   await expect(codigo).toBeVisible();

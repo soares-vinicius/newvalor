@@ -48,7 +48,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
         setLista(nova);
         setAviso(
           desligou
-            ? { texto: `${pessoa.email} não tem mais acesso.` }
+            ? { texto: `${pessoa.email ?? SEM_EMAIL} não tem mais acesso.` }
             : { texto: "Esta pessoa já estava desligada ou não está mais na lista." },
         );
       } catch {
@@ -73,7 +73,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
         }}
       >
         <div>
-          <label htmlFor="busca">Buscar por nome ou e-mail</label>
+          <label htmlFor="busca">Buscar por nome, e-mail ou CPF completo</label>
           <input id="busca" name="busca" type="search" autoComplete="off" />
         </div>
         <div>
@@ -83,6 +83,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
             <option value="com_acesso">Com acesso</option>
             <option value="perfil_a_conferir">Perfil a conferir</option>
             <option value="email_a_confirmar">E-mail a confirmar</option>
+            <option value="sem_email">Sem e-mail</option>
             <option value="desligadas">Desligadas</option>
           </select>
         </div>
@@ -105,18 +106,18 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
               <span className={estilos.pessoa}>
                 {pessoa.nome && <strong>{pessoa.nome}</strong>}
                 <Link href={`/rh/colaboradores/${pessoa.id}`} className="link">
-                  {pessoa.email}
+                  {pessoa.email ?? SEM_EMAIL}
                 </Link>
               </span>
               {pessoa.perfilAConferir && <span className="etiqueta">Perfil a conferir</span>}
               {pessoa.emailAConfirmar && <span className="etiqueta">E-mail a confirmar</span>}
-              <span className={pessoa.desligada ? "etiqueta" : "etiqueta etiqueta-ativa"}>
-                {pessoa.desligada ? "Desligada" : "Com acesso"}
+              <span className={pessoa.desligada || !pessoa.email ? "etiqueta" : "etiqueta etiqueta-ativa"}>
+                {pessoa.desligada ? "Desligada" : pessoa.email ? "Com acesso" : "À espera do convite"}
               </span>
               {!pessoa.desligada && (
                 <button
                   className="botao-de-texto"
-                  aria-label={`Desligar ${pessoa.email}`}
+                  aria-label={`Desligar ${pessoa.email ?? SEM_EMAIL}`}
                   onClick={() => {
                     setEscolhida(pessoa);
                     janela.current?.showModal();
@@ -149,7 +150,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
 
       <JanelaDeDesligar
         ref={janela}
-        email={escolhida?.email}
+        email={escolhida && (escolhida.email ?? SEM_EMAIL)}
         ocupado={ocupado}
         aoConfirmar={() => escolhida && aoDesligar(escolhida)}
       />
@@ -157,4 +158,6 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
   );
 }
 
+/** Quem ainda não entrou pelo convite. */
+const SEM_EMAIL = "Pessoa sem e-mail";
 const numero = (valor: number) => valor.toLocaleString("pt-BR");

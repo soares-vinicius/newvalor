@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Campos } from "@/app/campos";
+import { Campos, type Campo } from "@/app/campos";
 import type { Loja } from "@/lojas/lojas";
 import { CATEGORIAS } from "@/ofertas/categorias";
 import { LIMITES, type CamposDaOferta } from "@/ofertas/validar";
+import { TIPOS, type TipoDeOferta } from "@/ofertas/vantagem";
 import type { EstadoDaPromocao } from "./envio";
 import { EscolhaDaImagem, type ImagemEscolhida } from "./imagem";
 import estilos from "./promocoes.module.css";
@@ -12,8 +13,14 @@ import estilos from "./promocoes.module.css";
 const VAZIO: CamposDaOferta = {
   titulo: "",
   descricao: "",
+  naoValePara: "",
   categoria: "",
+  tipo: "percentual",
   desconto: "",
+  descontoEmReais: "",
+  leve: "",
+  pague: "",
+  beneficio: "",
   validade: "",
   forma: "cupom",
   codigoPromocional: "",
@@ -31,19 +38,45 @@ const DA_OFERTA = [
   {
     nome: "descricao",
     rotulo: "Descrição",
-    ajuda: "Opcional. Conte o que está incluído e o que não vale.",
+    ajuda: "Opcional. Conte o que está incluído.",
     tipo: "longo",
     maximo: LIMITES.descricao,
   },
+  {
+    nome: "naoValePara",
+    rotulo: "Não vale para",
+    ajuda: "Opcional. Aparece em destaque ao lado do botão. Exemplo: bebidas, sobremesas e feriados.",
+    tipo: "longo",
+    maximo: LIMITES.naoValePara,
+  },
   { nome: "categoria", rotulo: "Categoria", opcoes: CATEGORIAS },
-  { nome: "desconto", rotulo: "Desconto em %", teclado: "numeric" },
-  { nome: "validade", rotulo: "Vale até o dia", tipo: "date" },
 ] as const;
+const DO_BENEFICIO = { nome: "beneficio", maximo: LIMITES.beneficio } as const;
+/** Os campos de cada tipo. Só os do tipo escolhido aparecem e são enviados. */
+const DO_TIPO: Record<TipoDeOferta, readonly Campo<keyof CamposDaOferta>[]> = {
+  percentual: [{ nome: "desconto", rotulo: "Desconto em %", teclado: "numeric" }],
+  valor: [
+    {
+      nome: "descontoEmReais",
+      rotulo: "Desconto, em reais",
+      ajuda: "Se a compra custar menos que isso, a pessoa não paga nada e não recebe troco.",
+      teclado: "decimal",
+    },
+  ],
+  leve_pague: [
+    { nome: "leve", rotulo: "A pessoa leva", ajuda: "Quantos itens, como 2.", teclado: "numeric" },
+    { nome: "pague", rotulo: "E paga", ajuda: "Quantos itens, como 1.", teclado: "numeric" },
+  ],
+  brinde: [{ ...DO_BENEFICIO, rotulo: "Qual é o brinde", ajuda: "Como: 1 café expresso." }],
+  frete_gratis: [],
+  servico: [{ ...DO_BENEFICIO, rotulo: "Qual é o serviço", ajuda: "Só para quem é do clube, como: avaliação física sem custo." }],
+};
+const DA_VALIDADE = [{ nome: "validade", rotulo: "Vale até o dia", tipo: "date" }] as const;
 const DO_CODIGO = [
   {
     nome: "codigoPromocional",
     rotulo: "Código promocional",
-    ajuda: "O mesmo para todos, como VANTAE15. Só quem é do clube vê, depois de pegar.",
+    ajuda: "O mesmo para todos, como NEXO15. Só quem é do clube vê, depois de pegar.",
     maximo: 30,
   },
 ] as const;
@@ -107,6 +140,7 @@ export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para
   const { campos, erros, tentativa } = estado;
   const [imagem, setImagem] = useState<ImagemEscolhida>(null);
   const [forma, setForma] = useState(campos.forma);
+  const [tipo, setTipo] = useState(campos.tipo);
   const [publica, setPublica] = useState(campos.publica === "sim");
 
   // Cada grupo de campos leva o foco ao próprio erro; aqui, por último, ele vai para o primeiro da tela.
@@ -126,6 +160,32 @@ export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para
       {editar && <input type="hidden" name="ofertaId" value={editar.ofertaId} />}
       <div key={tentativa}>
         <Campos campos={DA_OFERTA} dados={campos} erros={erros} />
+        <label htmlFor="tipo">Tipo de oferta</label>
+        <select
+          id="tipo"
+          name="tipo"
+          // Com "value", o React voltaria para a primeira opção depois do envio.
+          defaultValue={tipo}
+          onChange={(evento) => setTipo(evento.currentTarget.value)}
+          aria-invalid={!!erros.tipo}
+          aria-describedby={erros.tipo ? "sobre-o-tipo erro-tipo" : "sobre-o-tipo"}
+        >
+          {TIPOS.map(({ valor, rotulo }) => (
+            <option key={valor} value={valor}>
+              {rotulo}
+            </option>
+          ))}
+        </select>
+        {erros.tipo && (
+          <p id="erro-tipo" className="erro">
+            {erros.tipo}
+          </p>
+        )}
+        <p id="sobre-o-tipo" className="ajuda" hidden={tipo === "percentual" || tipo === "valor"}>
+          Conta como uso do clube, mas não soma na economia em reais.
+        </p>
+        <Campos key={tipo} campos={DO_TIPO[tipo as TipoDeOferta] ?? []} dados={campos} erros={erros} />
+        <Campos campos={DA_VALIDADE} dados={campos} erros={erros} />
         <h2 className={estilos.parte}>Como a pessoa usa</h2>
         {editar?.aprovada ? (
           <>

@@ -9,7 +9,7 @@ export const enviarConvite = ({ empresa, email }: { empresa: string; email: stri
   tentarEnviar({
     para: email,
     assunto: `Convite para o RH: ${NOME_PRODUTO}`,
-    texto: `A empresa ${empresa} agora participa do ${NOME_PRODUTO}, e você foi indicado como RH. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
+    texto: `A empresa ${empresa} agora participa da ${NOME_PRODUTO}, e você foi indicado como RH. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
   });
 
 /** Devolve false se a empresa não existe, está suspensa ou se o e-mail não saiu. */

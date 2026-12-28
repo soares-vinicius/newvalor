@@ -44,7 +44,7 @@ export async function darAcesso(contexto: ContextoAdmin, emailDigitado: string):
   const conviteEnviado = await tentarEnviar({
     para: email,
     assunto: `Convite para a equipe: ${NOME_PRODUTO}`,
-    texto: `Você agora faz parte da equipe do ${NOME_PRODUTO}, com acesso de administração. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
+    texto: `Você agora faz parte da equipe da ${NOME_PRODUTO}, com acesso de administração. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
   });
   return { ok: true, conviteEnviado };
 }

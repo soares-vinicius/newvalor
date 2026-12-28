@@ -13,5 +13,5 @@ export async function responder(_: Falha, formulario: FormData): Promise<Falha> 
   if (resposta === "mudou") return { texto: "O pedido mudou ou já foi respondido. Atualize a página." };
   if (resposta === "email_em_uso") return { texto: "Este e-mail não pode mais ser usado. Peça outro ao RH." };
   // Confirmar encerra as sessões: a pessoa entra de novo, já com o e-mail novo.
-  redirect(resposta === "trocado" ? "/entrar" : "/clube");
+  redirect(resposta === "trocado" ? "/entrar" : "/inicio");
 }

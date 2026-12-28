@@ -30,6 +30,14 @@ export function ControlesDaPromocao({ ofertaId, titulo, situacao, vencida }: Pro
             {rotulo}
           </button>
           <BotaoComConfirmacao
+            rotulo="Marcar como conferida"
+            nome={titulo}
+            aviso="Confirme só depois de falar com a loja. A data de hoje aparece para os funcionários."
+            campo="acao"
+            valor="conferir"
+            enviando={enviando}
+          />
+          <BotaoComConfirmacao
             rotulo="Encerrar"
             nome={titulo}
             aviso="A promoção sai do ar e não volta. O Parceiro teria de criar outra."

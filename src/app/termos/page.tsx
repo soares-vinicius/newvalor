@@ -34,8 +34,8 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
       {falta && !aceite && <p>Leia antes de começar. Leva um minuto, e você decide se aceita.</p>}
       {falta && aceite && (
         <p role="alert">
-          O texto mudou desde o seu aceite. Agora o RH da sua empresa vê o que você escreve no perfil, inclusive o que já
-          está lá. Isso só acontece se você aceitar.
+          O texto mudou desde o seu aceite. Agora ele também explica a entrada pelo convite da empresa. O RH continua vendo o
+          que você escreve no perfil, e isso só acontece se você aceitar.
         </p>
       )}
       {TERMOS.map(({ titulo, itens }) => (
@@ -64,7 +64,7 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
         </p>
       )}
       {!falta && (
-        <Link href={contexto ? "/clube" : "/"} className="link">
+        <Link href={contexto ? "/inicio" : "/"} className="link">
           Voltar ao início
         </Link>
       )}

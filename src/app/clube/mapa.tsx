@@ -6,6 +6,7 @@ import type { Filtro } from "@/ofertas/buscar";
 import type { Posicao } from "@/ofertas/distancia";
 import type { Forma } from "@/ofertas/malha";
 import { montarMapa, type CidadeLocalizada, type Ponto } from "@/ofertas/mapa";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { endereco } from "./endereco";
 import estilos from "./mapa.module.css";
 
@@ -62,11 +63,11 @@ export function MapaDasOfertas({ formas, cidades, filtro, posicao }: Props) {
           <div key={cidade}>
             <h3>{cidade}</h3>
             <ul>
-              {ofertas.map(({ id, titulo, marca, desconto }) => (
-                <li key={id}>
-                  <Link href={`/clube/${id}`}>{titulo}</Link>
+              {ofertas.map((oferta) => (
+                <li key={oferta.id}>
+                  <Link href={`/clube/${oferta.id}`}>{oferta.titulo}</Link>
                   <span>
-                    {marca}, {desconto}% de desconto
+                    {oferta.marca}, {descreverVantagem(oferta)}
                   </span>
                 </li>
               ))}

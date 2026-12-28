@@ -2,13 +2,13 @@ import type { ContextoAdmin } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { COLUNAS_DA_LISTA, type OfertaNaLista, type SituacaoDaOferta } from "./ofertas";
 
-export type OfertaDaEquipe = OfertaNaLista & { marca: string; marcaAtiva: boolean };
+export type OfertaDaEquipe = OfertaNaLista & { marca: string; marcaAtiva: boolean; conferidaEm: Date | null };
 
 /** Todas as promoções de todas as marcas, por marca. Mudança esperando aprovação aparece só na fila. */
 export async function listarTodas(contexto: ContextoAdmin): Promise<OfertaDaEquipe[]> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<OfertaDaEquipe>(
-      `SELECT ${COLUNAS_DA_LISTA}, m.nome AS marca, m.situacao = 'ativa' AS "marcaAtiva"
+      `SELECT ${COLUNAS_DA_LISTA}, m.nome AS marca, m.situacao = 'ativa' AS "marcaAtiva", ultima_conferencia(o.id) AS "conferidaEm"
          FROM oferta o JOIN marca m ON m.id = o.marca_id
         WHERE o.edicao_de IS NULL ORDER BY lower(m.nome), o.inicio DESC, o.titulo`,
     ),
