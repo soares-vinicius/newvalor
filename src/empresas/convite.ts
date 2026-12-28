@@ -12,8 +12,7 @@ export const enviarConvite = ({ empresa, email }: { empresa: string; email: stri
     texto: `A empresa ${empresa} agora participa da ${NOME_PRODUTO}, e você foi indicado como RH. Para entrar, acesse ${new URL("/entrar", variavel("SITE_URL")).href} e use este e-mail.`,
   });
 
-/** Devolve false se a empresa não existe, está suspensa ou se o e-mail não saiu. */
-export async function reenviarConvite(contexto: ContextoAdmin, empresaId: string): Promise<boolean> {
+async function buscarConvidado(contexto: ContextoAdmin, empresaId: string): Promise<{ empresa: string; email: string } | undefined> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<{ empresa: string; email: string }>(
       `SELECT e.nome AS empresa, u.email FROM empresa e JOIN usuario u ON u.empresa_id = e.id AND u.papel = 'rh'
@@ -21,5 +20,14 @@ export async function reenviarConvite(contexto: ContextoAdmin, empresaId: string
       [empresaId],
     ),
   );
-  return rows[0] ? enviarConvite(rows[0]) : false;
+  return rows[0];
 }
+
+/** Devolve false se a empresa não existe, está suspensa ou se o e-mail não saiu. */
+export async function reenviarConvite(contexto: ContextoAdmin, empresaId: string): Promise<boolean> {
+  const convidado = await buscarConvidado(contexto, empresaId);
+  return convidado ? enviarConvite(convidado) : false;
+}
+
+export const emailDoConvite = async (contexto: ContextoAdmin, empresaId: string): Promise<string | undefined> =>
+  (await buscarConvidado(contexto, empresaId))?.email;

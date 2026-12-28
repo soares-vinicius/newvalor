@@ -4,11 +4,12 @@ import { useActionState } from "react";
 import { Campos } from "@/app/campos";
 import { cadastrar, type EstadoDaPessoa } from "./acoes";
 
-const INICIO: EstadoDaPessoa = { dados: { email: "", cpf: "" }, erros: {} };
+const INICIO: EstadoDaPessoa = { dados: { email: "", cpf: "", matricula: "" }, erros: {} };
 
 const CAMPOS = [
   { nome: "email", rotulo: "E-mail", tipo: "email", ajuda: "Se a pessoa não tem e-mail da empresa, deixe em branco. Ela entra pelo convite." },
   { nome: "cpf", rotulo: "CPF", teclado: "numeric" },
+  { nome: "matricula", rotulo: "Matrícula (opcional)", ajuda: "O número da pessoa na empresa. Para trocar, cadastre de novo com o mesmo CPF." },
 ] as const;
 
 export function FormularioDePessoa() {

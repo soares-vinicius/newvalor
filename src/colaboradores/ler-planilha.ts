@@ -1,8 +1,9 @@
 import { normalizarEmail } from "@/comum/email";
 import { normalizarCpf } from "./cpf";
 import { TAMANHO_MAXIMO } from "./limites";
+import { normalizarMatricula } from "./matricula";
 
-export type LinhaValida = { linha: number; email: string | null; cpf: string };
+export type LinhaValida = { linha: number; email: string | null; cpf: string; matricula: string | null };
 /** Só o número da linha e o motivo: o conteúdo pode ser um CPF. */
 export type LinhaComErro = { linha: number; motivo: string };
 export type Planilha =
@@ -130,25 +131,33 @@ const SEM_PESSOAS = "A planilha não tem nenhuma pessoa.";
 function lerPessoas(colunas: string[], registros: Registro[], conhecidas: number): Extract<Planilha, { ok: true }> {
   const colunaEmail = colunas.indexOf("email");
   const colunaCpf = colunas.indexOf("cpf");
+  // Opcional. nomeDaColuna tira o que não é letra comum, então “Matrícula” chega como “matrcula”.
+  const colunaMatricula = colunas.findIndex((nome) => nome === "matricula" || nome === "matrcula");
 
   const validas: LinhaValida[] = [];
   const comErro: LinhaComErro[] = [];
   const emails = new Map<string, number>();
   const cpfs = new Map<string, number>();
+  const matriculas = new Map<string, number>();
   for (const { linha, campos } of registros) {
     const semEmail = (campos[colunaEmail] ?? "").trim() === ""; // a pessoa informa o dela ao entrar pelo convite
     const email = normalizarEmail(campos[colunaEmail] ?? "");
     const cpf = normalizarCpf(campos[colunaCpf] ?? "");
+    const matriculaDigitada = (campos[colunaMatricula] ?? "").trim();
+    const matricula = normalizarMatricula(matriculaDigitada);
     const anterior = (cpf && cpfs.get(cpf)) || (email && emails.get(email));
     if (!email && !semEmail && !cpf) comErro.push({ linha, motivo: "E-mail e CPF inválidos." });
     else if (!email && !semEmail) comErro.push({ linha, motivo: "E-mail inválido." });
     else if (!cpf) comErro.push({ linha, motivo: "CPF inválido." });
     else if (anterior) comErro.push({ linha, motivo: `Repete o e-mail ou o CPF da linha ${anterior}.` });
+    else if (matriculaDigitada && !matricula) comErro.push({ linha, motivo: "Matrícula inválida." });
+    else if (matricula && matriculas.has(matricula)) comErro.push({ linha, motivo: `Repete a matrícula da linha ${matriculas.get(matricula)}.` });
     else {
       if (email) emails.set(email, linha);
       cpfs.set(cpf, linha);
-      validas.push({ linha, email, cpf });
+      if (matricula) matriculas.set(matricula, linha);
+      validas.push({ linha, email, cpf, matricula });
     }
   }
-  return { ok: true, validas, comErro, colunasIgnoradas: colunas.filter((nome) => nome).length - conhecidas };
+  return { ok: true, validas, comErro, colunasIgnoradas: colunas.filter((nome) => nome).length - conhecidas - (colunaMatricula < 0 ? 0 : 1) };
 }

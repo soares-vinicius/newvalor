@@ -6,6 +6,7 @@ import { Campos } from "@/app/campos";
 import type { DadosDaLoja } from "@/lojas/lojas";
 import type { DadosDaMarca } from "@/marcas/marcas";
 import estilos from "../admin.module.css";
+import { LinkDeAcesso } from "../link-de-acesso";
 import { agir, cadastrar, editar, salvarLoja, type EstadoDoCadastro } from "./acoes";
 
 const INICIO: EstadoDoCadastro = { dados: { nome: "", cnpj: "", emailDoParceiro: "" }, erros: {} };
@@ -25,6 +26,7 @@ export function FormularioDeMarca() {
         {enviando ? "Aguarde…" : "Cadastrar e convidar"}
       </button>
       <p role="status">{estado.aviso}</p>
+      <LinkDeAcesso link={estado.link} />
     </form>
   );
 }
@@ -40,6 +42,7 @@ export function FormularioDeEdicao({ marcaId, dados }: { marcaId: string; dados:
         {enviando ? "Aguarde…" : "Salvar"}
       </button>
       <p role="status">{estado.aviso}</p>
+      <LinkDeAcesso link={estado.link} />
     </form>
   );
 }
@@ -83,6 +86,7 @@ export function AcoesDaMarca({ marcaId, nome, ativa }: { marcaId: string; nome: 
       <span role="status" className={estado?.falhou ? "erro" : undefined}>
         {estado?.texto}
       </span>
+      <LinkDeAcesso link={estado?.link} />
     </form>
   );
 }

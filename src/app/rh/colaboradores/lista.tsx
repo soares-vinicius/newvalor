@@ -73,7 +73,7 @@ export function ListaDePessoas({ inicial }: { inicial: Lista }) {
         }}
       >
         <div>
-          <label htmlFor="busca">Buscar por nome, e-mail ou CPF completo</label>
+          <label htmlFor="busca">Buscar por nome, e-mail, matrícula ou CPF completo</label>
           <input id="busca" name="busca" type="search" autoComplete="off" />
         </div>
         <div>

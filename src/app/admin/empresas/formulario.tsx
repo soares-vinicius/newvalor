@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { Campos } from "@/app/campos";
 import type { DadosDaEmpresa } from "@/empresas/cadastrar-empresa";
 import estilos from "../admin.module.css";
+import { LinkDeAcesso } from "../link-de-acesso";
 import { agir, cadastrar, editar, type EstadoDoCadastro } from "./acoes";
 
 const INICIO: EstadoDoCadastro = { dados: { nome: "", cnpj: "", emailDoRh: "", preco: "" }, erros: {} };
@@ -31,6 +32,7 @@ export function FormularioDeEmpresa() {
         {enviando ? "Aguarde…" : "Cadastrar e convidar"}
       </button>
       <p role="status">{estado.aviso}</p>
+      <LinkDeAcesso link={estado.link} />
     </form>
   );
 }
@@ -46,6 +48,7 @@ export function FormularioDeEdicao({ empresaId, dados }: { empresaId: string; da
         {enviando ? "Aguarde…" : "Salvar"}
       </button>
       <p role="status">{estado.aviso}</p>
+      <LinkDeAcesso link={estado.link} />
     </form>
   );
 }
@@ -70,6 +73,7 @@ export function AcoesDaEmpresa({ empresaId, nome, ativa, temRh }: AcoesProps) {
       <span role="status" className={estado?.falhou ? "erro" : undefined}>
         {estado?.texto}
       </span>
+      <LinkDeAcesso link={estado?.link} />
     </form>
   );
 }

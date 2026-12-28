@@ -13,8 +13,8 @@ export default async function PaginaDeImportacao() {
     <Moldura papel="rh" atual="colaboradores" estreita>
       <h1>Importar colaboradores</h1>
       <p>
-        Envie um arquivo CSV com as colunas <strong>email</strong> e <strong>cpf</strong>. Antes de gravar, você confere
-        o resultado.
+        Envie um arquivo CSV com as colunas <strong>email</strong> e <strong>cpf</strong>. A coluna{" "}
+        <strong>matricula</strong> é opcional. Antes de gravar, você confere o resultado.
       </p>
       <p>
         Se a pessoa não tem e-mail da empresa, deixe o campo em branco. Ela entra pelo{" "}

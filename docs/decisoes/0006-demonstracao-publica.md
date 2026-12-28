@@ -1,6 +1,6 @@
 # Demonstração pública com entrada por perfil
 
-Situação: aceita, 26/12/2026
+Situação: aceita, 26/12/2026. Na produção, vale a [decisão 0017](0017-producao.md).
 
 ## Contexto
 

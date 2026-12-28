@@ -57,7 +57,7 @@ test("o funcionário convida um familiar, que entra, usa o clube e perde o acess
   const rh = await (await browser.newContext()).newPage();
   await entrar(rh, "rh@aurora.example");
   await rh.goto("/rh/colaboradores");
-  await rh.getByLabel("Buscar por nome, e-mail ou CPF completo").fill(email);
+  await rh.getByLabel("Buscar por nome, e-mail, matrícula ou CPF completo").fill(email);
   await rh.keyboard.press("Enter");
   await expect(rh.getByText(/Nenhuma pessoa|0 pessoas/)).toBeVisible();
 

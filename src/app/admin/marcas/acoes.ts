@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { exigirPapel } from "@/acesso/exigir";
 import { campo } from "@/comum/formulario";
-import { reenviarConvite } from "@/marcas/convite";
+import { entradaPorSenha } from "@/config/entrada";
+import { criarLinkDeAcesso } from "@/equipe/link";
+import { emailDoConvite, reenviarConvite } from "@/marcas/convite";
 import { editarLoja } from "@/lojas/equipe";
 import type { DadosDaLoja } from "@/lojas/lojas";
 import {
@@ -19,6 +21,8 @@ export type EstadoDoCadastro = {
   dados: DadosDaMarca;
   erros: Partial<Record<CampoDaMarca, string>>;
   aviso?: string;
+  /** Para criar a senha. Só no site que não envia e-mail. */
+  link?: string | null;
 };
 
 const TEXTOS: Record<CampoDaMarca, Record<"invalido" | "repetido", string>> = {
@@ -45,10 +49,14 @@ export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Prom
   const resultado = await cadastrarMarca(contexto, dados);
   if (!resultado.ok) return { dados, erros: emTexto(resultado.erros) };
   revalidatePath("/admin/marcas");
+  const link = await criarLinkDeAcesso(contexto, dados.emailDoParceiro);
   return {
+    link,
     dados: { nome: "", cnpj: "", emailDoParceiro: "" },
     erros: {},
-    aviso: resultado.conviteEnviado
+    aviso: link
+      ? "Marca cadastrada."
+      : resultado.conviteEnviado
       ? `Marca cadastrada. Convite enviado para ${dados.emailDoParceiro.trim()}.`
       : "Marca cadastrada, mas o convite não saiu. Use “Reenviar convite” na lista.",
   };
@@ -64,10 +72,14 @@ export async function editar(_: EstadoDoCadastro, formulario: FormData): Promise
   }
   revalidatePath("/admin/marcas", "layout");
   if (resultado.conviteEnviado === undefined) return { dados, erros: {}, aviso: "Mudanças salvas." };
+  const link = await criarLinkDeAcesso(contexto, dados.emailDoParceiro);
   return {
+    link,
     dados,
     erros: {},
-    aviso: resultado.conviteEnviado
+    aviso: link
+      ? "Mudanças salvas, e o Parceiro anterior já saiu."
+      : resultado.conviteEnviado
       ? `Mudanças salvas. Convite enviado para ${dados.emailDoParceiro.trim()}, e o Parceiro anterior já saiu.`
       : "Mudanças salvas, e o Parceiro anterior já saiu, mas o convite não foi enviado. Use “Reenviar convite” na lista.",
   };
@@ -96,12 +108,17 @@ export async function salvarLoja(_: EstadoDaLoja, formulario: FormData): Promise
   return { dados, erros: {}, aviso: "Mudanças salvas." };
 }
 
-export type EstadoDaMarca = { texto: string; falhou: boolean } | null;
+export type EstadoDaMarca = { texto: string; falhou: boolean; link?: string | null } | null;
 
 export async function agir(_: EstadoDaMarca, formulario: FormData): Promise<EstadoDaMarca> {
   const contexto = await exigirPapel("admin");
   const marcaId = campo(formulario, "marcaId");
   const acao = campo(formulario, "acao");
+  if (acao === "convite" && entradaPorSenha()) {
+    const email = await emailDoConvite(contexto, marcaId);
+    const link = email && (await criarLinkDeAcesso(contexto, email));
+    return link ? { texto: "Link novo criado. O anterior não vale mais.", falhou: false, link } : { texto: "O link não foi criado. Tente de novo.", falhou: true };
+  }
   if (acao === "convite") {
     return (await reenviarConvite(contexto, marcaId))
       ? { texto: "Convite reenviado.", falhou: false }

@@ -85,7 +85,7 @@ it.each(PERFIS)("$papel vê, preenche e apaga só o próprio perfil", async (con
 it("dado inválido não é gravado e mantém o anterior", async () => {
   await salvarPerfil(PESSOA_AURORA, COMPLETO);
   expect(await salvarPerfil(PESSOA_AURORA, { ...COMPLETO, cidade: "Santos", cep: "1" })).toMatchObject({ ok: false });
-  expect(await guardarCpf(PESSOA_AURORA, "111.111.111-11")).toBe(false);
+  expect(await guardarCpf(PESSOA_AURORA, "111.111.111-1a")).toBe(false);
   expect(await guardarFoto(PESSOA_AURORA, Buffer.from("<svg onload=alert(1)>"))).toBe(false);
   expect(await guardarFoto(PESSOA_AURORA, Buffer.concat([FOTO, Buffer.alloc(MAIOR_FOTO)]))).toBe(false);
   expect(await buscarPerfil(PESSOA_AURORA)).toMatchObject({ dados: COMPLETO, finalDoCpf: null, foto: null });

@@ -8,6 +8,7 @@ import { Moldura } from "@/app/moldura";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { formatarDataEHora } from "@/comum/formatar";
 import { emDemonstracao } from "@/config/demonstracao";
+import { entradaPorSenha } from "@/config/entrada";
 import { NOME_PRODUTO } from "@/config/produto";
 import { formatarCnpj } from "@/empresas/cnpj";
 import { buscarPerfil, usaCpf } from "@/perfil/perfil";
@@ -105,6 +106,8 @@ export default async function PaginaDoPerfil() {
           <p className={estilos.nota}>
             Fica desligado na demonstração, porque todas as visitas usam a mesma conta e nenhum e-mail é enviado.
           </p>
+        ) : entradaPorSenha() ? (
+          <p className={estilos.nota}>A troca fica desligada enquanto o site não envia e-mails.</p>
         ) : (
           <>
             <p className={estilos.nota}>

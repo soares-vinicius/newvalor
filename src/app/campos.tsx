@@ -6,7 +6,7 @@ export type Campo<Nome extends string> = {
   nome: Nome;
   rotulo: string;
   /** "longo" aceita várias linhas. */
-  tipo?: "text" | "email" | "date" | "tel" | "longo";
+  tipo?: "text" | "email" | "password" | "date" | "tel" | "longo";
   teclado?: "numeric" | "decimal";
   /** O que o navegador pode sugerir. Só em campo sobre a própria pessoa. */
   preenchimento?: string;

@@ -1,22 +1,15 @@
 import { createHmac } from "node:crypto";
 import { segredo } from "@/config/ambiente";
 
-export const ERRO_DO_CPF = "O CPF não é válido. Confira os 11 números.";
+export const ERRO_DO_CPF = "O CPF não é válido. Use só números, até 11.";
 
-function digito(base: string): number {
-  const soma = [...base].reduce((total, numero, i) => total + Number(numero) * (base.length + 1 - i), 0);
-  return ((soma * 10) % 11) % 10;
-}
-
-/** Devolve os 11 números, ou null se for inválido. Repõe até três zeros à esquerda, que o Excel remove. */
+/**
+ * Devolve 11 números, ou null se for inválido. Completa com zeros à esquerda, que o Excel remove.
+ * Não confere os dígitos: Kenai pediu para aceitar qualquer sequência, porque cria perfis de teste (28/12/2026).
+ */
 export function normalizarCpf(digitado: string): string | null {
   const limpo = digitado.replace(/[\s.-]/g, "");
-  if (!/^\d{8,11}$/.test(limpo)) return null;
-  const cpf = limpo.padStart(11, "0");
-  if (/^(\d)\1+$/.test(cpf)) return null;
-  const base = cpf.slice(0, 9);
-  const primeiro = digito(base);
-  return cpf === `${base}${primeiro}${digito(`${base}${primeiro}`)}` ? cpf : null;
+  return /^\d{1,11}$/.test(limpo) ? limpo.padStart(11, "0") : null;
 }
 
 export const formatarCpf = (cpf: string): string => cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");

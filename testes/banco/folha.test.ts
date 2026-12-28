@@ -100,7 +100,7 @@ it("recontratado, afastado ou com linha errada não é desligado por engano", as
     `;${CAIO};desligado`,
     `;${DAVI};desligado`,
     `;${DAVI};desligado`,
-    ";123;desligado",
+    ";12a;desligado",
   ]);
   expect(corpo).toMatchObject({
     desligadas: 1,

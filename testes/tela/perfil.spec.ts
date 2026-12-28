@@ -46,7 +46,7 @@ test("o CPF salvo mostra só o final, e o número inteiro não volta para a tela
   const cpf = cpfDeTeste(Date.now() % 1e9);
   await entrar(page, "ana@aurora.example");
   await page.goto("/perfil");
-  await page.getByRole("textbox", { name: "CPF", exact: true }).fill("123");
+  await page.getByRole("textbox", { name: "CPF", exact: true }).fill("12a");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Este CPF não é válido.")).toBeVisible();
   await page.getByRole("textbox", { name: "CPF", exact: true }).fill(cpf);
