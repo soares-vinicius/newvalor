@@ -243,3 +243,13 @@ input[type="date"]:focus-within {
   font-size: 0.875rem;
   text-align: center;
 }
+
+@media print {
+  body {
+    background: none;
+  }
+
+  .faixa-da-demonstracao {
+    display: none;
+  }
+}

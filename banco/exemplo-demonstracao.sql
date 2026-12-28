@@ -170,7 +170,7 @@ SELECT v.email, 'parceiro', m.id
 
 -- Terceira empresa, com 60 pessoas: a lista do RH passa de uma página e tem todas as situações.
 WITH e AS (
-  INSERT INTO empresa (nome, cnpj) VALUES ('Empresa Cedro', 'EXEMPLO0003099') RETURNING id
+  INSERT INTO empresa (nome, cnpj, preco_centavos) VALUES ('Empresa Cedro', 'EXEMPLO0003099', 400) RETURNING id
 ), u AS (
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT v.nome || '@cedro.example', v.papel::papel_usuario, e.id
@@ -186,12 +186,16 @@ UPDATE colaborador SET situacao = 'ativo', termos_aceitos_em = now(),
        termos_versao = (SELECT termos_versao FROM colaborador WHERE email = 'ana@aurora.example')
  WHERE email IN ('bruno@aurora.example', 'fabio@boreal.example', 'helena@cedro.example', 'igor@cedro.example', 'julia@cedro.example');
 UPDATE colaborador SET situacao = 'desligado' WHERE email = 'kaio@cedro.example';
+-- Duas pessoas da Cedro sem e-mail, à espera do convite, que já está ligado nas três empresas.
+UPDATE colaborador SET usuario_id = NULL, email = NULL WHERE email IN ('pessoa55@cedro.example', 'pessoa56@cedro.example');
+DELETE FROM usuario WHERE email IN ('pessoa55@cedro.example', 'pessoa56@cedro.example');
+INSERT INTO divulgacao (empresa_id, convite) SELECT id, substr(replace(gen_random_uuid()::text, '-', ''), 1, 20) FROM empresa;
 INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo)
 SELECT id, empresa_id, 'julia.nova@cedro.example' FROM colaborador WHERE email = 'julia@cedro.example';
 
 -- Cedro: no último mês a adesão aparece; no anterior, os grupos têm menos de 10 pessoas e o painel esconde os números.
-INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
-SELECT e.id, f.mes, 60, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 24 END
+INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, custo_centavos, ativos)
+SELECT e.id, f.mes, 60, 24000, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 24 END
   FROM empresa e, mes_fechado f WHERE e.nome = 'Empresa Cedro';
 INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
 SELECT id, (SELECT max(mes) FROM mes_fechado), 'demais', 14, 21, 38750 FROM empresa WHERE nome = 'Empresa Cedro';

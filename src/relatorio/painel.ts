@@ -9,6 +9,8 @@ export type Painel = {
   mes: string | null;
   /** Null se a empresa tinha menos de 10 pessoas. `ativos` é null se menos de 10 ativaram a conta ou se faltam menos de 10. */
   adesao: { elegiveis: number; ativos: number | null } | null;
+  /** Quanto a empresa pagou no mês. Null se a equipe não tinha informado o preço no fechamento. */
+  custo: number | null;
   linhas: LinhaDoPainel[];
   total: { cupons: number; economia: number };
 };
@@ -22,10 +24,10 @@ export async function lerPainel(banco: PoolClient, mesPedido?: string): Promise<
   );
   const meses = fechados.rows.map(({ mes }) => mes);
   const mes = meses.find((fechado) => fechado === mesPedido) ?? meses[0] ?? null;
-  if (!mes) return { meses, mes, adesao: null, linhas: [], total: { cupons: 0, economia: 0 } };
+  if (!mes) return { meses, mes, adesao: null, custo: null, linhas: [], total: { cupons: 0, economia: 0 } };
 
-  const adesao = await banco.query<{ elegiveis: number; ativos: number | null }>(
-    "SELECT elegiveis, ativos FROM adesao_mensal WHERE empresa_id = ctx_empresa() AND mes = $1",
+  const adesao = await banco.query<{ elegiveis: number; ativos: number | null; custo: string | null }>(
+    "SELECT elegiveis, ativos, custo_centavos AS custo FROM adesao_mensal WHERE empresa_id = ctx_empresa() AND mes = $1",
     [`${mes}-01`],
   );
   // bigint chega como texto; em centavos, cabe com folga em um número.
@@ -36,10 +38,12 @@ export async function lerPainel(banco: PoolClient, mesPedido?: string): Promise<
     [`${mes}-01`],
   );
   const linhas = rows.map((linha) => ({ ...linha, economia: Number(linha.economia) }));
+  const { custo = null, ...pessoas } = adesao.rows[0] ?? {};
   return {
     meses,
     mes,
-    adesao: adesao.rows[0] ?? null,
+    adesao: "elegiveis" in pessoas ? pessoas : null,
+    custo: custo === null ? null : Number(custo),
     linhas,
     total: linhas.reduce(
       (soma, { cupons, economia }) => ({ cupons: soma.cupons + cupons, economia: soma.economia + economia }),

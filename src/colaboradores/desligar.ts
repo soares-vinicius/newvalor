@@ -31,3 +31,14 @@ export async function reativarColaborador(contexto: ContextoRh, id: string): Pro
   );
   return rowCount === 1;
 }
+
+/**
+ * Apaga a conta de quem entrou pelo convite, para a pessoa certa entrar de novo. Quem entrar depois não vê o que a conta
+ * anterior usou. Devolve false se ela não existe nesta empresa, foi desligada ou não entrou pelo convite.
+ */
+export async function refazerEntradaPorConvite(contexto: ContextoRh, id: string): Promise<boolean> {
+  const { rows } = await comContexto(contexto, (banco) =>
+    banco.query<{ refez: boolean }>("SELECT refazer_entrada_por_convite($1) AS refez", [semNulo(id)]),
+  );
+  return rows[0]!.refez;
+}

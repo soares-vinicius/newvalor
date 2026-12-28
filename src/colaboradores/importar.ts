@@ -11,6 +11,8 @@ export type Resumo = {
   novas: number;
   atualizadas: number;
   aConfirmar: number;
+  /** Entre as novas, quem vai entrar pelo convite da empresa. */
+  semEmail: number;
   semMudanca: number;
   comErro: LinhaComErro[];
   colunasIgnoradas: number;
@@ -56,6 +58,7 @@ async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao
       novas: contar("nova"),
       atualizadas: contar("atualizada"),
       aConfirmar: contar("a_confirmar"),
+      semEmail: situacoes.filter((situacao, i) => situacao === "nova" && !validas[i]!.email).length,
       semMudanca: contar("igual"),
       comErro: [...planilha.comErro, ...recusadas].sort((a, b) => a.linha - b.linha),
       colunasIgnoradas: planilha.colunasIgnoradas,
@@ -68,15 +71,16 @@ export type ResultadoDaPessoa =
   | { ok: true; situacao: "nova" | "atualizada" | "a_confirmar" | "igual" }
   | { ok: false; erros: Partial<Record<keyof DadosDaPessoa, string>> };
 
-/** Cadastra uma pessoa com as mesmas regras da planilha. */
+/** Cadastra uma pessoa com as mesmas regras da planilha. E-mail em branco: ela entra pelo convite da empresa. */
 export async function cadastrarColaborador(contexto: ContextoRh, dados: DadosDaPessoa): Promise<ResultadoDaPessoa> {
   const email = normalizarEmail(dados.email);
   const cpf = normalizarCpf(dados.cpf);
-  if (!email || !cpf) {
+  const emailErrado = !email && dados.email.trim() !== "";
+  if (emailErrado || !cpf) {
     return {
       ok: false,
       erros: {
-        ...(!email && { email: ERRO_DO_EMAIL }),
+        ...(emailErrado && { email: ERRO_DO_EMAIL }),
         ...(!cpf && { cpf: ERRO_DO_CPF }),
       },
     };
@@ -109,10 +113,10 @@ export async function corrigirEmail(
   return { ok: false, erro: RECUSAS[situacao ?? "email_em_uso"] ?? RECUSAS.email_em_uso! };
 }
 
-type PessoaProtegida = { email: string; cpf: Buffer };
+type PessoaProtegida = { email: string | null; cpf: Buffer };
 const protegida =
   (contexto: ContextoRh) =>
-  ({ email, cpf }: DadosDaPessoa): PessoaProtegida => ({ email, cpf: protegerCpf(cpf, contexto.empresaId) });
+  ({ email, cpf }: { email: string | null; cpf: string }): PessoaProtegida => ({ email, cpf: protegerCpf(cpf, contexto.empresaId) });
 
 /** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails, e nada foi salvo. */
 async function aplicar(contexto: ContextoRh, pessoas: PessoaProtegida[], funcao: Funcao): Promise<Situacao[] | null> {

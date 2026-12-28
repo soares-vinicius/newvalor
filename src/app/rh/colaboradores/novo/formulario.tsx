@@ -7,7 +7,7 @@ import { cadastrar, type EstadoDaPessoa } from "./acoes";
 const INICIO: EstadoDaPessoa = { dados: { email: "", cpf: "" }, erros: {} };
 
 const CAMPOS = [
-  { nome: "email", rotulo: "E-mail", tipo: "email" },
+  { nome: "email", rotulo: "E-mail", tipo: "email", ajuda: "Se a pessoa não tem e-mail da empresa, deixe em branco. Ela entra pelo convite." },
   { nome: "cpf", rotulo: "CPF", teclado: "numeric" },
 ] as const;
 

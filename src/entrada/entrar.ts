@@ -4,11 +4,19 @@ import { conexoesDaEntrada, hmac, obterAutenticacao } from "./autenticacao";
 
 export type Resultado = "ok" | "email_invalido" | "codigo_invalido" | "bloqueado";
 
-async function reservar(uso: "codigo-errado" | "codigo-pedido", email: string): Promise<boolean> {
+/** Conta a tentativa antes de conferir. False: passou do limite de 5 em 15 minutos. */
+export async function reservar(uso: "codigo-errado" | "codigo-pedido", email: string): Promise<boolean> {
   const { rows } = await conexoesDaEntrada().query<{ pode: boolean }>("SELECT reservar_tentativa($1) AS pode", [
     hmac(uso, email),
   ]);
   return rows[0]?.pode === true;
+}
+
+export async function limparTentativas(email: string): Promise<void> {
+  await conexoesDaEntrada().query("SELECT limpar_tentativas($1), limpar_tentativas($2)", [
+    hmac("codigo-errado", email),
+    hmac("codigo-pedido", email),
+  ]);
 }
 
 /** Responde igual para e-mail que existe e que não existe. */
@@ -37,10 +45,7 @@ export async function entrarComCodigo(
       headers: cabecalhos,
       returnHeaders: true,
     });
-    await conexoesDaEntrada().query("SELECT limpar_tentativas($1), limpar_tentativas($2)", [
-      hmac("codigo-errado", email),
-      hmac("codigo-pedido", email),
-    ]);
+    await limparTentativas(email);
     return { resultado: "ok", cookies: headers.getSetCookie() };
   } catch (erro) {
     if (erro instanceof APIError && erro.statusCode < 500) return { resultado: "codigo_invalido", cookies: [] };

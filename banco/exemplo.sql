@@ -2,7 +2,7 @@
 INSERT INTO usuario (email, papel) VALUES ('admin@vantae.example', 'admin');
 
 WITH e AS (
-  INSERT INTO empresa (nome, cnpj) VALUES ('Empresa Aurora', '11222333000181') RETURNING id
+  INSERT INTO empresa (nome, cnpj, preco_centavos) VALUES ('Empresa Aurora', '11222333000181', 400) RETURNING id
 ), u AS (
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT v.email, v.papel::papel_usuario, e.id
@@ -10,7 +10,7 @@ WITH e AS (
   RETURNING id, email, papel, empresa_id
 )
 INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
-SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-27.3' FROM u WHERE papel = 'colaborador';
+SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-28' FROM u WHERE papel = 'colaborador';
 
 WITH m AS (
   INSERT INTO marca (nome, cnpj) VALUES ('Cantina Exemplo', 'EXEMPLO0000154') RETURNING id
@@ -42,8 +42,8 @@ INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marc
 -- Dois meses já fechados, para o painel do RH. São números inventados: não batem com as poucas pessoas acima.
 INSERT INTO mes_fechado (mes)
 SELECT (date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') - m * interval '1 month')::date FROM generate_series(1, 2) AS m;
-INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
-SELECT e.id, f.mes, 120, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 78 ELSE 63 END
+INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, custo_centavos, ativos)
+SELECT e.id, f.mes, 120, 48000, CASE WHEN f.mes = (SELECT max(mes) FROM mes_fechado) THEN 78 ELSE 63 END
   FROM empresa e, mes_fechado f WHERE e.nome = 'Empresa Aurora';
 INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
 SELECT e.id, (SELECT max(mes) FROM mes_fechado) - v.atras * interval '1 month', v.categoria, v.pessoas, v.cupons, v.economia

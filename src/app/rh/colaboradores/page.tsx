@@ -23,6 +23,9 @@ export default async function PaginaDeColaboradores() {
         <Link href="/rh/colaboradores/importar" className="botao botao-secundario">
           Importar colaboradores
         </Link>
+        <Link href="/rh/divulgar" className="botao botao-secundario">
+          Divulgar o clube
+        </Link>
       </div>
       <p className={estilos.empresa}>
         {empresa.nome}, CNPJ {formatarCnpj(empresa.cnpj)}.{" "}

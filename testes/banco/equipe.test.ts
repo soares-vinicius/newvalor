@@ -119,7 +119,7 @@ it("na demonstração, a equipe não muda", async () => {
 });
 
 it("edita a empresa sem mexer no acesso do RH", async () => {
-  const dados = { nome: "Empresa Nova Aurora", cnpj: CNPJ, emailDoRh: "rh@aurora.example" };
+  const dados = { nome: "Empresa Nova Aurora", cnpj: CNPJ, emailDoRh: "rh@aurora.example", preco: "" };
   expect(await editarEmpresa(ADMIN, AURORA.empresa, dados)).toEqual({ ok: true });
   expect(await buscarParaEditar(ADMIN, AURORA.empresa)).toEqual({ ...dados, cnpj: "11222333000181" });
   expect(await usuarioDe("rh@aurora.example")).toBe(AURORA.rh);
@@ -129,7 +129,7 @@ it("edita a empresa sem mexer no acesso do RH", async () => {
 
 it("trocar o e-mail do RH tira o acesso de quem saiu e convida quem entrou", async () => {
   await abrirSessao(AURORA.rh);
-  const dados = { nome: "Empresa Aurora", cnpj: CNPJ, emailDoRh: "novo.rh@aurora.example" };
+  const dados = { nome: "Empresa Aurora", cnpj: CNPJ, emailDoRh: "novo.rh@aurora.example", preco: "" };
   expect(await editarEmpresa(ADMIN, AURORA.empresa, dados)).toEqual({ ok: true, conviteEnviado: true });
   expect(await sessoesDe(AURORA.rh)).toBe(0);
   expect(await buscarContexto(entrada, AURORA.rh)).toBeNull();
@@ -142,8 +142,8 @@ it("trocar o e-mail do RH tira o acesso de quem saiu e convida quem entrou", asy
 it("edição com dado inválido ou repetido não grava nada", async () => {
   await dono.query("UPDATE empresa SET cnpj = '11222333000181' WHERE nome = 'Empresa Brisa'");
   const editar = (mudanca: object) =>
-    editarEmpresa(ADMIN, AURORA.empresa, { nome: "Outro nome", cnpj: OUTRO_CNPJ, emailDoRh: "rh@aurora.example", ...mudanca });
-  expect(await editar({ nome: " ", cnpj: "1", emailDoRh: "x" })).toEqual({
+    editarEmpresa(ADMIN, AURORA.empresa, { nome: "Outro nome", cnpj: OUTRO_CNPJ, emailDoRh: "rh@aurora.example", preco: "", ...mudanca });
+  expect(await editar({ nome: " ", cnpj: "1", emailDoRh: "x", preco: "" })).toEqual({
     ok: false,
     erros: { nome: "invalido", cnpj: "invalido", emailDoRh: "invalido" },
   });
@@ -152,7 +152,7 @@ it("edição com dado inválido ou repetido não grava nada", async () => {
   expect(await buscarParaEditar(ADMIN, AURORA.empresa)).toMatchObject({ nome: "Empresa Aurora", emailDoRh: "rh@aurora.example" });
   expect(await buscarContexto(entrada, AURORA.rh)).toEqual(RH_AURORA);
   expect(await feitas()).toEqual([]);
-  expect(await editarEmpresa(ADMIN, "nao-existe", { nome: "X", cnpj: OUTRO_CNPJ, emailDoRh: "x@x.example" })).toEqual({
+  expect(await editarEmpresa(ADMIN, "nao-existe", { nome: "X", cnpj: OUTRO_CNPJ, emailDoRh: "x@x.example", preco: "" })).toEqual({
     ok: false,
     inexistente: true,
   });
@@ -291,4 +291,15 @@ it.each([RH_AURORA, PESSOA_AURORA, PARCEIRO])("o banco impede $papel de fazer o 
   await expect(editarLoja(intruso, MARCA, LOJA, { nome: "X", cidade: "Y" })).rejects.toMatchObject(negado);
   const dados = { nome: "X", cnpj: CNPJ, emailDoParceiro: "x@x.example" };
   await expect(editarMarca(intruso, MARCA, dados)).rejects.toMatchObject(negado);
+});
+
+it("o valor por pessoa é gravado em centavos, pode ficar em branco e recusa texto que não é valor", async () => {
+  const dados = { nome: "Empresa Aurora", cnpj: CNPJ, emailDoRh: "rh@aurora.example" };
+  const preco = async () => (await buscarParaEditar(ADMIN, AURORA.empresa))?.preco;
+  expect(await editarEmpresa(ADMIN, AURORA.empresa, { ...dados, preco: "R$ 4,5" })).toEqual({ ok: true });
+  expect(await preco()).toBe("4,50");
+  expect(await editarEmpresa(ADMIN, AURORA.empresa, { ...dados, preco: "quatro" })).toEqual({ ok: false, erros: { preco: "invalido" } });
+  expect(await preco()).toBe("4,50");
+  expect(await editarEmpresa(ADMIN, AURORA.empresa, { ...dados, preco: " " })).toEqual({ ok: true });
+  expect(await preco()).toBe("");
 });

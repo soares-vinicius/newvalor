@@ -12,6 +12,11 @@ export function formatarCentavos(centavos: number): string {
   return moeda.format(centavos / 100);
 }
 
+/** 400 vira "4,00", para campo de formulário e planilha. */
+export function escreverCentavos(centavos: number): string {
+  return `${Math.floor(centavos / 100)},${String(centavos % 100).padStart(2, "0")}`;
+}
+
 /** "1.234,56", "1234,5" e "12.50" viram centavos. Null se não for um valor maior que zero. */
 export function lerCentavos(texto: string): number | null {
   const limpo = texto.replace(/R\$|\s/g, "");

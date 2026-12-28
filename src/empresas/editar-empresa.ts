@@ -1,5 +1,6 @@
 import type { ContextoAdmin } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
+import { escreverCentavos } from "@/comum/formatar";
 import { semNulo } from "@/comum/texto";
 import { trocarResponsavel } from "@/entrada/responsavel";
 import { conferirEmpresa, erroDeRepetido, type DadosDaEmpresa, type ErrosDaEmpresa } from "./cadastrar-empresa";
@@ -14,15 +15,17 @@ export type ResultadoDaEdicao =
 /** Null se não existe. */
 export async function buscarParaEditar(contexto: ContextoAdmin, empresaId: string): Promise<DadosDaEmpresa | null> {
   const { rows } = await comContexto(contexto, (banco) =>
-    banco.query<DadosDaEmpresa>(
-      `SELECT nome, cnpj,
+    banco.query<Omit<DadosDaEmpresa, "preco"> & { preco: number | null }>(
+      `SELECT nome, cnpj, preco_centavos AS preco,
               coalesce((SELECT u.email FROM usuario u WHERE u.empresa_id = e.id AND u.papel = 'rh'
                          ORDER BY u.criado_em, u.id LIMIT 1), '') AS "emailDoRh"
          FROM empresa e WHERE id::text = $1`,
       [semNulo(empresaId)],
     ),
   );
-  return rows[0] ?? null;
+  if (!rows[0]) return null;
+  const { preco, ...dados } = rows[0];
+  return { ...dados, preco: preco === null ? "" : escreverCentavos(preco) };
 }
 
 /** Trocar o e-mail do RH passa o acesso para outra pessoa: a anterior sai na hora. */
@@ -33,13 +36,13 @@ export async function editarEmpresa(
 ): Promise<ResultadoDaEdicao> {
   const conferida = conferirEmpresa(digitado);
   if (!conferida.ok) return conferida;
-  const { nome, cnpj, email } = conferida;
+  const { nome, cnpj, email, preco } = conferida;
   let editada: { trocou: boolean; ativa: boolean } | null;
   try {
     editada = await comContexto(contexto, async (banco) => {
       const { rows } = await banco.query<{ id: string; ativa: boolean }>(
-        "UPDATE empresa SET nome = $2, cnpj = $3 WHERE id::text = $1 RETURNING id, situacao = 'ativa' AS ativa",
-        [empresaId, nome, cnpj],
+        "UPDATE empresa SET nome = $2, cnpj = $3, preco_centavos = $4 WHERE id::text = $1 RETURNING id, situacao = 'ativa' AS ativa",
+        [empresaId, nome, cnpj, preco],
       );
       if (!rows[0]) return null;
       const { id, ativa } = rows[0];
