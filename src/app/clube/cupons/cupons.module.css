@@ -95,6 +95,36 @@
   list-style: none;
 }
 
+.cashback {
+  margin-top: 2rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-do-cartao);
+  padding: 1.25rem;
+  background: var(--superficie);
+}
+
+.cashback h2 {
+  font-size: 1.0625rem;
+}
+
+.cashback form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 0.75rem;
+}
+
+.cashback .usos {
+  padding-left: 0;
+}
+
+.saldo {
+  color: var(--destaque);
+  font-family: var(--fonte-numero), sans-serif;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
 .economia {
   margin: 2rem 0 1.5rem;
 }

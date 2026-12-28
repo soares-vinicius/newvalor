@@ -15,6 +15,7 @@ export const TERMOS = [
       "Seu nome, telefone, endereço, foto e CPF, só se você preencher no seu perfil. Você pode mudar ou apagar quando quiser.",
       "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número só fica guardado, cifrado, se você o escrever no perfil.",
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
+      "Nas promoções de cashback, o saldo de cada uso e quando você o resgatou. É uma simulação: nenhum dinheiro é pago.",
       "Sua resposta sobre o cupom ter funcionado ou não e, se foi recusado, a loja, quando você disser.",
       "As promoções e lojas que você marca como favoritas, e de quais delas quer avisos.",
       "As lojas que você pede para entrar no clube.",
@@ -44,7 +45,7 @@ export const TERMOS = [
       "Seu e-mail. Se você trocar, ela vê o novo.",
       "Se você entrar pelo login da empresa: que você entrou e quando, no sistema de login dela.",
       "Se você entrou pelo convite: que você entrou e o e-mail que escreveu. O RH pode apagar a conta para você entrar de novo.",
-      "Ela não vê quais ofertas você abriu, o que marcou como favorito, que lojas pediu, se ligou os avisos, quais cupons gerou, quais foram recusados nem onde comprou.",
+      "Ela não vê quais ofertas você abriu, o que marcou como favorito, que lojas pediu, se ligou os avisos, quais cupons gerou, quais foram recusados, onde comprou nem seu saldo de cashback.",
     ],
   },
   {
@@ -71,7 +72,7 @@ export const TERMOS = [
   {
     titulo: "Se você sair da empresa",
     itens: [
-      `Seu acesso à ${NOME_PRODUTO} termina, e os cupons não usados são cancelados.`,
+      `Seu acesso à ${NOME_PRODUTO} termina, e os cupons não usados são cancelados. Você também deixa de ver o saldo de cashback, que é fictício.`,
       "O que você escreveu no perfil, seus favoritos, seus pedidos de loja e os avisos no celular são apagados.",
     ],
   },

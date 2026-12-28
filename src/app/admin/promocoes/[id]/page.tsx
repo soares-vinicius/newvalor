@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { FormularioDePromocao } from "@/app/parceiro/promocoes/formulario";
+import { emDemonstracao } from "@/config/demonstracao";
 import { listarLojasDaOferta } from "@/lojas/equipe";
 import { buscarParaEditar, buscarVersao } from "@/ofertas/ofertas";
 import estilos from "../../admin.module.css";
@@ -31,6 +32,7 @@ export default async function PaginaDeEdicaoDaPromocao({ params }: { params: Pro
       {motivo && <p>O que a equipe tinha pedido ao Parceiro: {motivo}</p>}
       <div className={`cartao ${estilos.secao}`}>
         <FormularioDePromocao
+          comCashback={emDemonstracao()}
           lojas={lojas}
           acao={salvar.bind(null, versao)}
           editar={{ ofertaId: id, aprovada, ...dados }}

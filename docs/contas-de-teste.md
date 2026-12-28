@@ -12,7 +12,7 @@ As quatro primeiras aparecem direto na entrada. As outras ficam em "Mais contas 
 | Equipe | Admin | Três pedidos esperando aprovação, um deles de mudança em promoção no ar; uma promoção fora do ar por cupons recusados, para conferir |
 | Empresa (RH) (Aurora) | RH | Painel com dois meses de números e o retorno do clube; convite, cartaz e mensagem em Divulgar o clube |
 | Parceiro (Cantina) | Parceiro | Uma promoção no ar e uma em análise |
-| Bruno | Funcionário | Etiquetas Ativado, Resgatado e Já usado; favoritos; aviso de duas promoções novas; economia de R$ 42,30; pergunta "Funcionou na loja?"; outro cupom de "19% em utilidades" depois que a Equipe a marca como conferida |
+| Bruno | Funcionário | Etiquetas Ativado, Resgatado e Já usado; favoritos; aviso de duas promoções novas; economia de R$ 42,30; cashback fictício com R$ 23,40 no saldo e um resgate; pergunta "Funcionou na loja?"; outro cupom de "19% em utilidades" depois que a Equipe a marca como conferida |
 | Carla | Funcionário | Primeiro acesso: os termos voltam a aparecer a cada entrada |
 | Fábio | Funcionário | Outra empresa, Boreal |
 | Empresa Cedro | RH | 60 pessoas em duas páginas; perfil a conferir (Igor), já validado (Helena), e-mail a confirmar (Júlia) e desligado (Kaio); duas pessoas sem e-mail, à espera do convite |
@@ -25,7 +25,7 @@ O convite do cartaz abre na demonstração, mas não pede CPF nem e-mail: a visi
 
 ## Filtros
 
-São 31 promoções visíveis, em duas páginas, com pelo menos duas em cada categoria.
+São 32 promoções visíveis, em duas páginas, com pelo menos duas em cada categoria.
 
 | Teste | Resultado esperado logo depois de os dados voltarem ao início |
 | --- | --- |
@@ -47,7 +47,12 @@ São 31 promoções visíveis, em duas páginas, com pelo menos duas em cada cat
 | "milk" | Leve 2, pague 1 |
 | "brinde" | Brinde: 1 caderno de bolso |
 | "frete" | Frete grátis |
+| "cashback" | 10% de cashback, na Casa Modelo (simulação) |
 | "servico exclusivo" | Serviço exclusivo: avaliação física sem custo |
+
+## Cashback fictício
+
+Nenhum dinheiro é pago. Entre como Bruno, abra a Carteira e toque em "Simular resgate". Para juntar saldo, gere um cupom da promoção da Casa Modelo e valide no caixa com o valor da compra. O Parceiro também cria promoções deste tipo, só na demonstração.
 
 ## Quero esta loja aqui
 

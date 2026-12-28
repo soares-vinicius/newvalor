@@ -47,8 +47,8 @@ function Mes({ meses, mes, adesao, custo, linhas, total }: Painel & { mes: strin
               <h2 id="total">Economia total</h2>
               <p className={estilos.numero}>{formatarCentavos(total.economia)}</p>
               <p className={estilos.nota}>
-                As lojas informam os valores, que não são conferidos com a nota. Brinde, frete grátis e outras vantagens sem valor em
-                reais contam como cupom usado, mas não somam aqui.
+                As lojas informam os valores, que não são conferidos com a nota. Cashback, brinde, frete grátis e outras vantagens
+                que não baixam o preço contam como cupom usado, mas não somam aqui.
               </p>
             </section>
             <section aria-labelledby="cupons" className="cartao">

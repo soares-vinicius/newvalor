@@ -11,6 +11,7 @@ import { variavel } from "@/config/ambiente";
 import { BotaoDeCupom } from "../[id]/gerar";
 import { descreverVantagem } from "@/ofertas/vantagem";
 import { CopiarCodigo } from "./copiar";
+import { Cashback } from "./cashback";
 import { Funcionou } from "./funcionou";
 import estilos from "./cupons.module.css";
 
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Carteira" };
 
 export default async function PaginaDeCupons() {
   const contexto = await exigirPapel("colaborador");
-  const [cupons, { usos, total }, aAvaliar, aRepor] = await Promise.all([
+  const [cupons, { usos, total, saldo }, aAvaliar, aRepor] = await Promise.all([
     listarCupons(contexto),
     listarUsos(contexto),
     listarAAvaliar(contexto),
@@ -110,6 +111,7 @@ export default async function PaginaDeCupons() {
           </ul>
         </section>
       )}
+      {usos.some(({ cashback }) => cashback !== null) && <Cashback saldo={saldo} usos={usos} />}
       <section className={estilos.economia} aria-labelledby="economia">
         <div className={estilos.resumo}>
           <h2 id="economia">Quanto você economizou</h2>
@@ -117,12 +119,12 @@ export default async function PaginaDeCupons() {
           <p>
             {usos.length === 0
               ? "O valor aparece aqui depois que você usar um cupom."
-              : "Soma dos descontos em reais e em porcentagem, com os valores que as lojas informaram. Brindes e outras vantagens não entram na soma."}
+              : "Soma dos descontos em reais e em porcentagem, com os valores que as lojas informaram. Cashback, brindes e outras vantagens não entram na soma."}
           </p>
         </div>
         {usos.length > 0 && (
           <ul className={`cartao ${estilos.usos}`}>
-            {usos.map(({ id, usadoEm, titulo, marca, loja, economia }) => (
+            {usos.map(({ id, usadoEm, titulo, marca, loja, economia, cashback }) => (
               <li key={id}>
                 <div>
                   <h3>{titulo}</h3>
@@ -132,7 +134,11 @@ export default async function PaginaDeCupons() {
                   </p>
                 </div>
                 <p className={economia === null ? estilos.nota : estilos.valor}>
-                  {economia === null ? "Sem valor em reais" : formatarCentavos(economia)}
+                  {economia !== null
+                    ? formatarCentavos(economia)
+                    : cashback !== null
+                      ? `${formatarCentavos(cashback)} de cashback`
+                      : "Sem valor em reais"}
                 </p>
               </li>
             ))}
