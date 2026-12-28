@@ -33,7 +33,7 @@ export default async function PaginaDoConvite({ params }: { params: Promise<{ co
             <p>O RH pode ter trocado o endereço. Peça o convite novo a ele.</p>
           </div>
         ) : emDemonstracao() ? (
-          <ConviteDeDemonstracao empresa={empresa.nome} />
+          <ConviteDeDemonstracao empresa={empresa.nome} tipo="funcionario" />
         ) : (
           <FormularioDoConvite convite={codigo} empresa={empresa.nome} />
         )}

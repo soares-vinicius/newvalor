@@ -8,6 +8,7 @@ type Linha = {
   colaborador_id: string | null;
   termos_versao: string | null;
   marca_id: string | null;
+  familiar: boolean;
 };
 
 /** Lê o papel e a empresa no banco a cada pedido. Null: a pessoa não tem mais acesso. */
@@ -26,6 +27,7 @@ export async function buscarContexto(banco: pg.Pool, usuarioId: string): Promise
       colaboradorId: linha.colaborador_id,
       // Texto novo pede aceite novo.
       termosAceitos: linha.termos_versao === VERSAO_DOS_TERMOS,
+      ...(linha.familiar && { familiar: true as const }),
     };
   }
   return null;

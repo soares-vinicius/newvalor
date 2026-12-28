@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
+import { Copiar } from "@/app/copiar";
 import { agirNoConvite, lembrar } from "./acoes";
 import estilos from "./divulgar.module.css";
 
@@ -30,26 +31,6 @@ export function Convite({ ligado, endereco }: { ligado: boolean; endereco: strin
       )}
       <p role="status">{aviso}</p>
     </form>
-  );
-}
-
-export function Copiar({ texto, rotulo, secundario }: { texto: string; rotulo: string; secundario?: boolean }) {
-  const [aviso, setAviso] = useState("");
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setAviso("Copiado.");
-    } catch {
-      setAviso("Não deu para copiar. Selecione o texto e copie.");
-    }
-  };
-  return (
-    <span className={estilos.copiar}>
-      <button type="button" className={secundario ? "botao botao-secundario" : "botao"} onClick={copiar}>
-        {rotulo}
-      </button>
-      <span role="status">{aviso}</span>
-    </span>
   );
 }
 

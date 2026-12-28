@@ -26,6 +26,9 @@ BEGIN
    WHERE u.email = p_email
       OR (u.papel = 'colaborador' AND EXISTS (SELECT 1 FROM usuario r WHERE r.email = p_email AND r.papel = 'rh'));
   DELETE FROM perfil WHERE usuario_id = ANY (v_apagar);
+  -- O nome do convite é texto livre: só ficam os dos exemplos.
+  DELETE FROM convite_familiar f USING colaborador c
+   WHERE c.id = f.titular_id AND c.usuario_id = ANY (v_apagar) AND f.apelido NOT IN ('Davi', 'Mãe');
   UPDATE usuario SET nome = '' WHERE id = ANY (v_apagar) AND nome <> '';
   IF NOT EXISTS (SELECT 1 FROM demonstracao WHERE preparada_em > now() - interval '24 hours')
      OR NOT EXISTS (SELECT 1 FROM usuario u, contexto_do_usuario(u.id) WHERE u.email = p_email) THEN

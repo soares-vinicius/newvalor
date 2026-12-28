@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
+import { Copiar } from "@/app/copiar";
 import { Moldura } from "@/app/moldura";
 import { formatarDataEHora } from "@/comum/formatar";
 import { buscarDivulgacao } from "@/divulgacao/divulgacao";
 import { mensagemDoWhatsApp } from "@/divulgacao/textos";
 import estilos from "./divulgar.module.css";
-import { Convite, Copiar, Lembrete } from "./formularios";
+import { Convite, Lembrete } from "./formularios";
 
 export const metadata: Metadata = { title: "Divulgar o clube" };
 
