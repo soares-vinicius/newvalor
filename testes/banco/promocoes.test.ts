@@ -5,7 +5,7 @@ import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { hojeEmSaoPaulo } from "../../src/comum/formatar";
 import { listarCupons } from "../../src/cupons/cupons";
 import { aprovarOferta, devolverOferta, listarEmAnalise } from "../../src/ofertas/aprovacao";
-import { buscarCondicoes, buscarOfertas, buscarPublica, listarPublicas } from "../../src/ofertas/buscar";
+import { buscarCondicoes, buscarNoMapa, buscarOfertas, buscarPublica, listarPublicas } from "../../src/ofertas/buscar";
 import { listarMudancas } from "../../src/ofertas/mudancas";
 import {
   buscarParaEditar,
@@ -30,7 +30,12 @@ const OUTRO: ContextoParceiro = {
 const CAMPOS = {
   titulo: "20% no jantar",
   categoria: "alimentacao",
+  tipo: "percentual",
   desconto: "20",
+  descontoEmReais: "",
+  leve: "",
+  pague: "",
+  beneficio: "",
   validade: "2099-12-31",
   limiteTotal: "50",
   limitePorPessoa: "2",
@@ -234,7 +239,7 @@ describe("mudança em promoção aprovada", () => {
     expect(pedido).toMatchObject({ titulo: DEPOIS.titulo, desconto: 30, antes: { titulo: CAMPOS.titulo, desconto: 20 } });
     expect(listarMudancas(pedido!.antes!, pedido!)).toEqual([
       { nome: "Nome", antes: CAMPOS.titulo },
-      { nome: "Desconto", antes: "20%" },
+      { nome: "Vantagem", antes: "20% de desconto" },
     ]);
     expect(await aprovarOferta(ADMIN, pedido!.id, pedido!.envio)).toBe(true);
     expect(await catalogo()).toEqual([{ titulo: DEPOIS.titulo }]);
@@ -424,5 +429,57 @@ describe("página pública", () => {
     }
     await pausarOferta(PARCEIRO, aberta);
     expect(await buscarPublica(aberta)).toBeNull();
+  });
+});
+
+describe("tipos de oferta", () => {
+  it.each([
+    [{ tipo: "valor", desconto: "", descontoEmReais: "20,50" }, { descontoCentavos: 2050 }],
+    [{ tipo: "leve_pague", desconto: "", leve: "3", pague: "2" }, { leve: 3, pague: 2 }],
+    [{ tipo: "brinde", desconto: "", beneficio: "1 café" }, { beneficio: "1 café" }],
+    [{ tipo: "frete_gratis", desconto: "" }, {}],
+    [{ tipo: "servico", desconto: "", beneficio: "Avaliação física" }, { beneficio: "Avaliação física" }],
+  ])("%o vai do Parceiro ao funcionário, e o formulário volta igual", async (mudanca, dados) => {
+    const campos = { ...CAMPOS, ...mudanca };
+    expect(await enviarOferta(PARCEIRO, campos, [LOJA])).toEqual({ ok: true });
+    const { id, envio } = (await listarEmAnalise(ADMIN))[0]!;
+    expect((await buscarParaEditar(PARCEIRO, id))!.campos).toMatchObject(mudanca);
+    await aprovarOferta(ADMIN, id, envio);
+    const esperado = { tipo: mudanca.tipo, desconto: null, ...dados };
+    expect((await buscarOfertas(PESSOA, {})).ofertas).toMatchObject([esperado]);
+    expect(await buscarCondicoes(PESSOA, id)).toMatchObject(esperado);
+    expect((await buscarNoMapa(PESSOA, { perto: ["São Paulo"] }))[0]!.ofertas).toEqual([
+      expect.objectContaining({ id, titulo: CAMPOS.titulo, marca: "Mercado Exemplo", ...esperado }),
+    ]);
+  });
+
+  it("a mudança de tipo aprovada troca todos os dados, e a fila mostra o que era antes", async () => {
+    await enviarOferta(PARCEIRO, CAMPOS, [LOJA]);
+    const { id, envio } = (await listarEmAnalise(ADMIN))[0]!;
+    await aprovarOferta(ADMIN, id, envio);
+    await editarOferta(PARCEIRO, id, { ...CAMPOS, tipo: "leve_pague", leve: "2", pague: "1" }, [LOJA]);
+    const pedido = (await listarEmAnalise(ADMIN))[0]!;
+    expect(listarMudancas(pedido.antes!, pedido)).toEqual([{ nome: "Vantagem", antes: "20% de desconto" }]);
+    await aprovarOferta(ADMIN, pedido.id, pedido.envio);
+    expect(await listarOfertas(PARCEIRO)).toMatchObject([{ id, tipo: "leve_pague", desconto: null, leve: 2, pague: 1 }]);
+  });
+
+  it("ordena as porcentagens, depois os valores em reais e por fim o resto; a busca acha pelo tipo e pelo brinde", async () => {
+    for (const mudanca of [
+      { titulo: "Entrega", tipo: "frete_gratis" }, { titulo: "R$ 5", tipo: "valor", descontoEmReais: "5" }, { titulo: "10%", desconto: "10" },
+      { titulo: "R$ 90", tipo: "valor", descontoEmReais: "90" }, { titulo: "30%", desconto: "30" }, { titulo: "Agrado", tipo: "brinde", beneficio: "Café" },
+    ]) await enviarOferta(PARCEIRO, { ...CAMPOS, ...mudanca }, [LOJA]);
+    for (const { id, envio } of await listarEmAnalise(ADMIN)) await aprovarOferta(ADMIN, id, envio);
+    const titulos = async (filtro: object) => (await buscarOfertas(PESSOA, filtro)).ofertas.map(({ titulo }) => titulo);
+    expect((await titulos({ ordem: "maior-desconto" })).slice(0, 4)).toEqual(["30%", "10%", "R$ 90", "R$ 5"]);
+    expect((await titulos({ ordem: "menor-desconto" })).slice(0, 4)).toEqual(["10%", "30%", "R$ 5", "R$ 90"]);
+    expect(await titulos({ busca: "frete grátis" })).toEqual(["Entrega"]);
+    expect(await titulos({ busca: "cafe" })).toEqual(["Agrado"]);
+    // Os nomes que a pessoa lê na tela, não os do banco.
+    await enviarOferta(PARCEIRO, { ...CAMPOS, titulo: "Professor", tipo: "servico", beneficio: "Avaliação" }, [LOJA]);
+    await enviarOferta(PARCEIRO, { ...CAMPOS, titulo: "Em dobro", tipo: "leve_pague", leve: "2", pague: "1" }, [LOJA]);
+    for (const { id, envio } of await listarEmAnalise(ADMIN)) await aprovarOferta(ADMIN, id, envio);
+    expect(await titulos({ busca: "servico exclusivo" })).toEqual(["Professor"]);
+    expect(await titulos({ busca: "leve 2 pague 1" })).toEqual(["Em dobro"]);
   });
 });

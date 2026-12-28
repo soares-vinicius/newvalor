@@ -1,11 +1,12 @@
 import { distanciaEmKm, RAIO_KM, type Posicao } from "./distancia";
+import type { Vantagem } from "./vantagem";
 
-export type OfertaNoMapa = { id: string; titulo: string; marca: string; desconto: number };
+export type OfertaNoMapa = { id: string; titulo: string; marca: string } & Vantagem;
 export type CidadeNoMapa = {
   cidade: string;
   /** Números das promoções da cidade. A mesma promoção tem o mesmo número em todas as cidades. */
   numeros: number[];
-  /** As de maior desconto. */
+  /** As de maior desconto em %; depois, as de outros tipos. */
   ofertas: OfertaNoMapa[];
 };
 export type CidadeLocalizada = CidadeNoMapa & Posicao;

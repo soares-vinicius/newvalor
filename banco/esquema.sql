@@ -17,6 +17,8 @@ CREATE TYPE situacao_colaborador AS ENUM ('convidado', 'ativo', 'desligado');
 CREATE TYPE situacao_oferta      AS ENUM ('em_analise', 'devolvida', 'publicada', 'pausada', 'encerrada');
 -- cupom: código de cada pessoa, validado no caixa. codigo: um código da própria marca, igual para todos.
 CREATE TYPE forma_de_uso         AS ENUM ('cupom', 'codigo');
+-- O que a pessoa ganha. Só 'percentual' e 'valor' viram economia em reais; nos outros, conta apenas o uso.
+CREATE TYPE tipo_de_oferta       AS ENUM ('percentual', 'valor', 'leve_pague', 'brinde', 'frete_gratis', 'servico');
 CREATE TYPE situacao_cupom       AS ENUM ('gerado', 'usado', 'vencido', 'cancelado');
 
 CREATE TABLE empresa (
@@ -133,7 +135,13 @@ CREATE TABLE oferta (
   marca_id           uuid NOT NULL REFERENCES marca,
   titulo             text NOT NULL,
   categoria          text NOT NULL,
-  desconto_percent   int NOT NULL CHECK (desconto_percent BETWEEN 1 AND 100),
+  tipo               tipo_de_oferta NOT NULL DEFAULT 'percentual',
+  -- Cada tipo preenche só as suas colunas; frete grátis não preenche nenhuma.
+  desconto_percent   int CHECK (desconto_percent BETWEEN 1 AND 100),
+  desconto_centavos  int CHECK (desconto_centavos > 0),
+  leve               int CHECK (leve BETWEEN 2 AND 99),
+  pague              int CHECK (pague >= 1),
+  beneficio          text CHECK (length(beneficio) BETWEEN 1 AND 80),
   inicio             timestamptz NOT NULL,
   fim                timestamptz NOT NULL,
   limite_total       int NOT NULL CHECK (limite_total > 0),
@@ -156,6 +164,10 @@ CREATE TABLE oferta (
   edicao_de          uuid UNIQUE,
   FOREIGN KEY (imagem_id, marca_id) REFERENCES imagem_da_oferta (id, marca_id),
   FOREIGN KEY (edicao_de, marca_id) REFERENCES oferta (id, marca_id),
+  CHECK ((tipo = 'percentual') = (desconto_percent IS NOT NULL)),
+  CHECK ((tipo = 'valor') = (desconto_centavos IS NOT NULL)),
+  CHECK ((tipo = 'leve_pague') = (leve IS NOT NULL) AND (tipo = 'leve_pague') = (pague IS NOT NULL) AND pague < leve),
+  CHECK ((tipo IN ('brinde', 'servico')) = (beneficio IS NOT NULL)),
   CHECK (edicao_de IS NULL OR situacao IN ('em_analise', 'devolvida')),
   CHECK ((forma = 'codigo') = (codigo_promocional IS NOT NULL)),
   CHECK ((situacao = 'devolvida') = (motivo_devolucao IS NOT NULL)),
@@ -182,7 +194,13 @@ CREATE TABLE cupom (
   colaborador_id     uuid NOT NULL,
   oferta_id          uuid NOT NULL REFERENCES oferta,
   codigo             text NOT NULL UNIQUE,
-  desconto_percent   int NOT NULL CHECK (desconto_percent BETWEEN 1 AND 100),  -- o prometido ao gerar: editar a promoção não muda
+  -- O prometido ao gerar, igual à oferta naquela hora: editar a promoção não muda.
+  tipo               tipo_de_oferta NOT NULL DEFAULT 'percentual',
+  desconto_percent   int CHECK (desconto_percent BETWEEN 1 AND 100),
+  desconto_centavos  int CHECK (desconto_centavos > 0),
+  leve               int CHECK (leve BETWEEN 2 AND 99),
+  pague              int CHECK (pague >= 1),
+  beneficio          text CHECK (length(beneficio) BETWEEN 1 AND 80),
   situacao           situacao_cupom NOT NULL DEFAULT 'gerado',
   gerado_em          timestamptz NOT NULL DEFAULT now(),
   expira_em          timestamptz NOT NULL,
@@ -191,8 +209,12 @@ CREATE TABLE cupom (
   economia_centavos  int CHECK (economia_centavos >= 0),
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id),
   FOREIGN KEY (oferta_id, loja_id) REFERENCES oferta_loja (oferta_id, loja_id),
-  CHECK ((situacao = 'usado')
-         = (usado_em IS NOT NULL AND loja_id IS NOT NULL AND economia_centavos IS NOT NULL))
+  CHECK ((tipo = 'percentual') = (desconto_percent IS NOT NULL)),
+  CHECK ((tipo = 'valor') = (desconto_centavos IS NOT NULL)),
+  CHECK ((tipo = 'leve_pague') = (leve IS NOT NULL) AND (tipo = 'leve_pague') = (pague IS NOT NULL) AND pague < leve),
+  CHECK ((tipo IN ('brinde', 'servico')) = (beneficio IS NOT NULL)),
+  CHECK ((situacao = 'usado') = (usado_em IS NOT NULL AND loja_id IS NOT NULL)),
+  CHECK ((economia_centavos IS NOT NULL) = (situacao = 'usado' AND tipo IN ('percentual', 'valor')))
 );
 -- Dois cliques simultâneos geram um só cupom em aberto.
 CREATE UNIQUE INDEX cupom_um_aberto ON cupom (oferta_id, colaborador_id) WHERE situacao = 'gerado';
@@ -212,6 +234,26 @@ CREATE TABLE favorito_marca (
   marca_id        uuid NOT NULL REFERENCES marca ON DELETE CASCADE,
   avisar_desde    timestamptz,  -- vazio: sem avisos. É novidade a promoção que entrou no ar depois disto
   PRIMARY KEY (colaborador_id, marca_id),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
+-- Compara nomes digitados por pessoas diferentes: "McDonald's" e "Mc Donalds" dão no mesmo.
+CREATE FUNCTION chave_do_nome(p_nome text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT regexp_replace(translate(lower(p_nome), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), '[^a-z0-9]', '', 'g')
+$$;
+
+-- "Quero esta loja aqui". A pessoa vê os próprios pedidos; a equipe vê só o nome, a cidade e a contagem; o RH não vê nada.
+CREATE TABLE pedido_de_loja (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  -- Com menos de 8 números, para ninguém guardar um CPF ou telefone aqui.
+  nome            text NOT NULL CHECK (length(nome) <= 120 AND length(regexp_replace(nome, '[^0-9]', '', 'g')) < 8),
+  cidade          text NOT NULL CHECK (length(cidade) <= 120 AND cidade !~ '[0-9]'),
+  chave_nome      text NOT NULL GENERATED ALWAYS AS (chave_do_nome(nome)) STORED CHECK (chave_nome <> ''),
+  chave_cidade    text NOT NULL GENERATED ALWAYS AS (chave_do_nome(cidade)) STORED CHECK (chave_cidade <> ''),
+  criado_em       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (colaborador_id, chave_nome, chave_cidade),  -- pedir de novo não conta duas vezes
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
@@ -286,6 +328,7 @@ ALTER TABLE troca_do_proprio_email ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorito_oferta    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorito_marca     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pedido_de_loja     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes_fechado        ENABLE ROW LEVEL SECURITY;
@@ -309,6 +352,8 @@ CREATE POLICY app_cupom ON cupom TO vantae_app
 CREATE POLICY app_favorito_oferta ON favorito_oferta TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_favorito_marca ON favorito_marca TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_pedido_de_loja ON pedido_de_loja TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_relatorio ON relatorio_mensal FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
@@ -357,6 +402,7 @@ CREATE POLICY admin_loja        ON loja               TO vantae_admin USING (tru
 CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (true);
 CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
 CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (true);
+CREATE POLICY admin_pedido_de_loja ON pedido_de_loja  FOR SELECT TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
 GRANT SELECT ON empresa, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
@@ -369,6 +415,7 @@ GRANT SELECT, INSERT, UPDATE ON colaborador, cupom TO vantae_app;
 GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
 GRANT SELECT, INSERT, DELETE ON favorito_oferta, favorito_marca TO vantae_app;
 GRANT UPDATE (avisar_desde) ON favorito_marca TO vantae_app;
+GRANT SELECT, INSERT (colaborador_id, empresa_id, nome, cidade), DELETE ON pedido_de_loja TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 
 GRANT SELECT ON marca TO vantae_parceiro;
@@ -376,9 +423,11 @@ GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codig
   ON loja TO vantae_parceiro;
 -- A situação fica fora do INSERT: promoção nova sempre entra em análise.
 GRANT SELECT,
-      INSERT (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
+      INSERT (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+              inicio, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca, edicao_de),
-      UPDATE (titulo, categoria, desconto_percent, fim, limite_total, limite_por_pessoa, descricao, etiquetas,
+      UPDATE (titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+              fim, limite_total, limite_por_pessoa, descricao, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca,
               situacao, motivo_devolucao, envio),
       DELETE  -- só a edição pendente; ver conferir_mudanca_do_parceiro
@@ -388,7 +437,8 @@ GRANT SELECT, INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_parceiro;
 GRANT INSERT (marca_id, jpeg) ON imagem_da_oferta TO vantae_admin;  -- a equipe também edita a promoção
 
 GRANT SELECT ON loja, oferta, oferta_loja TO vantae_loja;
-GRANT SELECT (id, empresa_id, oferta_id, codigo, desconto_percent, situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
+GRANT SELECT (id, empresa_id, oferta_id, codigo, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio,
+              situacao, gerado_em, expira_em, usado_em) ON cupom TO vantae_loja;
 GRANT UPDATE (situacao, usado_em, loja_id, economia_centavos) ON cupom TO vantae_loja;
 
 GRANT SELECT, INSERT, UPDATE ON empresa, marca, loja, oferta, oferta_loja TO vantae_admin;
@@ -399,6 +449,8 @@ GRANT DELETE ON usuario TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
+-- Sem a pessoa nem a empresa: para vender, basta saber quantos pediram.
+GRANT SELECT (nome, cidade, chave_nome, chave_cidade, criado_em) ON pedido_de_loja TO vantae_admin;
 
 -- Regras que precisam de uma única transação. Rodam com as permissões de quem chama.
 
@@ -428,9 +480,11 @@ BEGIN
   IF o.emitidos >= o.limite_total THEN RAISE EXCEPTION 'oferta_esgotada'; END IF;
 
   UPDATE oferta SET emitidos = emitidos + 1 WHERE id = p_oferta;
-  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, expira_em)
+  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo,
+                     tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, expira_em)
   VALUES (ctx_empresa(), quem, p_oferta,
-          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)), o.desconto_percent,
+          upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),
+          o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio,
           -- O código da marca é o mesmo para todos: a pessoa fica com ele enquanto a promoção durar.
           CASE o.forma WHEN 'codigo' THEN o.fim ELSE least(o.fim, now() + interval '24 hours') END)
   RETURNING * INTO c;
@@ -445,16 +499,19 @@ END $$;
 -- O cupom individual guarda as condições de quando foi gerado. O código da marca segue a promoção como ela está hoje.
 CREATE FUNCTION meus_cupons()
 RETURNS TABLE (id uuid, oferta_id uuid, forma forma_de_uso, codigo text, expira_em timestamptz, titulo text, marca text,
-               desconto int, lojas text[])
+               tipo tipo_de_oferta, desconto int, desconto_centavos int, leve int, pague int, beneficio text, lojas text[])
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT c.id, c.oferta_id, o.forma, coalesce(o.codigo_promocional, c.codigo), v.expira_em, o.titulo, m.nome,
-         CASE o.forma WHEN 'codigo' THEN o.desconto_percent ELSE c.desconto_percent END,
+         p.tipo, p.desconto_percent, p.desconto_centavos, p.leve, p.pague, p.beneficio,
          ARRAY(SELECT l.nome || ', ' || l.cidade FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
                 WHERE ol.oferta_id = o.id
                   AND (ol.removida_em IS NULL OR (o.forma = 'cupom' AND ol.removida_em > c.gerado_em))
                 ORDER BY lower(l.cidade), lower(l.nome))
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id
    CROSS JOIN LATERAL (SELECT CASE o.forma WHEN 'codigo' THEN o.fim ELSE c.expira_em END AS expira_em) v
+   CROSS JOIN LATERAL (SELECT o.tipo, o.desconto_percent, o.desconto_centavos, o.leve, o.pague, o.beneficio WHERE o.forma = 'codigo'
+                       UNION ALL
+                       SELECT c.tipo, c.desconto_percent, c.desconto_centavos, c.leve, c.pague, c.beneficio WHERE o.forma = 'cupom') p
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao = 'gerado' AND v.expira_em > now()
    ORDER BY v.expira_em, c.id
@@ -595,29 +652,39 @@ GRANT EXECUTE ON FUNCTION meu_perfil(), guardar_meu_cpf(bytea), guardar_minha_fo
   salvar_meu_perfil(text, text, text, text, text, text, text, text, text),
   pedir_minha_troca(text, bytea), confirmar_minha_troca(text, bytea) TO vantae_app, vantae_admin, vantae_parceiro;
 
+-- Quanto a pessoa deixou de pagar. NULL nos tipos sem valor em reais.
+CREATE FUNCTION economia_do_cupom(p_tipo tipo_de_oferta, p_percent int, p_centavos int, p_compra int) RETURNS int
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE p_tipo WHEN 'percentual' THEN (p_compra::bigint * p_percent / 100)::int
+                     WHEN 'valor' THEN least(p_centavos, p_compra) END
+$$;
+
 -- A aplicação confere antes o código do atendente e limita as tentativas.
+-- O valor da compra só é obrigatório quando o desconto é em reais ou em porcentagem. Devolve a economia.
 CREATE FUNCTION usar_cupom(p_codigo text, p_loja uuid, p_compra_centavos int)
 RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
   v_id uuid; v_empresa uuid; v_economia int; v_motivo text;
 BEGIN
-  IF p_compra_centavos IS NULL OR p_compra_centavos <= 0 THEN RAISE EXCEPTION 'valor_invalido'; END IF;
+  IF p_compra_centavos <= 0 THEN RAISE EXCEPTION 'valor_invalido'; END IF;
   -- Um só UPDATE condicional: quem chegar em segundo não encontra a linha.
   UPDATE cupom c
      SET situacao = 'usado', usado_em = now(), loja_id = p_loja,
-         economia_centavos = (p_compra_centavos::bigint * c.desconto_percent / 100)::int
+         economia_centavos = economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos)
     FROM oferta o
    WHERE c.codigo = p_codigo AND o.id = c.oferta_id AND o.forma = 'cupom'
      AND c.situacao = 'gerado' AND c.expira_em > now()
+     AND (p_compra_centavos IS NOT NULL OR c.tipo NOT IN ('percentual', 'valor'))
      AND EXISTS (SELECT 1 FROM oferta_loja ol WHERE ol.oferta_id = o.id AND ol.loja_id = p_loja
                    AND (ol.removida_em IS NULL OR ol.removida_em > c.gerado_em))
-  RETURNING c.id, c.empresa_id, (p_compra_centavos::bigint * c.desconto_percent / 100)::int
+  RETURNING c.id, c.empresa_id, economia_do_cupom(c.tipo, c.desconto_percent, c.desconto_centavos, p_compra_centavos)
        INTO v_id, v_empresa, v_economia;
   IF NOT FOUND THEN
     -- Só explica a recusa; a decisão já foi tomada no UPDATE acima.
     SELECT CASE
              WHEN situacao <> 'gerado' THEN 'cupom_' || situacao
              WHEN expira_em <= now()   THEN 'cupom_vencido'
+             WHEN p_compra_centavos IS NULL AND tipo IN ('percentual', 'valor') THEN 'valor_invalido'
              ELSE 'loja_nao_participa'
            END INTO v_motivo FROM cupom WHERE codigo = p_codigo;
     RAISE EXCEPTION '%', coalesce(v_motivo, 'cupom_inexistente');
@@ -667,7 +734,7 @@ BEGIN
 
     INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
     SELECT v_empresa, p_mes, CASE WHEN o.categoria = ANY (v_demais) THEN 'demais' ELSE o.categoria END,
-           count(DISTINCT c.colaborador_id), count(*), sum(c.economia_centavos)
+           count(DISTINCT c.colaborador_id), count(*), coalesce(sum(c.economia_centavos), 0)
       FROM cupom c JOIN oferta o ON o.id = c.oferta_id
      WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim
      GROUP BY 3 HAVING count(DISTINCT c.colaborador_id) >= 10;
@@ -687,6 +754,7 @@ BEGIN
   DELETE FROM troca_de_email WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_oferta WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_marca WHERE colaborador_id = NEW.id;
+  DELETE FROM pedido_de_loja WHERE colaborador_id = NEW.id;
   DELETE FROM troca_do_proprio_email WHERE usuario_id = NEW.usuario_id;
   DELETE FROM perfil WHERE usuario_id = NEW.usuario_id;
   UPDATE usuario SET nome = '' WHERE id = NEW.usuario_id;
@@ -774,7 +842,9 @@ BEGIN
   IF NOT FOUND THEN RETURN false; END IF;
 
   -- A forma de uso não muda: quem já pegou um cupom ficaria sem saber como usar.
-  UPDATE oferta SET titulo = e.titulo, categoria = e.categoria, desconto_percent = e.desconto_percent, fim = e.fim,
+  UPDATE oferta SET titulo = e.titulo, categoria = e.categoria, fim = e.fim,
+         tipo = e.tipo, desconto_percent = e.desconto_percent, desconto_centavos = e.desconto_centavos,
+         leve = e.leve, pague = e.pague, beneficio = e.beneficio,
          limite_total = greatest(e.limite_total, emitidos), limite_por_pessoa = e.limite_por_pessoa,
          descricao = e.descricao, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
          codigo_promocional = e.codigo_promocional, publica = e.publica, titulo_busca = e.titulo_busca,

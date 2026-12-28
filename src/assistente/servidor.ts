@@ -13,6 +13,7 @@ import { variavel } from "@/config/ambiente";
 import { NOME_PRODUTO } from "@/config/produto";
 import { buscarOfertas } from "@/ofertas/buscar";
 import { CATEGORIAS } from "@/ofertas/categorias";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { lerPainel } from "@/relatorio/painel";
 import { conferirAcesso, contextoDoAcesso } from "./acesso";
 import { enderecoDoMcp } from "./enderecos";
@@ -41,11 +42,12 @@ const RESPOSTA_DE_OFERTAS = objeto(
           titulo: texto,
           marca: texto,
           categoria: texto,
-          desconto_percentual: numero,
+          vantagem: { ...texto, description: "O que a pessoa ganha, como: 15% de desconto; Leve 3, pague 2; Frete grátis." },
+          desconto_percentual: { type: ["integer", "null"], description: "Null se a vantagem não é uma porcentagem." },
           valida_ate: { ...texto, format: "date-time" },
           cidades: { type: "array", items: texto },
         },
-        ["titulo", "marca", "categoria", "desconto_percentual", "valida_ate", "cidades"],
+        ["titulo", "marca", "categoria", "vantagem", "desconto_percentual", "valida_ate", "cidades"],
       ),
     },
     total: numero,
@@ -132,13 +134,14 @@ function criarServidor(): McpServer {
       const proximo = deslocamento + ofertas.length;
       const temMais = ofertas.length > 0 && proximo < total;
       return responder({
-        ofertas: ofertas.map(({ titulo, marca, categoria, desconto, fim, cidades }) => ({
-          titulo,
-          marca,
-          categoria,
-          desconto_percentual: desconto,
-          valida_ate: fim.toISOString(),
-          cidades,
+        ofertas: ofertas.map((oferta) => ({
+          titulo: oferta.titulo,
+          marca: oferta.marca,
+          categoria: oferta.categoria,
+          vantagem: descreverVantagem(oferta),
+          desconto_percentual: oferta.desconto,
+          valida_ate: oferta.fim.toISOString(),
+          cidades: oferta.cidades,
         })),
         total,
         tem_mais: temMais,

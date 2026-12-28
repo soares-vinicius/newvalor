@@ -14,6 +14,7 @@ import { contarNovas } from "@/favoritos/favoritos";
 import { buscarNoMapa, buscarOfertas } from "@/ofertas/buscar";
 import { buscarPerfil } from "@/perfil/perfil";
 import { Catalogo, POR_PAGINA } from "./catalogo";
+import { enderecoDoPedido } from "./endereco";
 import estilos from "./clube.module.css";
 
 export const metadata: Metadata = { title: "Promoções" };
@@ -83,6 +84,18 @@ export default async function PaginaDoClube({ searchParams }: Props) {
         </p>
       )}
       <Catalogo dados={catalogo} noMapa={noMapa} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
+      {contexto.papel === "colaborador" && (
+        <p className={estilos.pedirLoja}>
+          Não achou a loja que queria?{" "}
+          {/* O que a pessoa buscou sem achar já vai escrito no pedido. */}
+          <Link
+            href={enderecoDoPedido({ nome: catalogo.total === 0 ? catalogo.filtro.busca : undefined, cidade: catalogo.filtro.cidade })}
+            className="link"
+          >
+            Quero esta loja aqui
+          </Link>
+        </p>
+      )}
       {contexto.papel === "colaborador" && (
         <p className={estilos.dados}>
           <Link href="/termos" className="link">

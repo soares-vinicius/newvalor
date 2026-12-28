@@ -7,6 +7,7 @@ import { QrCode } from "@/app/qr-code";
 import { formatarCentavos, formatarData, formatarDataEHora } from "@/comum/formatar";
 import { listarCupons, listarUsos, separarCodigo } from "@/cupons/cupons";
 import { variavel } from "@/config/ambiente";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { CopiarCodigo } from "./copiar";
 import estilos from "./cupons.module.css";
 
@@ -20,14 +21,14 @@ export default async function PaginaDeCupons() {
       <h1>Meus cupons</h1>
       <p>{cupons.length === 0 ? "Você não tem cupom para usar agora." : "Mostre o código a quem atende no caixa."}</p>
       <ul className={estilos.cupons}>
-        {cupons.map(({ id, forma, codigo, expiraEm, titulo, marca, desconto, lojas }) => (
+        {cupons.map(({ id, forma, codigo, expiraEm, titulo, marca, lojas, ...vantagem }) => (
           <li key={id}>
             <div className={estilos.promocao}>
               <SeloDaMarca marca={marca} />
               <div>
                 <h2>{titulo}</h2>
                 <p>
-                  {marca}, {desconto}% de desconto
+                  {marca}, {descreverVantagem(vantagem)}
                 </p>
               </div>
             </div>
@@ -64,7 +65,7 @@ export default async function PaginaDeCupons() {
           <p>
             {usos.length === 0
               ? "O valor aparece aqui depois que você usar um cupom."
-              : "Soma dos cupons usados, com os valores que as lojas informaram."}
+              : "Soma dos descontos em reais e em porcentagem, com os valores que as lojas informaram. Brindes e outras vantagens não entram na soma."}
           </p>
         </div>
         {usos.length > 0 && (
@@ -78,7 +79,9 @@ export default async function PaginaDeCupons() {
                     {loja}, em {formatarData(usadoEm)}
                   </p>
                 </div>
-                <p className={estilos.valor}>{formatarCentavos(economia)}</p>
+                <p className={economia === null ? estilos.nota : estilos.valor}>
+                  {economia === null ? "Sem valor em reais" : formatarCentavos(economia)}
+                </p>
               </li>
             ))}
           </ul>

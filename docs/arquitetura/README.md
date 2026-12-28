@@ -73,7 +73,12 @@ classDiagram
     +UUID id
     +String titulo
     +String categoria
+    +TipoDeOferta tipo
     +int descontoPercent
+    +int descontoCentavos
+    +int leve
+    +int pague
+    +String beneficio
     +DateTime inicio
     +DateTime fim
     +int limiteTotal
@@ -92,6 +97,11 @@ classDiagram
     +String nome
     +SituacaoMarca situacao
   }
+  class PedidoDeLoja {
+    +String nome
+    +String cidade
+    +DateTime criadoEm
+  }
   class RegistroAuditoria {
     +DateTime ocorridoEm
     +String ator
@@ -107,6 +117,7 @@ classDiagram
   Colaborador "1" -- "0..*" Cupom
   Colaborador "0..*" -- "0..*" Oferta : favorita
   Colaborador "0..*" -- "0..*" Marca : favorita e pede avisos
+  Colaborador "1" -- "0..20" PedidoDeLoja : quer esta loja aqui
   Oferta "1" -- "0..*" Cupom
   Loja "0..1" -- "0..*" Cupom : usado em
   Oferta "0..*" -- "1..*" Loja : vale em
@@ -123,8 +134,8 @@ classDiagram
 |---|---|---|---|
 | Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca, com as lojas e promoções dela |
 | Empresa (RH) | `rh` | `vantae_app` | Pessoas da própria empresa, números agregados e o catálogo |
-| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons e favoritos, e o catálogo |
-| Equipe interna | `admin` | `vantae_admin` | Empresas, marcas, lojas, promoções e acesso da própria equipe |
+| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons, favoritos e pedidos de loja, e o catálogo |
+| Equipe interna | `admin` | `vantae_admin` | Empresas, marcas, lojas, promoções, quantas pessoas pediram cada loja e acesso da própria equipe |
 
 Os diagramas em imagem são de antes do perfil do Parceiro e ainda não o mostram.
 

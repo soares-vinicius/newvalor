@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatarData } from "@/comum/formatar";
 import type { OfertaNoCatalogo } from "@/ofertas/buscar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { Foto, SeloDaMarca } from "../foto";
 import estilos from "./cartao.module.css";
 import { Favoritar } from "./favoritar";
@@ -10,7 +11,7 @@ type Props = { oferta: OfertaNoCatalogo; favoritar?: boolean; prioridade?: boole
 
 /** O cartão inteiro leva à promoção, mas o link é só o título, para o leitor de tela dizer uma coisa só. */
 export function CartaoDaOferta({ oferta, favoritar, prioridade }: Props) {
-  const { id, titulo, marca, categoria, desconto, fim, imagemId, cidades, favorita, situacao } = oferta;
+  const { id, titulo, marca, categoria, fim, imagemId, cidades, favorita, situacao } = oferta;
   return (
     <li className={estilos.cartao}>
       <div className={estilos.foto}>
@@ -28,7 +29,7 @@ export function CartaoDaOferta({ oferta, favoritar, prioridade }: Props) {
           <Link href={`/clube/${id}`}>{titulo}</Link>
         </h2>
         <p>{marca}</p>
-        <p className={estilos.desconto}>{desconto}% de desconto</p>
+        <p className={estilos.desconto}>{descreverVantagem(oferta)}</p>
         <p className={estilos.detalhe}>
           {nomeDaCategoria(categoria)}, em {resumirCidades(cidades)}
         </p>

@@ -11,6 +11,7 @@ import { NOME_PRODUTO } from "@/config/produto";
 import { buscarPublica, type OfertaPublica } from "@/ofertas/buscar";
 import { enderecoPublico, idDoEndereco } from "@/ofertas/endereco";
 import { LIMITES } from "@/ofertas/validar";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import estilos from "./promocao.module.css";
 
 type Props = { params: Promise<{ endereco: string }> };
@@ -72,7 +73,7 @@ export default async function PaginaPublica({ params }: Props) {
         </div>
         <h1>{oferta.titulo}</h1>
         <p>{oferta.marca}</p>
-        <p className={estilos.desconto}>{oferta.desconto}% de desconto</p>
+        <p className={estilos.desconto}>{descreverVantagem(oferta)}</p>
         <p>
           Vale até {formatarData(oferta.fim)}, em {oferta.cidades.join(", ")}
         </p>
@@ -90,8 +91,9 @@ export default async function PaginaPublica({ params }: Props) {
   );
 }
 
-function resumir({ desconto, marca, cidades, fim }: OfertaPublica): string {
-  return encurtar(`${desconto}% de desconto em ${marca}, ${cidades.join(", ")}. Vale até ${formatarData(fim)}.`);
+function resumir(oferta: OfertaPublica): string {
+  const { marca, cidades, fim } = oferta;
+  return encurtar(`${descreverVantagem(oferta)} em ${marca}, ${cidades.join(", ")}. Vale até ${formatarData(fim)}.`);
 }
 
 /** Corta na última palavra inteira que cabe no resultado do buscador. */

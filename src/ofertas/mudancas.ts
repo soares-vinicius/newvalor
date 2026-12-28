@@ -1,6 +1,7 @@
 import { formatarData } from "@/comum/formatar";
 import { nomeDaCategoria } from "./categorias";
 import type { ConteudoDaOferta } from "./ofertas";
+import { descreverVantagem } from "./vantagem";
 
 const numero = new Intl.NumberFormat("pt-BR");
 const ouVazio = (texto: string | null) => texto || "vazio";
@@ -10,7 +11,7 @@ const DADOS: { nome: string; ler: (oferta: ConteudoDaOferta) => string }[] = [
   { nome: "Nome", ler: ({ titulo }) => titulo },
   { nome: "Descrição", ler: ({ descricao }) => ouVazio(descricao) },
   { nome: "Categoria", ler: ({ categoria }) => nomeDaCategoria(categoria) },
-  { nome: "Desconto", ler: ({ desconto }) => `${desconto}%` },
+  { nome: "Vantagem", ler: descreverVantagem },
   { nome: "Validade", ler: ({ fim }) => formatarData(fim) },
   { nome: "Código promocional", ler: ({ codigoPromocional }) => ouVazio(codigoPromocional) },
   { nome: "Total de cupons", ler: ({ limiteTotal }) => numero.format(limiteTotal) },

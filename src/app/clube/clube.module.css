@@ -147,6 +147,13 @@
   background: var(--superficie);
 }
 
+.pedirLoja {
+  margin-top: 1.5rem;
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+  background: #e9edf4;
+}
+
 .dados {
   margin-top: 1.5rem;
 }

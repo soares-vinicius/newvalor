@@ -9,6 +9,7 @@ import { Moldura } from "@/app/moldura";
 import { formatarData } from "@/comum/formatar";
 import { buscarLojaFavorita } from "@/favoritos/favoritos";
 import { buscarCondicoes, buscarOfertas, type LojaDaOferta } from "@/ofertas/buscar";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { CartaoDaOferta, EtiquetaDaSituacao } from "../cartao";
 import { AvisarDaLoja, Favoritar } from "../favoritar";
 import cartao from "../cartao.module.css";
@@ -53,9 +54,11 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
           <EtiquetaDaSituacao situacao={oferta.situacao} />
         </div>
         <dl className={`cartao ${estilos.regras}`}>
-          <div>
-            <Rotulo icone="promocoes">Desconto</Rotulo>
-            <dd className={estilos.desconto}>{oferta.desconto}%</dd>
+          <div className={oferta.desconto ? undefined : estilos.larga}>
+            <Rotulo icone="promocoes">{oferta.desconto ? "Desconto" : "Vantagem"}</Rotulo>
+            <dd className={oferta.beneficio ? estilos.beneficio : estilos.desconto}>
+              {oferta.desconto ? `${oferta.desconto}%` : descreverVantagem(oferta)}
+            </dd>
           </div>
           <div>
             <Rotulo icone="validade">Vale até</Rotulo>
