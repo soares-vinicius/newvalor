@@ -23,7 +23,7 @@ export async function avancar(anterior: Estado, dados: FormData): Promise<Estado
 
   if (acao === "entrar") {
     const { resultado } = await entrarComCodigo(email, campo(dados, "codigo"), await headers());
-    if (resultado === "ok") redirect(continuarAutorizacao(campo(dados, "autorizacao")) ?? "/clube");
+    if (resultado === "ok") redirect(continuarAutorizacao(campo(dados, "autorizacao")) ?? "/inicio");
     return { etapa: "codigo", email, erro: ERROS[resultado] };
   }
 
@@ -40,7 +40,7 @@ export async function entrarComo(_: boolean, dados: FormData): Promise<boolean> 
     console.error("Falha ao entrar na demonstração:", erro);
     return true;
   }
-  redirect(continuarAutorizacao(campo(dados, "autorizacao")) ?? "/clube");
+  redirect(continuarAutorizacao(campo(dados, "autorizacao")) ?? "/inicio");
 }
 
 export async function sair(): Promise<void> {

@@ -15,7 +15,7 @@ export function BotaoDeCupom({ ofertaId, forma }: { ofertaId: string; forma: For
       </button>
       <p className={estilos.prazo}>
         {forma === "codigo"
-          ? "É um código da própria marca. Ele fica guardado em Meus cupons enquanto a promoção durar."
+          ? "É um código da própria marca. Ele fica guardado na Carteira enquanto a promoção durar."
           : "Depois de gerado, o cupom vale por até 24 horas."}
       </p>
       <p role="status" className="erro">

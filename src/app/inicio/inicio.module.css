@@ -1,0 +1,73 @@
+.busca {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 1.25rem;
+}
+
+/* Cabem três por linha no celular: são nove. */
+.categorias {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 1.25rem 0 1.75rem;
+}
+
+.categorias a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.375rem;
+  min-height: 5rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-do-cartao);
+  padding: 0.5rem 0.25rem;
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.categorias a:hover {
+  border-color: var(--azul);
+}
+
+.topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Corre de lado; um pedaço do próximo cartão mostra que há mais. */
+.destaques {
+  display: grid;
+  grid-auto-columns: min(17rem, 80%);
+  grid-auto-flow: column;
+  gap: 1rem;
+  margin: 0 -1.25rem;
+  padding: 0.25rem 1.25rem 1rem;
+  overflow-x: auto;
+  scroll-padding: 0 1.25rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.destaques > li {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 60rem) {
+  .categorias {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+
+  .destaques {
+    margin-inline: 0;
+    padding-inline: 0;
+    scroll-padding: 0;
+  }
+}

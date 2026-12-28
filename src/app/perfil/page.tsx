@@ -113,9 +113,18 @@ export default async function PaginaDoPerfil() {
         )}
       </section>
       {funcionario && (
-        <Link href="/termos" className="link">
-          Como usamos seus dados
-        </Link>
+        <ul className={estilos.atalhos}>
+          <li>
+            <Link href="/assistente" className="link">
+              Ligar um assistente de IA
+            </Link>
+          </li>
+          <li>
+            <Link href="/termos" className="link">
+              Como usamos seus dados
+            </Link>
+          </li>
+        </ul>
       )}
     </Moldura>
   );

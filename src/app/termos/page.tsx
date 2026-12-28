@@ -64,7 +64,7 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
         </p>
       )}
       {!falta && (
-        <Link href={contexto ? "/clube" : "/"} className="link">
+        <Link href={contexto ? "/inicio" : "/"} className="link">
           Voltar ao início
         </Link>
       )}

@@ -7,6 +7,7 @@ const coracao = (page: Page) => daCantina(page).getByRole("button", { name: "Pro
 test("a pessoa favorita a promoção e a loja, liga o aviso e recebe a novidade", async ({ page, browser }) => {
   test.slow(); // passa pelo Parceiro e pela equipe
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   // As contas de exemplo são poucas: os favoritos da Ana ficam só com este teste.
   await naVezDe("favoritos", async () => {
     await expect(coracao(page)).toHaveAttribute("aria-pressed", "false");
@@ -68,6 +69,7 @@ test("a pessoa favorita a promoção e a loja, liga o aviso e recebe a novidade"
 
 test("sem conexão, o coração volta e a tela explica", async ({ page, context }) => {
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   const doMercado = page.getByRole("listitem").filter({ hasText: "10% nas compras do mês" });
   await context.setOffline(true);
   await doMercado.getByRole("button", { name: /^Promoção favorita/ }).click();

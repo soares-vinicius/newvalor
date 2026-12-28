@@ -1,6 +1,6 @@
 # Marca Nexo
 
-Situação: proposta, 28/12/2026
+Situação: aceita, 28/12/2026
 
 ## Contexto
 
@@ -12,7 +12,9 @@ Kenai trouxe o manual da marca Nexo. O produto deixa de se chamar Vantaê e troc
 - **Cores** ficam em `src/app/globals.css`, com o uso de cada uma no comentário.
 - **O verde `#00C896` leva texto azul, nunca branco.** Branco sobre ele tem contraste de cerca de 2 para 1, e a leitura exige 4,5. Pelo mesmo motivo, texto verde sobre fundo claro usa um tom mais escuro. `contraste.test.ts` confere os pares.
 - **Fontes:** Plus Jakarta Sans nos títulos, Inter no texto e Space Grotesk em números e códigos. São baixadas na publicação e servidas pelo próprio site.
-- **O símbolo é um desenho nosso**, dois elos entrelaçados, porque a imagem do logotipo não veio no PDF. Quando o arquivo oficial chegar, trocar `logo.tsx`, `icon.svg`, `apple-icon.png` e `public/icones`.
+- **O símbolo** é o arquivo enviado por Kenai em 28/12/2026, em `public/marca`. Sobre o azul, a fita azul fica branca, porque sumiria no fundo.
+- **Menu do funcionário:** Início, Explorar, Carteira e Perfil, como no manual. Favoritos fica no topo da tela, e o assistente de IA, no Perfil. O Início fica em `/inicio`, e o Explorar continua em `/clube`, para os endereços antigos valerem.
+- **Categorias:** entra Viagens. Varejo continua dividido em Mercado, Moda e Casa, que ajudam mais na busca.
 - **Sem números de vitrine.** O manual sugere "+450 empresas" e "94% de satisfação" na página inicial. Não há cliente real, então eles ficam fora.
 
 ## O que ainda usa o nome antigo
@@ -22,5 +24,5 @@ O endereço do site, os papéis do banco (`vantae_*`), o pacote e o e-mail fict�
 ## Fora desta mudança
 
 - Formulário para pedir demonstração: coleta dado pessoal novo.
-- Menu Início, Explorar, Carteira e Perfil, carrossel de destaques e categorias Varejo e Viagens.
 - Entrada por código da empresa ou SSO, segmentação e relatório de conversões da marca.
+- Marcas mais usadas no painel do RH: exige agrupar por marca sem expor grupos com menos de 10 pessoas.

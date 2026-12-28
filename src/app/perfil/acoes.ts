@@ -21,7 +21,7 @@ export async function salvar(_: EstadoDosDados, formulario: FormData): Promise<E
   const digitados = Object.fromEntries(CAMPOS_DO_PERFIL.map((nome) => [nome, campo(formulario, nome)])) as DadosDoPerfil;
   const resultado = await salvarPerfil(contexto, digitados);
   if (!resultado.ok) return { dados: digitados, erros: resultado.erros };
-  revalidatePath("/clube"); // sem isto, o botão Voltar mostraria a saudação com o nome antigo
+  revalidatePath("/inicio"); // sem isto, o botão Voltar mostraria a saudação com o nome antigo
   const { dados } = resultado;
   return {
     dados: { ...dados, telefone: formatarTelefone(dados.telefone), cep: formatarCep(dados.cep) },

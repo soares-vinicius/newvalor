@@ -148,7 +148,7 @@ export default function PaginaInicial() {
       </main>
       <footer className={estilos.rodape}>
         <div>
-          <Logo />
+          <Logo sobreAzul />
           <p>
             Atende em uma loja parceira? <Link href="/loja">Valide um cupom</Link>
           </p>

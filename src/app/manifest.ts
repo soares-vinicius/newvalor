@@ -9,7 +9,7 @@ export default function manifesto(): MetadataRoute.Manifest {
     short_name: NOME_PRODUTO,
     description: DESCRICAO,
     lang: "pt-BR",
-    start_url: "/clube", // quem não entrou vai para a entrada
+    start_url: "/inicio", // quem não entrou vai para a entrada
     scope: "/",
     display: "standalone",
     background_color: "#0f2942",

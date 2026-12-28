@@ -55,7 +55,7 @@ export default async function PaginaDeFavoritos() {
           <p>Abra uma promoção e toque em “Loja favorita”. Depois você escolhe se quer aviso das novas.</p>
         ) : (
           <>
-            <p>Os avisos aparecem na página de promoções e, se você ligar, também no celular.</p>
+            <p>Os avisos aparecem no Início e, se você ligar, também no celular.</p>
             <ul className={estilos.lojas}>
               {lojas.map(({ id, nome, avisa, promocoes }) => (
                 <li key={id} className="cartao">

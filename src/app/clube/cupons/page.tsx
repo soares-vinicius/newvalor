@@ -10,14 +10,14 @@ import { variavel } from "@/config/ambiente";
 import { CopiarCodigo } from "./copiar";
 import estilos from "./cupons.module.css";
 
-export const metadata: Metadata = { title: "Meus cupons" };
+export const metadata: Metadata = { title: "Carteira" };
 
 export default async function PaginaDeCupons() {
   const contexto = await exigirPapel("colaborador");
   const [cupons, { usos, total }] = await Promise.all([listarCupons(contexto), listarUsos(contexto)]);
   return (
     <Moldura papel="colaborador" atual="cupons">
-      <h1>Meus cupons</h1>
+      <h1>Carteira</h1>
       <p>{cupons.length === 0 ? "Você não tem cupom para usar agora." : "Mostre o código a quem atende no caixa."}</p>
       <ul className={estilos.cupons}>
         {cupons.map(({ id, forma, codigo, expiraEm, titulo, marca, desconto, lojas }) => (

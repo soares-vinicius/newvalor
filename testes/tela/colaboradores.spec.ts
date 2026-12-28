@@ -97,7 +97,7 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   const telaDoCaio = await outroAparelho.newPage();
   await entrar(telaDoCaio, email);
   await telaDoCaio.getByRole("button", { name: "Aceitar e ativar minha conta" }).click();
-  await expect(telaDoCaio).toHaveURL(/\/clube$/);
+  await expect(telaDoCaio).toHaveURL(/\/inicio$/);
 
   await page.getByRole("link", { name: "Ver colaboradores" }).click();
   await page.getByLabel("Buscar por nome ou e-mail").fill(email);
@@ -112,7 +112,7 @@ test("o RH desliga uma pessoa, só depois de confirmar, e a sessão aberta dela 
   await page.keyboard.press("Escape");
   await expect(abrir).toBeFocused();
   await telaDoCaio.reload();
-  await expect(telaDoCaio).toHaveURL(/\/clube$/);
+  await expect(telaDoCaio).toHaveURL(/\/inicio$/);
 
   await abrir.click();
   await page.getByRole("button", { name: "Desligar e bloquear" }).click();

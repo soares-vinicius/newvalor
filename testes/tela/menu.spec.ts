@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { entrar, semRolagemLateral } from "./apoio";
 
 const PERFIS = [
-  { email: "ana@aurora.example", paginas: ["Promoções", "Favoritos", "Meus cupons", "Assistente de IA"] },
+  { email: "ana@aurora.example", paginas: ["Início", "Explorar", "Carteira", "Perfil"] },
   { email: "rh@aurora.example", paginas: ["Promoções", "Colaboradores", "Painel", "Assistente de IA"] },
   { email: "parceiro@cantina.example", paginas: ["Lojas", "Promoções"] },
   { email: "admin@vantae.example", paginas: ["Empresas", "Marcas", "Promoções", "Equipe"] },

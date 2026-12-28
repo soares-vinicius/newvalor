@@ -1,15 +1,13 @@
+import Image from "next/image";
 import { NOME_PRODUTO } from "@/config/produto";
+import claro from "../../public/marca/simbolo-sobre-azul.png";
+import oficial from "../../public/marca/simbolo.png";
 
-/** Dois elos entrelaçados e o nome. O nome e um dos elos herdam a cor de quem os contém, clara ou escura. */
-export function Logo() {
+/** Símbolo e nome, que herda a cor de quem o contém. Sobre o azul da marca, a fita azul do símbolo sumiria e fica branca. */
+export function Logo({ sobreAzul = false }: { sobreAzul?: boolean }) {
   return (
     <span className="logo">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" strokeWidth="3.2" aria-hidden="true">
-        <rect x="2.6" y="2.6" width="12" height="12" rx="3.6" stroke="currentColor" />
-        <rect x="9.4" y="9.4" width="12" height="12" rx="3.6" stroke="var(--acao)" />
-        {/* O primeiro elo volta por cima em um dos cruzamentos. */}
-        <path d="M14.6 6.6v5.2" stroke="currentColor" />
-      </svg>
+      <Image src={sobreAzul ? claro : oficial} alt="" width={30} height={30} loading="eager" />
       {NOME_PRODUTO}
     </span>
   );

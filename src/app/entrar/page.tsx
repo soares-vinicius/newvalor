@@ -23,12 +23,12 @@ type Endereco = { searchParams: Promise<Record<string, string | string[] | undef
 
 export default async function PaginaDeEntrada({ searchParams }: Endereco) {
   const autorizacao = pedidoDeAutorizacao(await searchParams);
-  if (await obterSessao(await headers())) redirect(continuarAutorizacao(autorizacao) ?? "/clube");
+  if (await obterSessao(await headers())) redirect(continuarAutorizacao(autorizacao) ?? "/inicio");
   return (
     <div className={estilos.pagina}>
       <header className={estilos.lateral}>
         <Link href="/">
-          <Logo />
+          <Logo sobreAzul />
         </Link>
         <div>
           <p>{SLOGAN}</p>

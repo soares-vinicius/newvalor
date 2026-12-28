@@ -4,8 +4,8 @@ import { codigoNovo, entrar, mensagensPara, semRolagemLateral } from "./apoio";
 
 test("a pessoa preenche, corrige e apaga os próprios dados só com o teclado", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
-  await page.getByRole("link", { name: "Meu perfil" }).press("Enter");
-  await expect(page.getByRole("link", { name: "Meu perfil" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "Perfil" }).press("Enter");
+  await expect(page.getByRole("link", { name: "Perfil" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("definition")).toHaveText(["ana@aurora.example", "Funcionário", "Empresa Aurora"]);
   await semRolagemLateral(page);
 
@@ -30,16 +30,16 @@ test("a pessoa preenche, corrige e apaga os próprios dados só com o teclado", 
   await expect(campo("Telefone com DDD")).toHaveValue("(11) 91234-5678");
   await expect(campo("CEP")).toHaveValue("01001-000");
   await expect(campo("Estado")).toHaveValue("SP");
-  await page.getByRole("link", { name: "Promoções" }).click();
-  await expect(page.getByText("Olá, Ana Souza! Você entrou pela Empresa Aurora.")).toBeVisible();
+  await page.getByRole("link", { name: "Início" }).click();
+  await expect(page.getByText("Olá, Ana Souza!")).toBeVisible();
 
   await page.goto("/perfil");
   for (const rotulo of ["Nome", "Telefone com DDD", "CEP", "Rua ou avenida", "Número", "Cidade"]) await campo(rotulo).fill("");
   await campo("Estado").selectOption("");
   await campo("Nome").press("Enter");
   await expect(page.getByText("Dados salvos.")).toBeVisible();
-  await page.goto("/clube");
-  await expect(page.getByText("Olá,")).toHaveCount(0);
+  await page.goto("/inicio");
+  await expect(page.getByRole("heading", { name: "Olá!" })).toBeVisible();
 });
 
 test("o CPF salvo mostra só o final, e o número inteiro não volta para a tela", async ({ page }) => {
