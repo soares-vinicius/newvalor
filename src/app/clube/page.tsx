@@ -11,7 +11,7 @@ import { formatarCentavos } from "@/comum/formatar";
 import { listarUsos } from "@/cupons/cupons";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { contarNovas } from "@/favoritos/favoritos";
-import { buscarOfertas } from "@/ofertas/buscar";
+import { buscarNoMapa, buscarOfertas } from "@/ofertas/buscar";
 import { buscarPerfil } from "@/perfil/perfil";
 import { Catalogo, POR_PAGINA } from "./catalogo";
 import estilos from "./clube.module.css";
@@ -48,6 +48,8 @@ export default async function PaginaDoClube({ searchParams }: Props) {
     buscarPerfil(contexto),
   ]);
 
+  const noMapa = await buscarNoMapa(contexto, catalogo.filtro);
+
   return (
     <Moldura papel={contexto.papel} atual="promocoes">
       <div className={estilos.boasVindas}>
@@ -80,7 +82,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
           </Link>
         </p>
       )}
-      <Catalogo dados={catalogo} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
+      <Catalogo dados={catalogo} noMapa={noMapa} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
       {contexto.papel === "colaborador" && (
         <p className={estilos.dados}>
           <Link href="/termos" className="link">

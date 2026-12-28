@@ -4,20 +4,31 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import type { Filtro } from "@/ofertas/buscar";
-import { ordenarPorDistancia, RAIO_KM, type Lugar } from "@/ofertas/distancia";
+import { ordenarPorDistancia, RAIO_KM, type Lugar, type Posicao } from "@/ofertas/distancia";
+import type { Forma } from "@/ofertas/malha";
+import type { CidadeLocalizada } from "@/ofertas/mapa";
 import { Icone } from "../icone";
 import estilos from "./clube.module.css";
 import { endereco } from "./endereco";
+import { MapaDasOfertas } from "./mapa";
 
-type Props = { lugares: Lugar[]; filtro: Filtro };
+type Props = {
+  lugares: Lugar[];
+  filtro: Filtro;
+  mapa: { formas: Forma[]; cidades: CidadeLocalizada[] } | null;
+};
+
+/** Só na memória desta aba, para o "Você" continuar no mapa ao voltar de uma promoção. Recarregar a página apaga. */
+let ultimaPosicao: Posicao | undefined;
 
 /** Compara a posição com as cidades aqui no aparelho. Para o servidor vão só os nomes das cidades próximas. */
-export function ProximoAMim({ lugares, filtro }: Props) {
+export function ProximoAMim({ lugares, filtro, mapa }: Props) {
   const ativo = Boolean(filtro.perto);
   const router = useRouter();
   const [aviso, setAviso] = useState<ReactNode>("");
   const [localizando, setLocalizando] = useState(false);
   const [abrindo, abrir] = useTransition();
+  const [posicao, setPosicao] = useState(ultimaPosicao);
   const ocupado = localizando || abrindo;
 
   const terminar = (resultado: ReactNode) => {
@@ -27,6 +38,8 @@ export function ProximoAMim({ lugares, filtro }: Props) {
 
   const filtrar = ({ coords }: GeolocationPosition) => {
     const cidades = ordenarPorDistancia(coords, lugares);
+    ultimaPosicao = { latitude: coords.latitude, longitude: coords.longitude };
+    setPosicao(ultimaPosicao);
     const perto = cidades.filter(({ km }) => km <= RAIO_KM).map(({ cidade }) => cidade);
     const maisProxima = cidades[0];
     if (perto.length > 0) {
@@ -66,21 +79,24 @@ export function ProximoAMim({ lugares, filtro }: Props) {
   };
 
   return (
-    <div className={estilos.proximo}>
-      <button
-        type="button"
-        className="botao botao-secundario"
-        aria-pressed={ativo}
-        aria-describedby="sobre-a-localizacao"
-        onClick={alternar}
-      >
-        <Icone nome="local" />
-        Próximo a mim
-      </button>
-      <p id="sobre-a-localizacao">
-        Cidades a até {RAIO_KM} km. Sua localização fica no aparelho: só enviamos os nomes dessas cidades.
-      </p>
-      <p role="status">{localizando ? "Procurando sua localização…" : aviso}</p>
-    </div>
+    <>
+      <div className={estilos.proximo}>
+        <button
+          type="button"
+          className="botao botao-secundario"
+          aria-pressed={ativo}
+          aria-describedby="sobre-a-localizacao"
+          onClick={alternar}
+        >
+          <Icone nome="local" />
+          Próximo a mim
+        </button>
+        <p id="sobre-a-localizacao">
+          Cidades a até {RAIO_KM} km. Sua localização fica no aparelho: só enviamos os nomes dessas cidades.
+        </p>
+        <p role="status">{localizando ? "Procurando sua localização…" : aviso}</p>
+      </div>
+      {mapa && <MapaDasOfertas {...mapa} filtro={filtro} posicao={posicao} />}
+    </>
   );
 }
