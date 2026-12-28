@@ -226,7 +226,7 @@ describe("no banco da demonstração", () => {
 
     it("com promoções que não podem aparecer", async () => {
       const bruno = await contextoDe<ContextoColaborador>("funcionario-bruno");
-      for (const busca of ["carnes", "refrigerantes", "congelados", "frios", "jaquetas", "acessórios", "toda a loja", "marca inativa"]) {
+      for (const busca of ["carnes", "refrigerantes", "congelados", "utilidades", "frios", "jaquetas", "acessórios", "toda a loja", "marca inativa"]) {
         expect((await dono.query("SELECT 1 FROM oferta WHERE strpos(titulo, $1) > 0", [busca])).rowCount, busca).toBe(1);
         expect((await buscarOfertas(bruno, { busca })).total, busca).toBe(0);
       }

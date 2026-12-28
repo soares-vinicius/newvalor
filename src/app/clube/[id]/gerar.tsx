@@ -5,13 +5,15 @@ import type { FormaDeUso } from "@/ofertas/validar";
 import { gerar } from "./acoes";
 import estilos from "./condicoes.module.css";
 
-export function BotaoDeCupom({ ofertaId, forma }: { ofertaId: string; forma: FormaDeUso }) {
+type Props = { ofertaId: string; forma: FormaDeUso; rotulo?: string };
+
+export function BotaoDeCupom({ ofertaId, forma, rotulo = "Gerar cupom" }: Props) {
   const [recusa, enviar, enviando] = useActionState(gerar, null);
   return (
     <form action={enviar}>
       <input type="hidden" name="ofertaId" value={ofertaId} />
       <button className={`botao ${estilos.acao}`} disabled={enviando}>
-        {enviando ? "Aguarde…" : forma === "codigo" ? "Pegar código" : "Gerar cupom"}
+        {enviando ? "Aguarde…" : forma === "codigo" ? "Pegar código" : rotulo}
       </button>
       <p className={estilos.prazo}>
         {forma === "codigo"

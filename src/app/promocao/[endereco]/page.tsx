@@ -10,6 +10,7 @@ import { variavel } from "@/config/ambiente";
 import { NOME_PRODUTO } from "@/config/produto";
 import { buscarPublica, type OfertaPublica } from "@/ofertas/buscar";
 import { enderecoPublico, idDoEndereco } from "@/ofertas/endereco";
+import { exemploDePreco } from "@/ofertas/exemplo";
 import { LIMITES } from "@/ofertas/validar";
 import estilos from "./promocao.module.css";
 
@@ -73,9 +74,15 @@ export default async function PaginaPublica({ params }: Props) {
         <h1>{oferta.titulo}</h1>
         <p>{oferta.marca}</p>
         <p className={estilos.desconto}>{oferta.desconto}% de desconto</p>
+        <p>{exemploDePreco(oferta)}</p>
         <p>
           Vale até {formatarData(oferta.fim)}, em {oferta.cidades.join(", ")}
         </p>
+        {oferta.naoValePara && (
+          <p className={estilos.descricao}>
+            <strong>Não vale para:</strong> {oferta.naoValePara}
+          </p>
+        )}
         {oferta.descricao && <p className={estilos.descricao}>{oferta.descricao}</p>}
         <Etiquetas etiquetas={oferta.etiquetas} />
         <section className={`cartao ${estilos.chamada}`} aria-labelledby="usar">

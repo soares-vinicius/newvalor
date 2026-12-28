@@ -13,6 +13,8 @@ export type Cupom = {
   marca: string;
   desconto: number;
   lojas: string[];
+  /** Fora do ar porque lojas recusaram cupons. O cupom ainda vale, mas a pessoa precisa saber. */
+  suspensa: boolean;
 };
 
 const RECUSAS = ["oferta_indisponivel", "limite_por_pessoa", "oferta_esgotada", "colaborador_sem_acesso"] as const;
@@ -41,7 +43,7 @@ export async function gerarCupom(contexto: ContextoColaborador, ofertaId: string
 export async function listarCupons(contexto: ContextoColaborador): Promise<Cupom[]> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<Cupom>(
-      `SELECT id, oferta_id AS "ofertaId", forma, codigo, expira_em AS "expiraEm", titulo, marca, desconto, lojas FROM meus_cupons()`,
+      `SELECT id, oferta_id AS "ofertaId", forma, codigo, expira_em AS "expiraEm", titulo, marca, desconto, lojas, suspensa FROM meus_cupons()`,
     ),
   );
   return rows;

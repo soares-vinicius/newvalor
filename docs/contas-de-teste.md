@@ -9,10 +9,10 @@ As quatro primeiras aparecem direto na entrada. As outras ficam em "Mais contas 
 | Conta | Tipo | O que dá para testar |
 | --- | --- | --- |
 | Funcionário (Ana) | Funcionário | Uso comum, sem nada marcado |
-| Equipe | Admin | Três pedidos esperando aprovação, um deles de mudança em promoção no ar |
+| Equipe | Admin | Três pedidos esperando aprovação, um deles de mudança em promoção no ar; uma promoção fora do ar por cupons recusados, para conferir |
 | Empresa (RH) (Aurora) | RH | Painel com dois meses de números |
 | Parceiro (Cantina) | Parceiro | Uma promoção no ar e uma em análise |
-| Bruno | Funcionário | Etiquetas Ativado, Resgatado e Já usado; favoritos; aviso de duas promoções novas; economia de R$ 42,30 |
+| Bruno | Funcionário | Etiquetas Ativado, Resgatado e Já usado; favoritos; aviso de duas promoções novas; economia de R$ 42,30; pergunta "Funcionou na loja?"; outro cupom de "19% em utilidades" depois que a Equipe a marca como conferida |
 | Carla | Funcionário | Primeiro acesso: os termos voltam a aparecer a cada entrada |
 | Fábio | Funcionário | Outra empresa, Boreal |
 | Empresa Cedro | RH | 60 pessoas em duas páginas; perfil a conferir (Igor), já validado (Helena), e-mail a confirmar (Júlia) e desligado (Kaio) |
@@ -35,6 +35,6 @@ São 25 promoções visíveis, em duas páginas, com pelo menos duas em cada cat
 | Maior desconto | Começa por 70%, da Livraria Exemplo |
 | Menor desconto | Começa por 5%, do Mercado Exemplo |
 | Próximo a mim | Encontra promoção perto de qualquer capital |
-| Buscar "carnes", "refrigerantes", "congelados" ou "jaquetas" | Nenhuma: futura, vencida, esgotada e pausada não aparecem |
+| Buscar "carnes", "refrigerantes", "congelados", "jaquetas" ou "utilidades" | Nenhuma: futura, vencida, esgotada, pausada e com cupons recusados não aparecem |
 
 Para usar um cupom no caixa, entre como Parceiro, troque o código da loja e digite o código novo em "Validar cupom".

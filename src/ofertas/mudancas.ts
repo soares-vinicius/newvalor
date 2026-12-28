@@ -9,6 +9,7 @@ const ouVazio = (texto: string | null) => texto || "vazio";
 const DADOS: { nome: string; ler: (oferta: ConteudoDaOferta) => string }[] = [
   { nome: "Nome", ler: ({ titulo }) => titulo },
   { nome: "Descrição", ler: ({ descricao }) => ouVazio(descricao) },
+  { nome: "Não vale para", ler: ({ naoValePara }) => ouVazio(naoValePara) },
   { nome: "Categoria", ler: ({ categoria }) => nomeDaCategoria(categoria) },
   { nome: "Desconto", ler: ({ desconto }) => `${desconto}%` },
   { nome: "Validade", ler: ({ fim }) => formatarData(fim) },

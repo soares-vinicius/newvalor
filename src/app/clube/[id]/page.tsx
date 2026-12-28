@@ -9,7 +9,8 @@ import { Moldura } from "@/app/moldura";
 import { formatarData } from "@/comum/formatar";
 import { buscarLojaFavorita } from "@/favoritos/favoritos";
 import { buscarCondicoes, buscarOfertas, type LojaDaOferta } from "@/ofertas/buscar";
-import { CartaoDaOferta, EtiquetaDaSituacao } from "../cartao";
+import { exemploDePreco } from "@/ofertas/exemplo";
+import { CartaoDaOferta, EtiquetaDaSituacao, SeloDeConferida } from "../cartao";
 import { AvisarDaLoja, Favoritar } from "../favoritar";
 import cartao from "../cartao.module.css";
 import { BotaoDeCupom } from "./gerar";
@@ -40,6 +41,7 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         <div className={estilos.titulo}>
           <h1>{oferta.titulo}</h1>
           <p>{oferta.marca}</p>
+          {oferta.conferidaEm && <SeloDeConferida em={oferta.conferidaEm} />}
         </div>
         <div className={estilos.foto}>
           <Foto
@@ -80,6 +82,16 @@ export default async function PaginaDaPromocao({ params }: { params: Promise<{ i
         </dl>
         <section aria-labelledby="cupom" className={estilos.cupom}>
           <h2 id="cupom">{doCodigo ? (aberto ? "Seu código está pronto" : "Código promocional") : aberto ? "Seu cupom está pronto" : "Cupom"}</h2>
+          <div className={estilos.antes}>
+            {oferta.naoValePara && (
+              <p className={estilos.naoVale}>
+                <strong>Não vale para:</strong> {oferta.naoValePara}
+              </p>
+            )}
+            <p>
+              <strong>Exemplo:</strong> {exemploDePreco(oferta)}
+            </p>
+          </div>
           {contexto.papel === "rh" && <p>{doCodigo ? "Só os funcionários pegam o código." : "Só os funcionários geram cupons."}</p>}
           {oferta.situacao === "usada" && <p>Você já usou esta promoção o máximo de vezes.</p>}
           {pessoa &&

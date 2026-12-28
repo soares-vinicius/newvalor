@@ -155,3 +155,12 @@ it("nem o RH nem a equipe leem quem ligou os avisos", async () => {
   }
   await expect(comContexto(ANA, (banco) => banco.query("SELECT separar_avisos()"))).rejects.toThrow("permission denied");
 });
+
+it("promoção que saiu do ar por recusa na loja não gera aviso", async () => {
+  await ligarAparelho(ANA, CELULAR);
+  servico.mockClear();
+  await publicar("Recusada");
+  await dono.query("UPDATE oferta SET suspensa_em = now() WHERE titulo = 'Recusada'");
+  await avisarNovidades(ADMIN);
+  expect(avisados()).toEqual([]);
+});

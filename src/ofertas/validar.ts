@@ -8,6 +8,8 @@ export type FormaDeUso = "cupom" | "codigo";
 export type CamposDaOferta = {
   titulo: string;
   descricao: string;
+  /** O que fica fora do desconto. Aparece em destaque ao lado do botão. */
+  naoValePara: string;
   categoria: string;
   desconto: string;
   validade: string;
@@ -27,6 +29,8 @@ export type CamposDaOferta = {
 export type OfertaValida = {
   titulo: string;
   descricao: string;
+  /** O que fica fora do desconto. Aparece em destaque ao lado do botão. */
+  naoValePara: string;
   categoria: string;
   desconto: number;
   /** Último dia em que vale, no horário de São Paulo, como "2027-01-05". */
@@ -46,6 +50,7 @@ export type ErrosDaOferta = Partial<Record<keyof CamposDaOferta | "lojas" | "ima
 
 export const LIMITES = {
   descricao: 1000,
+  naoValePara: 300,
   imagemDescricao: 200,
   tituloBusca: 60,
   descricaoBusca: 160,
@@ -71,6 +76,7 @@ export function validarOferta(
   const { validade } = digitado;
   // O navegador envia quebra de linha com dois caracteres; conta como um, igual ao que a pessoa vê.
   const descricao = digitado.descricao.replace(/\r\n?/g, "\n").trim();
+  const naoValePara = umaLinha(digitado.naoValePara);
   const [imagemDescricao, tituloBusca, descricaoBusca] = [digitado.imagemDescricao, digitado.tituloBusca, digitado.descricaoBusca].map(
     umaLinha,
   ) as [string, string, string];
@@ -78,6 +84,7 @@ export function validarOferta(
   const erros: ErrosDaOferta = {};
   if (!titulo) erros.titulo = "invalido";
   if (descricao.length > LIMITES.descricao) erros.descricao = "invalido";
+  if (naoValePara.length > LIMITES.naoValePara) erros.naoValePara = "invalido";
   if (!categoria) erros.categoria = "invalido";
   if (!desconto) erros.desconto = "invalido";
   if (!dataExiste(validade)) erros.validade = "invalido";
@@ -102,6 +109,7 @@ export function validarOferta(
     oferta: {
       titulo,
       descricao,
+      naoValePara,
       categoria,
       desconto,
       validade,

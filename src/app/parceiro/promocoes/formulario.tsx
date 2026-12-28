@@ -12,6 +12,7 @@ import estilos from "./promocoes.module.css";
 const VAZIO: CamposDaOferta = {
   titulo: "",
   descricao: "",
+  naoValePara: "",
   categoria: "",
   desconto: "",
   validade: "",
@@ -31,9 +32,16 @@ const DA_OFERTA = [
   {
     nome: "descricao",
     rotulo: "Descrição",
-    ajuda: "Opcional. Conte o que está incluído e o que não vale.",
+    ajuda: "Opcional. Conte o que está incluído.",
     tipo: "longo",
     maximo: LIMITES.descricao,
+  },
+  {
+    nome: "naoValePara",
+    rotulo: "Não vale para",
+    ajuda: "Opcional. Aparece em destaque ao lado do botão. Exemplo: bebidas, sobremesas e feriados.",
+    tipo: "longo",
+    maximo: LIMITES.naoValePara,
   },
   { nome: "categoria", rotulo: "Categoria", opcoes: CATEGORIAS },
   { nome: "desconto", rotulo: "Desconto em %", teclado: "numeric" },

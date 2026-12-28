@@ -35,6 +35,7 @@ const CAMPOS = {
   limiteTotal: "50",
   limitePorPessoa: "2",
   descricao: "",
+  naoValePara: "",
   forma: "cupom",
   codigoPromocional: "",
   imagemDescricao: "",

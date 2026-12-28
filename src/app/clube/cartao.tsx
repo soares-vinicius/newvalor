@@ -4,13 +4,14 @@ import type { OfertaNoCatalogo } from "@/ofertas/buscar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
 import { Foto, SeloDaMarca } from "../foto";
 import estilos from "./cartao.module.css";
+import { Icone } from "../icone";
 import { Favoritar } from "./favoritar";
 
 type Props = { oferta: OfertaNoCatalogo; favoritar?: boolean; prioridade?: boolean };
 
 /** O cartão inteiro leva à promoção, mas o link é só o título, para o leitor de tela dizer uma coisa só. */
 export function CartaoDaOferta({ oferta, favoritar, prioridade }: Props) {
-  const { id, titulo, marca, categoria, desconto, fim, imagemId, cidades, favorita, situacao } = oferta;
+  const { id, titulo, marca, categoria, desconto, fim, imagemId, cidades, favorita, situacao, conferidaEm } = oferta;
   return (
     <li className={estilos.cartao}>
       <div className={estilos.foto}>
@@ -33,6 +34,7 @@ export function CartaoDaOferta({ oferta, favoritar, prioridade }: Props) {
           {nomeDaCategoria(categoria)}, em {resumirCidades(cidades)}
         </p>
         <p className={estilos.detalhe}>Vale até {formatarData(fim)}</p>
+        {conferidaEm && <SeloDeConferida em={conferidaEm} />}
         <span className={`botao ${estilos.abrir}`} aria-hidden="true">
           Ver promoção
         </span>
@@ -48,6 +50,15 @@ const SITUACOES = { ativada: "Ativado", resgatada: "Resgatado", usada: "Já usad
 export function EtiquetaDaSituacao({ situacao }: Pick<OfertaNoCatalogo, "situacao">) {
   if (!situacao) return null;
   return <strong className={estilos.situacao}>{SITUACOES[situacao]}</strong>;
+}
+
+/** Diz só a data: se foi a equipe ou um cupom aceito, a pessoa que usou não aparece. */
+export function SeloDeConferida({ em }: { em: Date }) {
+  return (
+    <p className={estilos.conferida}>
+      <Icone nome="conferida" /> Conferida em {formatarData(em)}
+    </p>
+  );
 }
 
 /** Marca com muitas lojas não pode encher a tela de cidades. */
