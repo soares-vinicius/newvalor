@@ -130,7 +130,7 @@ it("mudar a porcentagem da promoção não muda o cupom já gerado", async () =>
 
 it("o Parceiro só cria cashback na demonstração, e a busca o encontra", async () => {
   const campos: CamposDaOferta = {
-    titulo: "Saldo de volta", descricao: "", naoValePara: "", categoria: "casa", tipo: "cashback", desconto: "", descontoEmReais: "", leve: "",
+    titulo: "Saldo de volta", descricao: "", naoValePara: "", precoInicial: "", categoria: "casa", tipo: "cashback", desconto: "", descontoEmReais: "", leve: "",
     pague: "", beneficio: "", cashback: "5", validade: "2099-12-31", forma: "cupom", codigoPromocional: "", limiteTotal: "10",
     limitePorPessoa: "1", imagemDescricao: "", etiquetas: "", publica: "", tituloBusca: "", descricaoBusca: "",
   };

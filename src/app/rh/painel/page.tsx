@@ -97,7 +97,7 @@ function Mes({ meses, mes, adesao, custo, linhas, total }: Painel & { mes: strin
             </div>
             <p className={estilos.nota}>
               Cada linha reúne pelo menos 10 pessoas. Categorias com menos gente são somadas em “Demais categorias”. Uma pessoa
-              pode aparecer em mais de uma linha.
+              pode aparecer em mais de uma linha. O uso dos familiares soma com o do funcionário, e juntos contam como uma pessoa.
             </p>
           </>
         )}

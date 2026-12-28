@@ -80,6 +80,13 @@ export default async function PaginaDeInicio() {
         />
         <button className="botao">Buscar</button>
       </Form>
+      <Link href="/clube/perguntar" className={estilos.perguntar}>
+        <Icone nome="assistente" tamanho={28} />
+        <span>
+          <strong>Pergunte ao assistente</strong>
+          “O que vale perto de mim por até R$&nbsp;50?”
+        </span>
+      </Link>
 
       <nav aria-label="Categorias" className={estilos.categorias}>
         {CATEGORIAS.filter(({ valor }) => valor !== "outros").map(({ valor, rotulo }) => (
@@ -107,6 +114,14 @@ export default async function PaginaDeInicio() {
           </ul>
         )}
       </section>
+      {!contexto.familiar && (
+        <p>
+          Sua família também pode usar os descontos.{" "}
+          <Link href="/clube/familiares" className="link">
+            Convidar familiares
+          </Link>
+        </p>
+      )}
     </Moldura>
   );
 }

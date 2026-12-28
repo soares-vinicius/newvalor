@@ -104,6 +104,7 @@ describe("no banco da demonstração", () => {
     ["funcionario-bruno", "colaborador"],
     ["funcionario-carla", "colaborador"],
     ["funcionario-fabio", "colaborador"],
+    ["familiar-davi", "colaborador"],
     ["rh-cedro", "rh"],
     ["rh-boreal", "rh"],
     ["parceiro-mercado", "parceiro"],
@@ -144,6 +145,16 @@ describe("no banco da demonstração", () => {
     );
     expect(rows).toContainEqual({ nome: "Ana Exemplo", telefone: "11900000000" });
     expect(rows.filter(({ nome, telefone }) => nome === "Visita" || telefone === "11912345678")).toEqual([]);
+  });
+
+  it("quem entra não vê o nome de familiar que a visita anterior escreveu", async () => {
+    vi.stubEnv("DEMONSTRACAO", "1");
+    await dono.query(
+      `INSERT INTO convite_familiar (titular_id, empresa_id, apelido, codigo, expira_em)
+       SELECT id, empresa_id, 'Escrito na visita', substr(md5('x'), 1, 20), now() + interval '7 days' FROM colaborador WHERE email = 'bruno@aurora.example'`,
+    );
+    await entrarNaDemonstracao("funcionario-bruno", SEM_COOKIE);
+    expect((await dono.query("SELECT apelido FROM convite_familiar ORDER BY 1")).rows).toEqual([{ apelido: "Davi" }, { apelido: "Mãe" }]);
   });
 
   it("nenhuma outra conta entra, e sem a variável ninguém entra", async () => {

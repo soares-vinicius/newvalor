@@ -14,6 +14,7 @@ const VAZIO: CamposDaOferta = {
   titulo: "",
   descricao: "",
   naoValePara: "",
+  precoInicial: "",
   categoria: "",
   tipo: "percentual",
   desconto: "",
@@ -49,6 +50,12 @@ const DA_OFERTA = [
     ajuda: "Opcional. Aparece em destaque ao lado do botão. Exemplo: bebidas, sobremesas e feriados.",
     tipo: "longo",
     maximo: LIMITES.naoValePara,
+  },
+  {
+    nome: "precoInicial",
+    rotulo: "A partir de quanto a pessoa paga",
+    ajuda: "Opcional, em reais e já com a vantagem. Ajuda quem procura por preço, como “até R$ 50”.",
+    teclado: "decimal",
   },
   { nome: "categoria", rotulo: "Categoria", opcoes: CATEGORIAS },
 ] as const;

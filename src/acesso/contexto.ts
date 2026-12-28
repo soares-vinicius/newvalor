@@ -8,6 +8,8 @@ export type ContextoColaborador = {
   empresaId: string;
   colaboradorId: string;
   termosAceitos: boolean;
+  /** Entrou pelo convite de um funcionário. Usa o clube igual, mas o RH não o vê e ele não convida ninguém. */
+  familiar?: true;
 };
 
 export type ContextoDeEmpresa = ContextoRh | ContextoColaborador;
@@ -23,5 +25,9 @@ export type Contexto = ContextoDeEmpresa | ContextoAdmin | ContextoParceiro;
 /** Quem ainda não entrou. O banco só mostra as promoções que o Parceiro marcou como públicas. */
 export const VISITANTE = { papel: "visitante" } as const;
 export type Visitante = typeof VISITANTE;
+
+/** O sistema de folha de uma empresa, que se identifica por uma chave e só cuida da lista de pessoas. usuarioId é o id da ligação. */
+export type ContextoDaFolha = { papel: "folha"; usuarioId: string; empresaId: string };
+export type QuemCuidaDaLista = ContextoRh | ContextoDaFolha;
 
 export type Papel = Contexto["papel"];

@@ -13,6 +13,7 @@ export type ConteudoDaOferta = {
   titulo: string;
   descricao: string;
   naoValePara: string;
+  precoInicialCentavos: number | null;
   categoria: string;
   fim: Date;
   limiteTotal: number;
@@ -42,7 +43,7 @@ export type ResultadoDoEnvio = { ok: true } | { ok: false; erros: ErrosDaOferta 
 
 /** Colunas de OfertaNaLista, para consultas em que a oferta se chama "o". */
 export const COLUNAS_DA_LISTA = `
-  o.id, o.titulo, o.descricao, o.nao_vale_para AS "naoValePara", o.categoria, ${colunasDaVantagem("o")}, o.fim, o.fim <= now() AS vencida,
+  o.id, o.titulo, o.descricao, o.nao_vale_para AS "naoValePara", o.preco_inicial_centavos AS "precoInicialCentavos", o.categoria, ${colunasDaVantagem("o")}, o.fim, o.fim <= now() AS vencida,
   o.limite_total AS "limiteTotal", o.limite_por_pessoa AS "limitePorPessoa",
   o.forma, o.codigo_promocional AS "codigoPromocional", o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao",
   o.etiquetas, o.publica, o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",
@@ -56,7 +57,7 @@ const FIM_DO_DIA = (parametro: string) =>
 
 /** Colunas que o Parceiro escreve e o valor de cada uma, na mesma ordem. */
 const COLUNAS = [
-  "titulo", "categoria", "tipo", "desconto_percent", "desconto_centavos", "leve", "pague", "beneficio", "cashback_percent", "fim", "limite_total", "limite_por_pessoa", "descricao", "nao_vale_para", "etiquetas",
+  "titulo", "categoria", "tipo", "desconto_percent", "desconto_centavos", "leve", "pague", "beneficio", "cashback_percent", "fim", "limite_total", "limite_por_pessoa", "descricao", "nao_vale_para", "preco_inicial_centavos", "etiquetas",
   "forma", "codigo_promocional", "imagem_descricao", "publica", "titulo_busca", "descricao_busca", "imagem_id",
 ];
 const PARAMETROS = COLUNAS.map((coluna, posicao) => (coluna === "fim" ? FIM_DO_DIA(`$${posicao + 1}`) : `$${posicao + 1}`));
@@ -75,6 +76,7 @@ const valores = (oferta: OfertaValida, imagemId: string | null) => [
   oferta.limitePorPessoa,
   oferta.descricao,
   oferta.naoValePara,
+  oferta.precoInicialCentavos,
   oferta.etiquetas,
   oferta.forma,
   oferta.codigoPromocional,
@@ -288,6 +290,7 @@ export async function buscarParaEditar(
       `SELECT v.titulo, v.descricao, v.nao_vale_para AS "naoValePara", v.categoria, v.tipo,
               coalesce(v.desconto_percent::text, '') AS desconto,
               coalesce(replace((v.desconto_centavos / 100.0)::numeric(12, 2)::text, '.', ','), '') AS "descontoEmReais",
+              coalesce(replace((v.preco_inicial_centavos / 100.0)::numeric(12, 2)::text, '.', ','), '') AS "precoInicial",
               coalesce(v.leve::text, '') AS leve, coalesce(v.pague::text, '') AS pague, coalesce(v.beneficio, '') AS beneficio,
               coalesce(v.cashback_percent::text, '') AS cashback,
               to_char(v.fim AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS validade,

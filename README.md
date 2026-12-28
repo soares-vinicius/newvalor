@@ -33,6 +33,13 @@ npm run relatorio:fechar
 npm run relatorio:fechar -- 2026-12
 ```
 
+## Ligar os sistemas de uma empresa
+
+- **Folha:** o RH cria uma chave em `/rh/folha`, e o sistema da empresa envia a lista em CSV para `/api/folha`. A tela traz o formato e um exemplo.
+- **Login da empresa:** a equipe liga em `/admin/empresas`, ao editar a empresa. Serve para Microsoft, Google e outros serviços com OpenID Connect.
+
+Veja a [decisão](docs/decisoes/0013-folha-e-login-da-empresa.md).
+
 ## Demonstração
 
 O site de demonstração roda na Vercel com um banco Neon próprio, e cada visita escolhe um perfil fictício, sem código. As variáveis são as do `.env.example`, com `DEMONSTRACAO=1`. A cada publicação, o banco é recriado se o esquema ou os exemplos mudaram. Veja a [decisão](docs/decisoes/0006-demonstracao-publica.md) e as [contas de teste](docs/contas-de-teste.md).

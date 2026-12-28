@@ -72,13 +72,40 @@ CREATE TABLE colaborador (
   termos_aceitos_em  timestamptz,
   troca_avisada_em   timestamptz,     -- última mensagem sobre troca de e-mail: no máximo uma por dia
   termos_versao      text,            -- qual texto a pessoa leu; ver src/termos/texto.ts
-  UNIQUE (empresa_id, cpf_hmac),      -- importar a mesma lista duas vezes não duplica ninguém
+  titular_id         uuid CHECK (titular_id <> id),  -- preenchido: é familiar deste funcionário, e o RH não vê a linha
   UNIQUE (id, empresa_id),
+  FOREIGN KEY (titular_id, empresa_id) REFERENCES colaborador (id, empresa_id),
   FOREIGN KEY (usuario_id, empresa_id) REFERENCES usuario (id, empresa_id),
   CHECK (situacao <> 'ativo' OR termos_aceitos_em IS NOT NULL),
   CHECK (usuario_id IS NULL OR email IS NOT NULL),
   CHECK ((termos_aceitos_em IS NULL) = (termos_versao IS NULL))
 );
+
+-- Importar a mesma lista duas vezes não duplica ninguém. São dois índices para o cadastro do RH não esbarrar em um
+-- familiar: a resposta contaria ao RH que a pessoa é da família de alguém.
+CREATE UNIQUE INDEX colaborador_cpf ON colaborador (empresa_id, cpf_hmac) WHERE titular_id IS NULL;
+CREATE UNIQUE INDEX familiar_cpf ON colaborador (empresa_id, cpf_hmac) WHERE titular_id IS NOT NULL;
+CREATE INDEX familiares_do_titular ON colaborador (titular_id) WHERE titular_id IS NOT NULL;
+
+-- Convite de um funcionário para um familiar. Vale para uma pessoa só. Depois da entrada, a linha liga os dois.
+CREATE TABLE convite_familiar (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  titular_id       uuid NOT NULL,
+  empresa_id       uuid NOT NULL,
+  -- Como o funcionário reconhece a pessoa na lista. Sem números, para ninguém guardar um CPF ou telefone aqui.
+  apelido          text NOT NULL CHECK (length(apelido) BETWEEN 1 AND 40 AND apelido !~ '[0-9]'),
+  codigo           text UNIQUE CHECK (codigo ~ '^[0-9a-f]{20}$'),  -- vazio depois da entrada
+  expira_em        timestamptz,
+  prova            bytea CHECK (octet_length(prova) = 32),  -- HMAC do CPF, do e-mail e do código enviado a ele
+  prova_expira_em  timestamptz,
+  familiar_id      uuid UNIQUE,
+  criado_em        timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (titular_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE,
+  FOREIGN KEY (familiar_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE,
+  CHECK ((codigo IS NULL) = (familiar_id IS NOT NULL)),
+  CHECK ((codigo IS NULL) = (expira_em IS NULL))
+);
+CREATE INDEX convite_do_titular ON convite_familiar (titular_id);
 
 -- O RH pediu outro e-mail para quem já tem acesso. Só vale depois que a pessoa entra com o atual e confirma.
 CREATE TABLE troca_de_email (
@@ -95,6 +122,35 @@ CREATE TABLE divulgacao (
   empresa_id   uuid PRIMARY KEY REFERENCES empresa,
   convite      text UNIQUE CHECK (convite ~ '^[0-9a-f]{20}$'),  -- vazio: desligado
   lembrete_em  timestamptz                                      -- no máximo um lembrete por semana
+);
+
+-- Ligação com o sistema de folha: ele envia a lista por conta própria, com uma chave que só vale para esta empresa.
+-- Trocar a chave troca também o id, que assina a auditoria.
+CREATE TABLE ligacao_da_folha (
+  empresa_id     uuid PRIMARY KEY REFERENCES empresa,
+  id             uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+  chave          bytea NOT NULL UNIQUE CHECK (octet_length(chave) = 32),  -- resumo da chave, que aparece uma vez só na tela
+  criada_em      timestamptz NOT NULL DEFAULT now(),
+  -- O último envio, só em números.
+  recebida_em    timestamptz,
+  novas          int NOT NULL DEFAULT 0,
+  atualizadas    int NOT NULL DEFAULT 0,
+  desligadas     int NOT NULL DEFAULT 0,
+  com_erro       int NOT NULL DEFAULT 0
+);
+
+-- Login da própria empresa (OpenID Connect). Só a equipe liga, depois de conferir que os domínios são da empresa.
+CREATE TABLE login_da_empresa (
+  empresa_id       uuid PRIMARY KEY REFERENCES empresa,
+  emissor          text NOT NULL CHECK (length(emissor) <= 300),
+  cliente          text NOT NULL CHECK (length(cliente) BETWEEN 1 AND 300),
+  segredo_cifrado  bytea NOT NULL,  -- chave fora do banco; ver src/login-da-empresa/cifra.ts
+  obrigatorio      boolean NOT NULL DEFAULT false  -- sem código por e-mail nos domínios abaixo
+);
+-- Um domínio é de uma empresa só: o login dela não abre conta de mais ninguém.
+CREATE TABLE dominio_do_login (
+  dominio     text PRIMARY KEY CHECK (dominio = lower(dominio) AND length(dominio) <= 253),
+  empresa_id  uuid NOT NULL REFERENCES login_da_empresa ON DELETE CASCADE
 );
 
 -- Quem digitou o CPF e o próprio e-mail no convite e ainda não digitou o código recebido. Vale por 10 minutos.
@@ -177,6 +233,7 @@ CREATE TABLE oferta (
   envio              int NOT NULL DEFAULT 1,  -- sobe a cada reenvio: a equipe só aprova a versão que leu
   descricao          text NOT NULL DEFAULT '' CHECK (length(descricao) <= 1000),
   nao_vale_para      text NOT NULL DEFAULT '' CHECK (length(nao_vale_para) <= 300),  -- em destaque ao lado do botão
+  preco_inicial_centavos int CHECK (preco_inicial_centavos > 0),  -- o menor valor que a pessoa paga, já com a vantagem. NULL: a marca não informou
   etiquetas          text[] NOT NULL DEFAULT '{}' CHECK (cardinality(etiquetas) <= 8),
   imagem_id          uuid,
   imagem_descricao   text NOT NULL DEFAULT '' CHECK (length(imagem_descricao) <= 200),
@@ -364,15 +421,17 @@ CREATE TABLE registro_auditoria (
   ocorrido_em timestamptz NOT NULL DEFAULT now(),
   empresa_id  uuid,
   -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
-  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
+  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|folha|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
                 'empresa.editada', 'empresa.suspensa', 'empresa.reativada', 'marca.editada', 'loja.editada',
                 'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
+                'folha.ligada', 'folha.trocada', 'folha.desligada', 'login.ligado', 'login.desligado',
                 'convite.ligado', 'convite.trocado', 'convite.desligado', 'colaborador.lembrete',
                 'colaborador.entrou_pelo_convite', 'colaborador.convite_refeito',
                 'colaborador.importacao', 'colaborador.desligado', 'colaborador.reativado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
+                'familiar.convidado', 'familiar.convite_cancelado', 'familiar.entrou', 'familiar.removido',
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
                 'oferta.alterada', 'oferta.suspensa', 'oferta.conferida',
@@ -401,7 +460,11 @@ ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE convite_familiar   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE divulgacao         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ligacao_da_folha   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE login_da_empresa   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dominio_do_login   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entrada_por_convite ENABLE ROW LEVEL SECURITY;
 ALTER TABLE perfil             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_do_proprio_email ENABLE ROW LEVEL SECURITY;
@@ -423,12 +486,18 @@ ALTER TABLE oferta_loja        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE imagem_da_oferta   ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY app_empresa ON empresa FOR SELECT TO vantae_app USING (id = ctx_empresa());
+-- O RH não alcança os familiares: nem o acesso, nem o cadastro, nem quem convidou.
 CREATE POLICY app_usuario ON usuario FOR SELECT TO vantae_app
-  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh'
+         AND (papel = 'rh' OR EXISTS (SELECT 1 FROM colaborador c WHERE c.usuario_id = usuario.id)));  -- passa pela política abaixo
+-- A folha faz o que o RH faz na lista de pessoas, e nada além disso.
 CREATE POLICY app_colaborador ON colaborador TO vantae_app
-  USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR id = ctx_colaborador()));
+  USING (empresa_id = ctx_empresa() AND ((ctx_papel() IN ('rh', 'folha') AND titular_id IS NULL) OR id = ctx_colaborador()));
+CREATE POLICY app_convite_familiar ON convite_familiar FOR SELECT TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND titular_id = ctx_colaborador());
 CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
-  USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
+  USING (empresa_id = ctx_empresa() AND (ctx_papel() IN ('rh', 'folha') OR colaborador_id = ctx_colaborador()));
+CREATE POLICY app_folha ON ligacao_da_folha TO vantae_app USING (empresa_id = ctx_empresa() AND ctx_papel() IN ('rh', 'folha'));
 CREATE POLICY app_divulgacao ON divulgacao TO vantae_app USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
 -- Se o RH refez a entrada, quem entra agora não vê o que a conta anterior usou.
@@ -495,11 +564,16 @@ CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (tru
 CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
 CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (true);
 CREATE POLICY admin_pedido_de_loja ON pedido_de_loja  FOR SELECT TO vantae_admin USING (true);
+CREATE POLICY admin_login       ON login_da_empresa   TO vantae_admin USING (true);
+CREATE POLICY admin_dominio     ON dominio_do_login   TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
 GRANT SELECT ON marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
 GRANT SELECT (id, nome, cnpj, situacao) ON empresa TO vantae_app;  -- sem o preço: o funcionário também lê esta linha
 GRANT SELECT, INSERT, UPDATE ON divulgacao TO vantae_app;
+-- Sem ler a chave. A folha só anota o envio.
+GRANT SELECT (empresa_id, id, criada_em, recebida_em, novas, atualizadas, desligadas, com_erro), INSERT (empresa_id, chave),
+      UPDATE (recebida_em, novas, atualizadas, desligadas, com_erro), DELETE ON ligacao_da_folha TO vantae_app;
 -- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
 GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
 GRANT SELECT ON imagem_da_oferta TO vantae_app, vantae_admin;
@@ -513,6 +587,7 @@ GRANT UPDATE (avisar_desde) ON favorito_marca TO vantae_app;
 GRANT SELECT, INSERT (colaborador_id, empresa_id, nome, cidade), DELETE ON pedido_de_loja TO vantae_app;
 GRANT SELECT, INSERT, DELETE ON aparelho_com_aviso TO vantae_app;
 GRANT SELECT ON aviso_enviado TO vantae_app;
+GRANT SELECT (id, titular_id, empresa_id, apelido, codigo, expira_em, familiar_id, criado_em) ON convite_familiar TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 
 GRANT SELECT ON marca TO vantae_parceiro;
@@ -521,10 +596,10 @@ GRANT SELECT (id, marca_id, nome, cidade), INSERT (marca_id, nome, cidade, codig
 -- A situação fica fora do INSERT: promoção nova sempre entra em análise.
 GRANT SELECT,
       INSERT (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, cashback_percent,
-              inicio, fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, etiquetas,
+              inicio, fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, preco_inicial_centavos, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca, edicao_de),
       UPDATE (titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, cashback_percent,
-              fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, etiquetas,
+              fim, limite_total, limite_por_pessoa, descricao, nao_vale_para, preco_inicial_centavos, etiquetas,
               imagem_id, imagem_descricao, forma, codigo_promocional, publica, titulo_busca, descricao_busca,
               situacao, motivo_devolucao, envio),
       DELETE  -- só a edição pendente; ver conferir_mudanca_do_parceiro
@@ -546,6 +621,9 @@ GRANT DELETE ON usuario TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
+-- O segredo entra e não volta para a tela.
+GRANT SELECT (empresa_id, emissor, cliente, obrigatorio), INSERT, UPDATE, DELETE ON login_da_empresa TO vantae_admin;
+GRANT SELECT, INSERT, DELETE ON dominio_do_login TO vantae_admin;
 -- Sem a pessoa nem a empresa: para vender, basta saber quantos pediram.
 GRANT SELECT (nome, cidade, chave_nome, chave_cidade, criado_em) ON pedido_de_loja TO vantae_admin;
 
@@ -562,6 +640,22 @@ CREATE FUNCTION cupom_a_repor(p_oferta uuid) RETURNS uuid LANGUAGE sql STABLE AS
                       WHERE n.oferta_id = p_oferta AND n.colaborador_id = ctx_colaborador() AND n.novo_cupom_id IS NOT NULL)
    ORDER BY a.avisado_em LIMIT 1
 $$;
+
+-- O funcionário por trás de cada pessoa: o próprio, ou quem convidou o familiar. Serve para contar grupos sem que a família
+-- de uma pessoa pareça várias.
+CREATE FUNCTION titular_de(p_colaborador uuid) RETURNS uuid LANGUAGE sql STABLE AS
+  $$ SELECT coalesce(titular_id, id) FROM colaborador WHERE id = p_colaborador $$;
+
+-- Familiar removido e convidado de novo não vê os cupons de antes, mas eles contam no limite por pessoa.
+-- Sem isso, remover e convidar daria usos sem fim.
+CREATE FUNCTION usos_antes_do_convite(p_oferta uuid) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT count(*) FROM cupom c JOIN colaborador p ON p.id = c.colaborador_id
+   WHERE c.oferta_id = p_oferta AND p.id = ctx_colaborador() AND p.titular_id IS NOT NULL
+     AND c.situacao = 'usado' AND c.gerado_em < p.convite_em
+$$;
+REVOKE EXECUTE ON FUNCTION usos_antes_do_convite(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION usos_antes_do_convite(uuid) TO vantae_app;
 
 CREATE FUNCTION gerar_cupom(p_oferta uuid) RETURNS cupom LANGUAGE plpgsql AS $$
 DECLARE
@@ -583,7 +677,8 @@ BEGIN
   IF FOUND THEN RETURN c; END IF;  -- clique repetido devolve o mesmo cupom
 
   IF (SELECT count(*) FROM cupom
-       WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'usado') >= o.limite_por_pessoa THEN
+       WHERE oferta_id = p_oferta AND colaborador_id = quem AND situacao = 'usado')
+     + usos_antes_do_convite(p_oferta) >= o.limite_por_pessoa THEN
     RAISE EXCEPTION 'limite_por_pessoa';
   END IF;
   -- O cupom recusado já gastou uma unidade do total. O que entra no lugar dele não gasta outra.
@@ -691,6 +786,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 
 -- Guarda a resposta e, na segunda recusa de pessoas diferentes em 7 dias, tira a promoção do ar.
+-- Um funcionário e os familiares dele contam como uma pessoa: senão, uma só tiraria qualquer promoção do ar.
 -- False se o cupom não é da pessoa, já foi usado, venceu há mais de 7 dias ou a recusa já foi conferida.
 CREATE FUNCTION responder_cupom(p_cupom uuid, p_funcionou boolean, p_loja uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -718,7 +814,7 @@ BEGIN
   -- Se a loja aceitou o cupom depois, a recusa deixa de contar.
   UPDATE oferta SET suspensa_em = now()
    WHERE id = v_oferta AND suspensa_em IS NULL AND 2 <= (
-     SELECT count(DISTINCT a.colaborador_id) FROM aviso_do_cupom a JOIN cupom c ON c.id = a.cupom_id
+     SELECT count(DISTINCT titular_de(a.colaborador_id)) FROM aviso_do_cupom a JOIN cupom c ON c.id = a.cupom_id
       WHERE a.oferta_id = v_oferta AND NOT a.funcionou AND a.conferido_em IS NULL
         AND a.avisado_em > now() - interval '7 days' AND c.situacao <> 'usado');
   IF FOUND THEN
@@ -761,7 +857,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     SELECT a.* FROM aviso_do_cupom a JOIN cupom c ON c.id = a.cupom_id
      WHERE NOT a.funcionou AND a.conferido_em IS NULL AND c.situacao <> 'usado')
   SELECT o.id, o.titulo, m.nome, o.suspensa_em IS NOT NULL,
-         (SELECT count(DISTINCT a.colaborador_id)::int FROM aberta a WHERE a.oferta_id = o.id),
+         (SELECT count(DISTINCT titular_de(a.colaborador_id))::int FROM aberta a WHERE a.oferta_id = o.id),
          (SELECT max(a.avisado_em) FROM aberta a WHERE a.oferta_id = o.id),
          (SELECT coalesce(jsonb_agg(jsonb_build_object('nome', p.nome, 'recusas', p.recusas) ORDER BY p.recusas DESC, p.nome), '[]')
             FROM (SELECT l.nome || ', ' || l.cidade AS nome, count(*)::int AS recusas
@@ -848,7 +944,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT c.id, u.id, u.nome, p.telefone, p.cep, p.rua, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
          p.cpf_cifrado, p.foto, p.mudado_em, p.conferido_em
     FROM colaborador c JOIN usuario u ON u.id = c.usuario_id JOIN perfil p ON p.usuario_id = u.id
-   WHERE ctx_papel() = 'rh' AND c.empresa_id = ctx_empresa() AND c.situacao = 'ativo' AND c.termos_versao = p_versao
+   WHERE ctx_papel() = 'rh' AND c.empresa_id = ctx_empresa() AND c.titular_id IS NULL AND c.situacao = 'ativo' AND c.termos_versao = p_versao
      AND (concat(u.nome, p.telefone, p.cep, p.rua, p.numero, p.complemento, p.bairro, p.cidade, p.uf) <> ''
           OR p.cpf_cifrado IS NOT NULL OR p.foto IS NOT NULL)
 $$;
@@ -958,6 +1054,7 @@ END $$;
 -- Fecha um mês de todas as empresas, no horário de São Paulo. Devolve false se ele já estava fechado.
 -- Categoria com menos de 10 pessoas entra em 'demais'. Se 'demais' não chega a 10, recebe também a menor
 -- categoria visível, até chegar. Descartar as pequenas esconderia parte da economia do total.
+-- Familiar não entra na adesão nem no custo. O uso dele soma na economia, e ele e o funcionário contam como uma pessoa.
 CREATE FUNCTION fechar_mes(p_mes date) RETURNS boolean
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
@@ -974,31 +1071,31 @@ BEGIN
          -- Um grupo pequeno também se deduz por subtração: "118 de 120" mostra que faltam 2.
          CASE WHEN count(*) FILTER (WHERE situacao = 'ativo') BETWEEN 10 AND count(*) - 10
               THEN count(*) FILTER (WHERE situacao = 'ativo') END
-    FROM colaborador WHERE situacao <> 'desligado' GROUP BY empresa_id HAVING count(*) >= 10;
+    FROM colaborador WHERE situacao <> 'desligado' AND titular_id IS NULL GROUP BY empresa_id HAVING count(*) >= 10;
 
   FOR v_empresa IN SELECT DISTINCT empresa_id FROM cupom WHERE usado_em >= v_inicio AND usado_em < v_fim LOOP
     SELECT coalesce(array_agg(categoria), '{}') INTO v_demais FROM (
       SELECT o.categoria FROM cupom c JOIN oferta o ON o.id = c.oferta_id
        WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim
-       GROUP BY 1 HAVING count(DISTINCT c.colaborador_id) < 10) pequenas;
+       GROUP BY 1 HAVING count(DISTINCT titular_de(c.colaborador_id)) < 10) pequenas;
 
     WHILE cardinality(v_demais) > 0 AND 10 > (
-      SELECT count(DISTINCT c.colaborador_id) FROM cupom c JOIN oferta o ON o.id = c.oferta_id
+      SELECT count(DISTINCT titular_de(c.colaborador_id)) FROM cupom c JOIN oferta o ON o.id = c.oferta_id
        WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim AND o.categoria = ANY (v_demais))
     LOOP
       SELECT o.categoria INTO v_proxima FROM cupom c JOIN oferta o ON o.id = c.oferta_id
        WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim AND o.categoria <> ALL (v_demais)
-       GROUP BY 1 ORDER BY count(DISTINCT c.colaborador_id), 1 LIMIT 1;
+       GROUP BY 1 ORDER BY count(DISTINCT titular_de(c.colaborador_id)), 1 LIMIT 1;
       EXIT WHEN NOT FOUND;  -- menos de 10 pessoas na empresa inteira: o HAVING abaixo não grava nada
       v_demais := v_demais || v_proxima;
     END LOOP;
 
     INSERT INTO relatorio_mensal (empresa_id, mes, categoria, pessoas, cupons_usados, economia_centavos)
     SELECT v_empresa, p_mes, CASE WHEN o.categoria = ANY (v_demais) THEN 'demais' ELSE o.categoria END,
-           count(DISTINCT c.colaborador_id), count(*), coalesce(sum(c.economia_centavos), 0)
+           count(DISTINCT titular_de(c.colaborador_id)), count(*), coalesce(sum(c.economia_centavos), 0)
       FROM cupom c JOIN oferta o ON o.id = c.oferta_id
      WHERE c.empresa_id = v_empresa AND c.usado_em >= v_inicio AND c.usado_em < v_fim
-     GROUP BY 3 HAVING count(DISTINCT c.colaborador_id) >= 10;
+     GROUP BY 3 HAVING count(DISTINCT titular_de(c.colaborador_id)) >= 10;
   END LOOP;
   RETURN true;
 END $$;
@@ -1023,7 +1120,15 @@ BEGIN
   DELETE FROM perfil WHERE usuario_id = NEW.usuario_id;
   UPDATE usuario SET nome = '' WHERE id = NEW.usuario_id;
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
-  VALUES (NEW.empresa_id, ctx_ator(), 'colaborador.desligado', NEW.id);
+  VALUES (NEW.empresa_id, ctx_ator(), CASE WHEN NEW.titular_id IS NULL THEN 'colaborador.desligado' ELSE 'familiar.removido' END, NEW.id);
+  -- Os familiares saem junto com o funcionário: cada um passa por este mesmo gatilho.
+  UPDATE colaborador SET situacao = 'desligado' WHERE titular_id = NEW.id AND situacao <> 'desligado';
+  DELETE FROM convite_familiar WHERE titular_id = NEW.id OR familiar_id = NEW.id;
+  -- Do familiar não sobra e-mail nem acesso. Ficam os cupons usados e o código do CPF, para o limite por pessoa.
+  IF NEW.titular_id IS NOT NULL THEN
+    UPDATE colaborador SET usuario_id = NULL, email = NULL WHERE id = NEW.id;
+    DELETE FROM usuario WHERE id = NEW.usuario_id;
+  END IF;
   RETURN NEW;
 END $$;
 CREATE TRIGGER colaborador_desligado AFTER UPDATE OF situacao ON colaborador
@@ -1039,7 +1144,7 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE TRIGGER colaborador_reativado AFTER UPDATE OF situacao ON colaborador
-  FOR EACH ROW WHEN (OLD.situacao = 'desligado' AND NEW.situacao <> 'desligado')
+  FOR EACH ROW WHEN (OLD.situacao = 'desligado' AND NEW.situacao <> 'desligado' AND NEW.titular_id IS NULL)
   EXECUTE FUNCTION registrar_reativacao();
 
 -- O Parceiro não aprova a própria promoção. A que já foi aprovada ele só pausa e retoma: para mudar o resto,
@@ -1144,7 +1249,7 @@ BEGIN
          tipo = e.tipo, desconto_percent = e.desconto_percent, desconto_centavos = e.desconto_centavos,
          leve = e.leve, pague = e.pague, beneficio = e.beneficio, cashback_percent = e.cashback_percent,
          limite_total = greatest(e.limite_total, emitidos), limite_por_pessoa = e.limite_por_pessoa,
-         descricao = e.descricao, nao_vale_para = e.nao_vale_para, alterada_em = now(), conferida_em = NULL, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
+         descricao = e.descricao, nao_vale_para = e.nao_vale_para, preco_inicial_centavos = e.preco_inicial_centavos, alterada_em = now(), conferida_em = NULL, etiquetas = e.etiquetas, imagem_id = e.imagem_id, imagem_descricao = e.imagem_descricao,
          codigo_promocional = e.codigo_promocional, publica = e.publica, titulo_busca = e.titulo_busca,
          descricao_busca = e.descricao_busca
    WHERE id = v_oferta;
@@ -1373,9 +1478,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON jwks, "oauthResource", "oauthClient", "o
 
 -- Quem é a pessoa agora. Roda a cada pedido: desligamento e suspensão valem na hora.
 CREATE FUNCTION contexto_do_usuario(p_usuario uuid)
-RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_versao text, marca_id uuid)
+RETURNS TABLE (papel papel_usuario, empresa_id uuid, colaborador_id uuid, termos_versao text, marca_id uuid, familiar boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT u.papel, u.empresa_id, c.id, c.termos_versao, u.marca_id
+  SELECT u.papel, u.empresa_id, c.id, c.termos_versao, u.marca_id, c.titular_id IS NOT NULL
     FROM usuario u
     LEFT JOIN empresa e ON e.id = u.empresa_id
     LEFT JOIN marca m ON m.id = u.marca_id
@@ -1393,7 +1498,7 @@ CREATE FUNCTION conferir_colaboradores(p_emails text[], p_cpfs bytea[])
 RETURNS TABLE (posicao int, situacao text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
-  IF ctx_papel() IS DISTINCT FROM 'rh' OR ctx_empresa() IS NULL THEN
+  IF coalesce(ctx_papel(), '') NOT IN ('rh', 'folha') OR ctx_empresa() IS NULL THEN
     RAISE EXCEPTION 'somente_rh' USING ERRCODE = '42501';
   END IF;
   RETURN QUERY
@@ -1410,7 +1515,7 @@ BEGIN
            ELSE 'igual'
          END
     FROM unnest(p_emails, p_cpfs) WITH ORDINALITY AS l (email, cpf, posicao)
-    LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+    LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.titular_id IS NULL AND c.cpf_hmac = l.cpf
     LEFT JOIN usuario u ON u.email = l.email
    ORDER BY l.posicao;
 END $$;
@@ -1429,16 +1534,16 @@ BEGIN
   -- Só chega aqui quem ainda não tem acesso: vale o e-mail novo.
   UPDATE colaborador c SET email = l.email
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
-   WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.usuario_id IS NULL;
+   WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.titular_id IS NULL AND c.cpf_hmac = l.cpf AND c.usuario_id IS NULL;
 
   -- Vale o último pedido do RH. Repetir o mesmo não avisa a pessoa de novo; voltar ao e-mail atual cancela.
   DELETE FROM troca_de_email t USING unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao), colaborador c
-   WHERE l.situacao = 'igual' AND l.email IS NOT NULL AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
+   WHERE l.situacao = 'igual' AND l.email IS NOT NULL AND c.empresa_id = ctx_empresa() AND c.titular_id IS NULL AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
   WITH pedida AS (
     INSERT INTO troca_de_email AS t (colaborador_id, empresa_id, email_novo)
     SELECT c.id, c.empresa_id, l.email
       FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
-      JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+      JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.titular_id IS NULL AND c.cpf_hmac = l.cpf
      WHERE l.situacao = 'a_confirmar'
     ON CONFLICT (colaborador_id) DO UPDATE SET email_novo = excluded.email_novo, pedida_em = now(), avisada_em = NULL
       WHERE t.email_novo <> excluded.email_novo
@@ -1451,7 +1556,7 @@ BEGIN
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT l.email, 'colaborador', ctx_empresa()
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
-    LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
+    LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.titular_id IS NULL AND c.cpf_hmac = l.cpf
    WHERE (l.situacao = 'nova' AND l.email IS NOT NULL) OR (l.situacao = 'atualizada' AND c.usuario_id IS NULL);
 
   INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
@@ -1514,7 +1619,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_colaborador colaborador;
 BEGIN
   SELECT c.* INTO v_colaborador FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
-   WHERE c.cpf_hmac = p_cpf AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
+   WHERE c.cpf_hmac = p_cpf AND c.titular_id IS NULL AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF EXISTS (SELECT 1 FROM usuario WHERE email = p_email) THEN RETURN 'ja_tem_conta'; END IF;
   -- E-mail que ninguém confirmou não fica guardado. O SKIP LOCKED evita que dois pedidos esperem um pelo outro.
@@ -1531,7 +1636,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE v_colaborador colaborador; v_usuario uuid;
 BEGIN
   SELECT c.* INTO v_colaborador FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
-   WHERE c.cpf_hmac = p_cpf AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
+   WHERE c.cpf_hmac = p_cpf AND c.titular_id IS NULL AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
   IF NOT FOUND THEN RETURN false; END IF;
   PERFORM 1 FROM entrada_por_convite
    WHERE colaborador_id = v_colaborador.id AND email = p_email AND codigo = p_codigo AND expira_em > now();
@@ -1554,7 +1659,7 @@ DECLARE v_colaborador colaborador;
 BEGIN
   IF ctx_papel() IS DISTINCT FROM 'rh' THEN RAISE EXCEPTION 'somente_rh' USING ERRCODE = '42501'; END IF;
   SELECT * INTO v_colaborador FROM colaborador
-   WHERE id::text = p_colaborador AND empresa_id = ctx_empresa() AND situacao <> 'desligado'
+   WHERE id::text = p_colaborador AND empresa_id = ctx_empresa() AND titular_id IS NULL AND situacao <> 'desligado'
      AND convite_em IS NOT NULL AND usuario_id IS NOT NULL FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
   -- O gatilho do desligamento cancela os cupons e apaga sessões, perfil e favoritos.
@@ -1572,3 +1677,135 @@ REVOKE EXECUTE ON FUNCTION empresa_do_convite(text), pedir_entrada_por_convite(t
 GRANT EXECUTE ON FUNCTION empresa_do_convite(text), pedir_entrada_por_convite(text, bytea, text, bytea),
   confirmar_entrada_por_convite(text, bytea, text, bytea) TO vantae_entrada;
 GRANT EXECUTE ON FUNCTION refazer_entrada_por_convite(text) TO vantae_app;
+
+-- Familiares. O funcionário convida, e a pessoa entra com o próprio CPF e um e-mail confirmado por código.
+-- Travas sempre na mesma ordem: o funcionário antes do convite. Assim, um desligamento simultâneo espera ou vence.
+
+-- False se quem pede é familiar, não ativou a conta ou já chegou ao limite. Convite sem resposta também ocupa lugar.
+CREATE FUNCTION convidar_familiar(p_apelido text, p_codigo text, p_limite int) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_convite uuid;
+BEGIN
+  PERFORM 1 FROM colaborador
+   WHERE ctx_papel() = 'colaborador' AND id = ctx_colaborador() AND empresa_id = ctx_empresa()
+     AND titular_id IS NULL AND situacao = 'ativo' FOR UPDATE;
+  IF NOT FOUND OR (SELECT count(*) FROM convite_familiar WHERE titular_id = ctx_colaborador()) >= p_limite THEN RETURN false; END IF;
+  INSERT INTO convite_familiar (titular_id, empresa_id, apelido, codigo, expira_em)
+  VALUES (ctx_colaborador(), ctx_empresa(), p_apelido, p_codigo, now() + interval '7 days') RETURNING id INTO v_convite;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id) VALUES (ctx_empresa(), ctx_ator(), 'familiar.convidado', v_convite);
+  RETURN true;
+END $$;
+
+-- Cancela o convite ou, se a pessoa já entrou, tira o acesso dela na hora.
+CREATE FUNCTION remover_familiar(p_convite text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_convite uuid;
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'colaborador' THEN RETURN false; END IF;
+  DELETE FROM convite_familiar WHERE id::text = p_convite AND titular_id = ctx_colaborador() AND familiar_id IS NULL RETURNING id INTO v_convite;
+  IF FOUND THEN
+    INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id) VALUES (ctx_empresa(), ctx_ator(), 'familiar.convite_cancelado', v_convite);
+    RETURN true;
+  END IF;
+  UPDATE colaborador SET situacao = 'desligado'
+   WHERE situacao <> 'desligado'
+     AND id = (SELECT familiar_id FROM convite_familiar WHERE id::text = p_convite AND titular_id = ctx_colaborador());
+  RETURN FOUND;
+END $$;
+
+-- O convite só vale enquanto quem convidou tem acesso.
+CREATE FUNCTION convite_de_familiar(p_codigo text) RETURNS TABLE (id uuid, titular_id uuid, empresa_id uuid, empresa text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT f.id, f.titular_id, f.empresa_id, e.nome
+    FROM convite_familiar f JOIN colaborador c ON c.id = f.titular_id JOIN empresa e ON e.id = f.empresa_id
+   WHERE f.codigo = p_codigo AND f.expira_em > now() AND c.situacao = 'ativo' AND e.situacao = 'ativa'
+$$;
+
+-- Devolve 'codigo' se o código pode ser enviado, 'ja_participa' se o e-mail ou o CPF já tem conta, ou NULL se o convite não vale.
+-- A tela não mostra a diferença; só quem lê o e-mail a conhece.
+CREATE FUNCTION pedir_entrada_de_familiar(p_codigo text, p_cpf bytea, p_email text, p_prova bytea) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_convite record;
+BEGIN
+  SELECT * INTO v_convite FROM convite_de_familiar(p_codigo);
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF EXISTS (SELECT 1 FROM usuario WHERE email = p_email)
+     OR EXISTS (SELECT 1 FROM colaborador WHERE empresa_id = v_convite.empresa_id AND cpf_hmac = p_cpf AND situacao <> 'desligado') THEN
+    RETURN 'ja_participa';
+  END IF;
+  UPDATE convite_familiar SET prova = p_prova, prova_expira_em = now() + interval '10 minutes' WHERE id = v_convite.id AND familiar_id IS NULL;
+  RETURN 'codigo';
+END $$;
+
+-- Cria o acesso de quem provou que o e-mail é seu. O convite deixa de valer: dois envios simultâneos criam um só acesso.
+CREATE FUNCTION confirmar_entrada_de_familiar(p_codigo text, p_cpf bytea, p_email text, p_prova bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_convite record; v_usuario uuid; v_familiar uuid;
+BEGIN
+  SELECT * INTO v_convite FROM convite_de_familiar(p_codigo);
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM colaborador WHERE id = v_convite.titular_id AND situacao = 'ativo' FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM convite_familiar WHERE id = v_convite.id AND familiar_id IS NULL AND prova = p_prova AND prova_expira_em > now() FOR UPDATE;
+  IF NOT FOUND OR EXISTS (SELECT 1 FROM colaborador WHERE empresa_id = v_convite.empresa_id AND cpf_hmac = p_cpf AND situacao <> 'desligado') THEN
+    RETURN false;
+  END IF;
+  BEGIN
+    INSERT INTO usuario (email, papel, empresa_id) VALUES (p_email, 'colaborador', v_convite.empresa_id) RETURNING id INTO v_usuario;
+    -- Quem já foi familiar nesta empresa volta à mesma linha, por causa do limite por pessoa. Não vê o que a conta anterior usou.
+    UPDATE colaborador SET usuario_id = v_usuario, email = p_email, titular_id = v_convite.titular_id, situacao = 'convidado',
+           convite_em = clock_timestamp(), termos_aceitos_em = NULL, termos_versao = NULL
+     WHERE empresa_id = v_convite.empresa_id AND cpf_hmac = p_cpf AND titular_id IS NOT NULL AND situacao = 'desligado'
+    RETURNING id INTO v_familiar;
+    IF NOT FOUND THEN
+      INSERT INTO colaborador (empresa_id, titular_id, usuario_id, email, cpf_hmac, convite_em)
+      VALUES (v_convite.empresa_id, v_convite.titular_id, v_usuario, p_email, p_cpf, now()) RETURNING id INTO v_familiar;
+    END IF;
+  EXCEPTION WHEN unique_violation THEN
+    RETURN false;  -- o mesmo e-mail ou CPF entrou por outro convite neste instante
+  END;
+  UPDATE convite_familiar SET familiar_id = v_familiar, codigo = NULL, expira_em = NULL, prova = NULL, prova_expira_em = NULL
+   WHERE id = v_convite.id;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_convite.empresa_id, 'colaborador:' || v_usuario, 'familiar.entrou', v_familiar);
+  RETURN true;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION convidar_familiar(text, text, int), remover_familiar(text), convite_de_familiar(text),
+  pedir_entrada_de_familiar(text, bytea, text, bytea), confirmar_entrada_de_familiar(text, bytea, text, bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION convidar_familiar(text, text, int), remover_familiar(text) TO vantae_app;
+GRANT EXECUTE ON FUNCTION convite_de_familiar(text), pedir_entrada_de_familiar(text, bytea, text, bytea),
+  confirmar_entrada_de_familiar(text, bytea, text, bytea) TO vantae_entrada;
+
+-- De quem é a chave que o sistema de folha enviou. Empresa suspensa não recebe nada.
+CREATE FUNCTION ligacao_da_chave(p_chave bytea) RETURNS TABLE (id uuid, empresa_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT l.id, l.empresa_id FROM ligacao_da_folha l JOIN empresa e ON e.id = l.empresa_id
+   WHERE l.chave = p_chave AND e.situacao = 'ativa'
+$$;
+
+-- O login ligado para o domínio de um e-mail. Não olha se o e-mail está cadastrado, a não ser para deixar de fora
+-- quem não é da empresa: o Parceiro com e-mail do mesmo domínio continua entrando por código.
+CREATE FUNCTION login_do_email(p_email text)
+RETURNS TABLE (empresa_id uuid, emissor text, cliente text, segredo_cifrado bytea, obrigatorio boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT l.empresa_id, l.emissor, l.cliente, l.segredo_cifrado, l.obrigatorio
+    FROM dominio_do_login d
+    JOIN login_da_empresa l ON l.empresa_id = d.empresa_id
+    JOIN empresa e ON e.id = l.empresa_id AND e.situacao = 'ativa'
+   WHERE d.dominio = split_part(p_email, '@', 2)
+     AND NOT EXISTS (SELECT 1 FROM usuario u WHERE u.email = p_email AND u.empresa_id IS DISTINCT FROM l.empresa_id)
+$$;
+
+-- A empresa confirmou o e-mail. Só entra quem o RH cadastrou nesta empresa, com e-mail de um domínio dela, e não foi desligado.
+-- O familiar não: quem o convidou foi o funcionário, e a empresa não sabe dele.
+CREATE FUNCTION pode_entrar_pelo_login(p_empresa uuid, p_email text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM login_do_email(p_email) l
+      JOIN usuario u ON u.email = p_email AND u.empresa_id = l.empresa_id
+     CROSS JOIN LATERAL contexto_do_usuario(u.id) x
+     WHERE l.empresa_id = p_empresa AND NOT x.familiar)
+$$;
+REVOKE EXECUTE ON FUNCTION ligacao_da_chave(bytea), login_do_email(text), pode_entrar_pelo_login(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ligacao_da_chave(bytea), login_do_email(text), pode_entrar_pelo_login(uuid, text) TO vantae_entrada;

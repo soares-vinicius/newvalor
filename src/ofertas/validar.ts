@@ -11,6 +11,8 @@ export type CamposDaOferta = {
   descricao: string;
   /** O que fica fora do desconto. Aparece em destaque ao lado do botão. */
   naoValePara: string;
+  /** Opcional. O menor valor que a pessoa paga, já com a vantagem. */
+  precoInicial: string;
   categoria: string;
   /** Um de TIPOS. Só os campos do tipo escolhido são lidos. */
   tipo: string;
@@ -42,6 +44,8 @@ export type OfertaValida = {
   descricao: string;
   /** O que fica fora do desconto. Aparece em destaque ao lado do botão. */
   naoValePara: string;
+  /** Null se o Parceiro não informou. */
+  precoInicialCentavos: number | null;
   categoria: string;
   /** Último dia em que vale, no horário de São Paulo, como "2027-01-05". */
   validade: string;
@@ -89,6 +93,7 @@ export function validarOferta(
   // O navegador envia quebra de linha com dois caracteres; conta como um, igual ao que a pessoa vê.
   const descricao = digitado.descricao.replace(/\r\n?/g, "\n").trim();
   const naoValePara = umaLinha(digitado.naoValePara);
+  const precoInicialCentavos = lerCentavos(digitado.precoInicial);
   const [imagemDescricao, tituloBusca, descricaoBusca] = [digitado.imagemDescricao, digitado.tituloBusca, digitado.descricaoBusca].map(
     umaLinha,
   ) as [string, string, string];
@@ -97,6 +102,7 @@ export function validarOferta(
   if (!titulo) erros.titulo = "invalido";
   if (descricao.length > LIMITES.descricao) erros.descricao = "invalido";
   if (naoValePara.length > LIMITES.naoValePara) erros.naoValePara = "invalido";
+  if (precoInicialCentavos === null && digitado.precoInicial.trim()) erros.precoInicial = "invalido";
   if (!categoria) erros.categoria = "invalido";
   if (!dataExiste(validade)) erros.validade = "invalido";
   else if (validade < hoje) erros.validade = "passado";
@@ -121,6 +127,7 @@ export function validarOferta(
       titulo,
       descricao,
       naoValePara,
+      precoInicialCentavos,
       categoria,
       ...vantagem,
       validade,

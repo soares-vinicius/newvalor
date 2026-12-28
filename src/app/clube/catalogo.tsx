@@ -1,5 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
+import { escreverCentavos, formatarCentavos } from "@/comum/formatar";
 import { TAMANHO_DA_BUSCA, type Catalogo as Dados, type Filtro } from "@/ofertas/buscar";
 import { CATEGORIAS, nomeDaCategoria } from "@/ofertas/categorias";
 import { localizarCidades } from "@/ofertas/lugares";
@@ -79,6 +80,18 @@ export async function Catalogo({ dados, noMapa, pagina, favoritar }: Props) {
         <Lista nome="cidade" rotulo="Cidade" opcoes={cidades} escolhida={filtro.cidade} />
         <Lista nome="loja" rotulo="Loja" opcoes={marcas} escolhida={filtro.marca} />
         <div>
+          <label htmlFor="ate">Pagar até (R$)</label>
+          <input
+            key={filtro.precoMaximo}
+            id="ate"
+            name="ate"
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={12}
+            defaultValue={filtro.precoMaximo && escreverCentavos(filtro.precoMaximo)}
+          />
+        </div>
+        <div>
           <label htmlFor="ordem">Ordenar por</label>
           <select key={`${ordem} ${Boolean(filtro.perto)}`} id="ordem" name="ordem" defaultValue={ordem === padrao ? "" : ordem}>
             {filtro.perto && <option value="">Mais próximas</option>}
@@ -96,6 +109,7 @@ export async function Catalogo({ dados, noMapa, pagina, favoritar }: Props) {
       <p role="status" className={estilos.total}>
         {total === 0 ? "Nenhuma promoção com este filtro." : promocoes(total)}
         {total > 0 && filtro.perto && ` perto de você: ${resumirCidades(filtro.perto)}`}
+        {filtro.precoMaximo && ". Só entram as que informam o preço."}
         {!semFiltro && (
           <>
             {" "}
@@ -154,11 +168,11 @@ function Lista({ nome, rotulo, opcoes, escolhida }: { nome: string; rotulo: stri
   );
 }
 
-function descrever({ busca, marca, categoria, cidade, perto }: Filtro): string {
-  if (!busca && !marca && !categoria && !cidade && !perto) return "Ver todas as promoções";
+function descrever({ busca, marca, categoria, cidade, perto, precoMaximo }: Filtro): string {
+  if (!busca && !marca && !categoria && !cidade && !perto && !precoMaximo) return "Ver todas as promoções";
   const oQue = categoria ? nomeDaCategoria(categoria) : "Todas as categorias";
   const onde = perto ? "perto de você" : cidade ? `em ${cidade}` : "em todas as cidades";
-  return `${oQue} ${onde}${marca ? `, loja ${marca}` : ""}${busca ? `, com “${busca}”` : ""}`;
+  return `${oQue} ${onde}${marca ? `, loja ${marca}` : ""}${busca ? `, com “${busca}”` : ""}${precoMaximo ? `, até ${formatarCentavos(precoMaximo)}` : ""}`;
 }
 
 function promocoes(total: number): string {

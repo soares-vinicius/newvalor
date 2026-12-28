@@ -3,6 +3,27 @@
   margin-top: 1.25rem;
 }
 
+.perguntar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-do-cartao);
+  padding: 0.75rem 1rem;
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.perguntar:hover {
+  border-color: var(--azul);
+}
+
+.perguntar strong {
+  display: block;
+}
+
 /* Cabem três por linha no celular: são nove. */
 .categorias {
   display: grid;

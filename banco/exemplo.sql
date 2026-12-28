@@ -10,7 +10,7 @@ WITH e AS (
   RETURNING id, email, papel, empresa_id
 )
 INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
-SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-28.3' FROM u WHERE papel = 'colaborador';
+SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-28.6' FROM u WHERE papel = 'colaborador';
 
 WITH m AS (
   INSERT INTO marca (nome, cnpj) VALUES ('Cantina Exemplo', 'EXEMPLO0000154') RETURNING id
@@ -21,8 +21,8 @@ WITH m AS (
   INSERT INTO loja (marca_id, nome, cidade, codigo_hash) SELECT id, 'Centro', 'São Paulo', 'sem-codigo' FROM m
   RETURNING id, marca_id
 ), o AS (
-  INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao)
-  SELECT id, '15% no almoço', 'alimentacao', 15, now(), now() + interval '60 days', 500, 2, 'publicada' FROM m
+  INSERT INTO oferta (marca_id, titulo, categoria, desconto_percent, inicio, fim, limite_total, limite_por_pessoa, situacao, preco_inicial_centavos)
+  SELECT id, '15% no almoço', 'alimentacao', 15, now(), now() + interval '60 days', 500, 2, 'publicada', 2890 FROM m
   RETURNING id
 )
 INSERT INTO oferta_loja (oferta_id, loja_id, marca_id) SELECT o.id, l.id, l.marca_id FROM o, l;

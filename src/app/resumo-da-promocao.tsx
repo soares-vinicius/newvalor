@@ -1,5 +1,5 @@
 import { Foto } from "@/app/foto";
-import { formatarData } from "@/comum/formatar";
+import { formatarCentavos, formatarData } from "@/comum/formatar";
 import { nomeDaCategoria } from "@/ofertas/categorias";
 import type { OfertaNaLista } from "@/ofertas/ofertas";
 import { descreverVantagem } from "@/ofertas/vantagem";
@@ -25,6 +25,7 @@ export function ResumoDaPromocao({ oferta }: { oferta: OfertaNaLista }) {
       <p>
         {nomeDaCategoria(oferta.categoria)}, {descreverVantagem(oferta)}
       </p>
+      {oferta.precoInicialCentavos && <p>A partir de {formatarCentavos(oferta.precoInicialCentavos)}</p>}
       <p>
         {oferta.vencida ? "Venceu em" : "Vale até"} {formatarData(oferta.fim)}
       </p>

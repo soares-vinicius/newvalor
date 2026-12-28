@@ -42,6 +42,7 @@ const CAMPOS = {
   limitePorPessoa: "2",
   descricao: "",
   naoValePara: "",
+  precoInicial: "",
   forma: "cupom",
   codigoPromocional: "",
   imagemDescricao: "",

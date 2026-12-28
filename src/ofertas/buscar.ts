@@ -17,6 +17,8 @@ export type Filtro = {
   cidade?: string;
   /** Cidades próximas da pessoa, da mais próxima para a mais distante. Com "cidade", é ignorado. */
   perto?: string[];
+  /** Quanto a pessoa quer pagar, no máximo. Só passa a promoção que informa o preço inicial. */
+  precoMaximo?: number;
   /** Sem ordem: as mais próximas quando há "perto"; se não, as mais novas. */
   ordem?: Ordem;
 };
@@ -34,6 +36,8 @@ export type OfertaNoCatalogo = {
   situacao: "ativada" | "resgatada" | "usada" | null;
   /** Última conferência com a loja ou último cupom aceito. Null: ainda não aconteceu. */
   conferidaEm: Date | null;
+  /** O menor valor que a pessoa paga, já com a vantagem. Null: a marca não informou. */
+  precoInicialCentavos: number | null;
 } & Vantagem;
 export type Alternativa = Filtro & { total: number };
 export type Catalogo = {
@@ -58,6 +62,7 @@ export const VALIDAS = `
 
 /** As colunas de OfertaNoCatalogo. */
 export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, ${colunasDaVantagem("o")}, o.fim, o.imagem_id AS "imagemId",
+  o.preco_inicial_centavos AS "precoInicialCentavos",
   ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
          WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades,
   EXISTS (SELECT 1 FROM favorito_oferta f WHERE f.oferta_id = o.id AND f.colaborador_id = ctx_colaborador()) AS favorita,
@@ -79,6 +84,7 @@ const COM_FILTRO = `${VALIDAS}
          SELECT 1 FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
           WHERE ol.oferta_id = o.id AND lower(l.cidade) IN (SELECT lower(c) FROM unnest($2::text[]) c)))
    AND ($3::text IS NULL OR lower(m.nome) = lower($3))
+   AND ($5::int IS NULL OR o.preco_inicial_centavos <= $5)
    AND NOT EXISTS (
          SELECT 1 FROM unnest($4::text[]) palavra
           WHERE strpos(${semAcentoNoBanco(`concat_ws(' ', o.titulo, m.nome, o.categoria, ${textoDaVantagem("o")}, o.descricao, array_to_string(o.etiquetas, ' '))`)}, palavra) = 0)`;
@@ -96,6 +102,7 @@ const ORDENACAO: Record<Ordem, string> = {
   antigas: "o.inicio",
   "maior-desconto": MAIOR_DESCONTO,
   "menor-desconto": "o.desconto_percent NULLS LAST, o.desconto_centavos NULLS LAST, o.inicio DESC",
+  "menor-preco": `o.preco_inicial_centavos NULLS LAST, ${MAIOR_DESCONTO}`,
   "a-z": semAcentoNoBanco("o.titulo"),
   "z-a": `${semAcentoNoBanco("o.titulo")} DESC`,
 };
@@ -114,6 +121,7 @@ export async function buscarOfertas(
   const perto = cidade ? [] : limparCidades(pedido.perto ?? []);
   const busca = semNulo(pedido.busca ?? "").trim().slice(0, TAMANHO_DA_BUSCA) || undefined;
   const marca = semNulo(pedido.marca ?? "").trim() || undefined;
+  const precoMaximo = precoValido(pedido.precoMaximo);
   const ordem = ORDENS.find(({ valor }) => valor === pedido.ordem)?.valor;
   const filtro: Filtro = {
     ...(busca && { busca }),
@@ -121,6 +129,7 @@ export async function buscarOfertas(
     ...(categoria && { categoria }),
     ...(cidade && { cidade }),
     ...(perto.length > 0 && { perto }),
+    ...(precoMaximo && { precoMaximo }),
     ...(ordem && { ordem }),
   };
 
@@ -132,7 +141,7 @@ export async function buscarOfertas(
       // Escolhe a página antes de montar os cartões: assim o banco não monta os das páginas puladas.
       `SELECT ${COLUNAS}
          FROM (SELECT o.id, row_number() OVER (ORDER BY ${ordenacao}, o.id) AS posicao ${COM_FILTRO}
-                ORDER BY posicao LIMIT $5 OFFSET $6) pagina
+                ORDER BY posicao LIMIT $6 OFFSET $7) pagina
          JOIN oferta o ON o.id = pagina.id JOIN marca m ON m.id = o.marca_id ORDER BY pagina.posicao`,
       [...parametros(filtro), limite, deslocamento],
     );
@@ -226,10 +235,14 @@ function proximasPrimeiro(cidades: string[], perto: string[]): string[] {
   return [...proximas, ...cidades.filter((cidade) => !proximas.includes(cidade))];
 }
 
-/** Os valores de $1 a $4 em COM_FILTRO. */
-function parametros({ busca, marca, categoria, cidade, perto }: Filtro) {
+/** Zero, negativo ou maior que a coluna do banco só aparece em endereço montado à mão. */
+const precoValido = (centavos?: number) =>
+  centavos && Number.isInteger(centavos) && centavos > 0 && centavos <= 2_147_483_647 ? centavos : undefined;
+
+/** Os valores de $1 a $5 em COM_FILTRO. */
+function parametros({ busca, marca, categoria, cidade, perto, precoMaximo }: Filtro) {
   const palavras = semAcento(busca ?? "").split(/\s+/).filter(Boolean);
-  return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras];
+  return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras, precoMaximo ?? null];
 }
 
 export type OfertaPublica = Omit<OfertaNoCatalogo, "favorita" | "situacao" | "conferidaEm"> & {
@@ -246,7 +259,7 @@ export async function buscarPublica(ofertaId: string): Promise<OfertaPublica | n
   const { rows } = await comContexto(VISITANTE, (banco) =>
     banco.query<OfertaPublica>(
       `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, ${colunasDaVantagem("o")}, o.fim, o.descricao,
-              o.nao_vale_para AS "naoValePara",
+              o.nao_vale_para AS "naoValePara", o.preco_inicial_centavos AS "precoInicialCentavos",
               o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao", o.etiquetas,
               o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",
               ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
@@ -273,8 +286,8 @@ async function contar(banco: PoolClient, filtro: Filtro): Promise<number> {
 
 /** Tira um filtro por vez; por último, todos. A ordem escolhida fica. */
 async function sugerir(banco: PoolClient, { ordem, ...filtro }: Filtro): Promise<Alternativa[]> {
-  const { busca, marca, categoria, ...lugar } = filtro;
-  const partes: Filtro[] = [{ busca }, { marca }, { categoria }, lugar].filter((parte) => Object.values(parte).some(Boolean));
+  const { busca, marca, categoria, precoMaximo, ...lugar } = filtro;
+  const partes: Filtro[] = [{ precoMaximo }, { busca }, { marca }, { categoria }, lugar].filter((parte) => Object.values(parte).some(Boolean));
   const tentativas = partes.length > 1 ? partes.map((parte) => partes.filter((outra) => outra !== parte)) : [];
   if (partes.length > 0) tentativas.push([]);
   const alternativas: Alternativa[] = [];

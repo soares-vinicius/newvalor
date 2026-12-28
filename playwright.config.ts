@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 const PORTA = 3100;
+// Vale para o servidor e para os testes: quem volta do login da empresa precisa cair aqui, e não na porta de desenvolvimento.
+process.env.SITE_URL = `http://localhost:${PORTA}`;
 
 export default defineConfig({
   testDir: "testes/tela",

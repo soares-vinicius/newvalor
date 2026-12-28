@@ -40,7 +40,12 @@ export async function criarDados(dono: pg.Client) {
       INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo, avisada_em)
         VALUES ('${colaborador}', '${empresa}', 'pessoa.nova@${dominio}', now());
       INSERT INTO divulgacao (empresa_id, convite) VALUES ('${empresa}', md5('${nome}')::varchar(20));
+      INSERT INTO ligacao_da_folha (empresa_id, chave) VALUES ('${empresa}', sha256('${nome}'));
+      INSERT INTO login_da_empresa VALUES ('${empresa}', 'https://login.${dominio}', 'x', 'x');
+      INSERT INTO dominio_do_login VALUES ('${dominio}', '${empresa}');
       INSERT INTO entrada_por_convite VALUES ('${colaborador}', '${empresa}', 'x@${dominio}', sha256('x'), now());
+      INSERT INTO convite_familiar (titular_id, empresa_id, apelido, codigo, expira_em)
+        VALUES ('${colaborador}', '${empresa}', 'Irmã', substr(md5('familiar ${nome}'), 1, 20), now() + interval '7 days');
       INSERT INTO favorito_oferta (colaborador_id, empresa_id, oferta_id) VALUES ('${colaborador}', '${empresa}', '${OFERTA}');
       INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id) VALUES ('${colaborador}', '${empresa}', '${MARCA}');
       INSERT INTO pedido_de_loja (colaborador_id, empresa_id, nome, cidade) VALUES ('${colaborador}', '${empresa}', 'Loja Pedida', 'Santos');

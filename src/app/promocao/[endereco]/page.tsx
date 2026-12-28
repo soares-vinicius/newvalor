@@ -5,7 +5,7 @@ import { cache } from "react";
 import { Etiquetas } from "@/app/etiquetas";
 import { enderecoDaImagem, Foto, SeloDaMarca } from "@/app/foto";
 import { TopoPublico } from "@/app/moldura";
-import { formatarData } from "@/comum/formatar";
+import { formatarCentavos, formatarData } from "@/comum/formatar";
 import { variavel } from "@/config/ambiente";
 import { NOME_PRODUTO } from "@/config/produto";
 import { buscarPublica, type OfertaPublica } from "@/ofertas/buscar";
@@ -80,6 +80,7 @@ export default async function PaginaPublica({ params }: Props) {
         <p>
           Vale até {formatarData(oferta.fim)}, em {oferta.cidades.join(", ")}
         </p>
+        {oferta.precoInicialCentavos && <p>A partir de {formatarCentavos(oferta.precoInicialCentavos)}</p>}
         {oferta.naoValePara && (
           <p className={estilos.descricao}>
             <strong>Não vale para:</strong> {oferta.naoValePara}
