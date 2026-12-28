@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cpfDeTeste } from "../../testes/apoio/cpf";
 import { normalizarCpf } from "./cpf";
-import { lerPlanilha } from "./ler-planilha";
+import { lerEnvioDaFolha, lerPlanilha } from "./ler-planilha";
 
 const ANA = cpfDeTeste(123456);
 const BIA = cpfDeTeste(234567);
@@ -65,5 +65,23 @@ describe("lerPlanilha", () => {
     expect(planilha.ok).toBe(false);
     expect(planilha).toHaveProperty("motivo", expect.stringContaining(trecho));
     expect(JSON.stringify(planilha)).not.toContain(ANA);
+  });
+});
+
+describe("lerEnvioDaFolha", () => {
+  const lerFolha = (texto: string) => lerEnvioDaFolha(new TextEncoder().encode(texto));
+
+  it("separa quem saiu e aceita o título com acento", () => {
+    expect(lerFolha(`cpf;email;Situação;setor\n${ANA};ana@aurora.example;Ativo;x\n${BIA};;DESLIGADO;x`)).toEqual({
+      ok: true,
+      validas: [{ linha: 2, email: "ana@aurora.example", cpf: ANA }],
+      desligar: [BIA],
+      comErro: [],
+      colunasIgnoradas: 1,
+    });
+  });
+
+  it("sem a coluna de situação, ninguém é desligado", () => {
+    expect(lerFolha(`email;cpf\n;${ANA}`)).toMatchObject({ validas: [{ cpf: ANA }], desligar: [] });
   });
 });

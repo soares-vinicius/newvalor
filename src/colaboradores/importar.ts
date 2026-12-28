@@ -1,10 +1,10 @@
-import type { ContextoRh } from "@/acesso/contexto";
+import type { ContextoDaFolha, ContextoRh, QuemCuidaDaLista } from "@/acesso/contexto";
 import { registrarImportacao } from "@/auditoria/registrar";
 import { comContexto } from "@/banco/conexao";
 import { normalizarEmail } from "@/comum/email";
 import { semNulo } from "@/comum/texto";
 import { ERRO_DO_CPF, normalizarCpf, protegerCpf } from "./cpf";
-import { lerPlanilha, type LinhaComErro } from "./ler-planilha";
+import { lerEnvioDaFolha, lerPlanilha, type LinhaComErro, type Planilha } from "./ler-planilha";
 import { avisarTrocas } from "./troca-de-email";
 
 export type Resumo = {
@@ -22,6 +22,7 @@ export type ResultadoDaImportacao = { ok: true; resumo: Resumo } | { ok: false; 
 type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso" | "a_confirmar";
 type Funcao = "conferir_colaboradores" | "importar_colaboradores";
 
+const MUDOU = "A lista mudou durante a gravação, e nada foi salvo. Confira o arquivo de novo.";
 const ERRO_DO_EMAIL = "Confira o e-mail. Exemplo: nome@empresa.com.br";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
@@ -41,11 +42,55 @@ export const importarPlanilha = (contexto: ContextoRh, bytes: Uint8Array) =>
 async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao): Promise<ResultadoDaImportacao> {
   const planilha = lerPlanilha(bytes);
   if (!planilha.ok) return planilha;
+  const resumo = await gravar(contexto, planilha, funcao);
+  return resumo ? { ok: true, resumo } : { ok: false, motivo: MUDOU };
+}
+
+export type ResumoDaFolha = Pick<Resumo, "novas" | "atualizadas" | "aConfirmar" | "semMudanca" | "comErro"> & { desligadas: number };
+export type ResultadoDaFolha = { ok: true; resumo: ResumoDaFolha } | { ok: false; motivo: string; tentarDeNovo: boolean };
+
+/**
+ * Recebe a lista do sistema de folha, com as regras da planilha, e desliga quem veio como “desligado”.
+ * Quem não está no arquivo não muda. Com `soConferir`, só calcula.
+ * O desligamento é gravado antes e à parte: um problema no resto da lista não segura o acesso de quem saiu.
+ */
+export async function receberDaFolha(
+  contexto: ContextoDaFolha,
+  bytes: Uint8Array,
+  soConferir: boolean,
+): Promise<ResultadoDaFolha> {
+  const envio = lerEnvioDaFolha(bytes);
+  if (!envio.ok) return { ...envio, tentarDeNovo: false };
+  const cpfs = envio.desligar.map((cpf) => protegerCpf(cpf, contexto.empresaId));
+  const { rowCount } = await comContexto(contexto, (banco) =>
+    banco.query(
+      soConferir
+        ? "SELECT 1 FROM colaborador WHERE empresa_id = ctx_empresa() AND cpf_hmac = ANY($1) AND situacao <> 'desligado'"
+        : "UPDATE colaborador SET situacao = 'desligado' WHERE empresa_id = ctx_empresa() AND cpf_hmac = ANY($1) AND situacao <> 'desligado'",
+      [cpfs],
+    ),
+  );
+  const resumo = await gravar(contexto, envio, soConferir ? "conferir_colaboradores" : "importar_colaboradores");
+  if (!resumo) return { ok: false, motivo: "A lista mudou durante a gravação. Envie o arquivo de novo.", tentarDeNovo: true };
+  const { novas, atualizadas, aConfirmar, semMudanca, comErro } = resumo;
+  const desligadas = rowCount ?? 0;
+  if (!soConferir) {
+    await comContexto(contexto, (banco) =>
+      banco.query(
+        `UPDATE ligacao_da_folha SET recebida_em = now(), novas = $1, atualizadas = $2, desligadas = $3, com_erro = $4
+          WHERE empresa_id = ctx_empresa() AND id = $5`,
+        [novas, atualizadas + aConfirmar, desligadas, comErro.length, contexto.usuarioId],
+      ),
+    );
+  }
+  return { ok: true, resumo: { novas, atualizadas, aConfirmar, desligadas, semMudanca, comErro } };
+}
+
+/** Null: a lista mudou no meio, e nada foi salvo. */
+async function gravar(contexto: QuemCuidaDaLista, planilha: Extract<Planilha, { ok: true }>, funcao: Funcao): Promise<Resumo | null> {
   const { validas } = planilha;
   const situacoes = await aplicar(contexto, validas.map(protegida(contexto)), funcao);
-  if (!situacoes) {
-    return { ok: false, motivo: "A lista mudou durante a gravação, e nada foi salvo. Confira o arquivo de novo." };
-  }
+  if (!situacoes) return null;
 
   const contar = (situacao: Situacao) => situacoes.filter((atual) => atual === situacao).length;
   const recusadas = situacoes.flatMap((situacao, i) => {
@@ -53,16 +98,13 @@ async function processar(contexto: ContextoRh, bytes: Uint8Array, funcao: Funcao
     return motivo ? [{ linha: validas[i]!.linha, motivo }] : [];
   });
   return {
-    ok: true,
-    resumo: {
-      novas: contar("nova"),
-      atualizadas: contar("atualizada"),
-      aConfirmar: contar("a_confirmar"),
-      semEmail: situacoes.filter((situacao, i) => situacao === "nova" && !validas[i]!.email).length,
-      semMudanca: contar("igual"),
-      comErro: [...planilha.comErro, ...recusadas].sort((a, b) => a.linha - b.linha),
-      colunasIgnoradas: planilha.colunasIgnoradas,
-    },
+    novas: contar("nova"),
+    atualizadas: contar("atualizada"),
+    aConfirmar: contar("a_confirmar"),
+    semEmail: situacoes.filter((situacao, i) => situacao === "nova" && !validas[i]!.email).length,
+    semMudanca: contar("igual"),
+    comErro: [...planilha.comErro, ...recusadas].sort((a, b) => a.linha - b.linha),
+    colunasIgnoradas: planilha.colunasIgnoradas,
   };
 }
 
@@ -115,11 +157,11 @@ export async function corrigirEmail(
 
 type PessoaProtegida = { email: string | null; cpf: Buffer };
 const protegida =
-  (contexto: ContextoRh) =>
+  (contexto: QuemCuidaDaLista) =>
   ({ email, cpf }: { email: string | null; cpf: string }): PessoaProtegida => ({ email, cpf: protegerCpf(cpf, contexto.empresaId) });
 
 /** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails, e nada foi salvo. */
-async function aplicar(contexto: ContextoRh, pessoas: PessoaProtegida[], funcao: Funcao): Promise<Situacao[] | null> {
+async function aplicar(contexto: QuemCuidaDaLista, pessoas: PessoaProtegida[], funcao: Funcao): Promise<Situacao[] | null> {
   let situacoes: Situacao[];
   try {
     situacoes = await comContexto(contexto, async (banco) => {

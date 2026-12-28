@@ -133,6 +133,12 @@ const DO_APARELHO = ["api/aviso"];
 /** Sem sessão por cookie: o acesso vem do assistente de IA, e testes/banco/assistente.test.ts prova o isolamento. */
 const DO_ASSISTENTE = ["api/auth/[...caminho]", "mcp"];
 
+/** Sem sessão: a empresa vem da chave, e testes/banco/folha.test.ts prova o isolamento. */
+const DA_FOLHA = ["api/folha"];
+
+/** Antes da sessão: testes/banco/login-da-empresa.test.ts prova que uma empresa não abre conta de outra. */
+const DA_ENTRADA = ["api/login-da-empresa"];
+
 describe("isolamento em toda rota", () => {
   const rotas = globSync("src/app/**/route.ts").map((arquivo) =>
     arquivo.replaceAll("\\", "/").replace("src/app/", "").replace("/route.ts", ""),
@@ -143,7 +149,7 @@ describe("isolamento em toda rota", () => {
   });
 
   it("nenhuma rota fica sem teste de isolamento", () => {
-    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_CATALOGO, ...DO_APARELHO, ...DO_ASSISTENTE].sort());
+    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_CATALOGO, ...DO_APARELHO, ...DO_ASSISTENTE, ...DA_FOLHA, ...DA_ENTRADA].sort());
   });
 
   describe.each(Object.entries(ROTAS))("%s", (rota, { proprio, alheio }) => {

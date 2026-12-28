@@ -1,4 +1,4 @@
-import type { ContextoColaborador, ContextoRh } from "@/acesso/contexto";
+import type { ContextoColaborador, QuemCuidaDaLista } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { variavel } from "@/config/ambiente";
 import { NOME_PRODUTO } from "@/config/produto";
@@ -12,7 +12,7 @@ export type RespostaDaTroca = "trocado" | "recusado" | "mudou" | "email_em_uso";
  * No máximo uma mensagem por pessoa em 24 horas; ela continua valendo se o RH mudar o pedido, porque
  * não cita o e-mail novo, que é texto digitado por outra pessoa. Também não traz segredo: para confirmar, a pessoa entra com o e-mail atual.
  */
-export async function avisarTrocas(contexto: ContextoRh): Promise<void> {
+export async function avisarTrocas(contexto: QuemCuidaDaLista): Promise<void> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<{ id: string; email: string; novo: string }>(
       `SELECT t.colaborador_id AS id, c.email, t.email_novo AS novo
@@ -32,7 +32,7 @@ export async function avisarTrocas(contexto: ContextoRh): Promise<void> {
   }
 }
 
-async function anotarAviso(contexto: ContextoRh, id: string, novo: string): Promise<void> {
+async function anotarAviso(contexto: QuemCuidaDaLista, id: string, novo: string): Promise<void> {
   await comContexto(contexto, async (banco) => {
     await banco.query("UPDATE colaborador SET troca_avisada_em = now() WHERE empresa_id = ctx_empresa() AND id = $1", [id]);
     await banco.query(

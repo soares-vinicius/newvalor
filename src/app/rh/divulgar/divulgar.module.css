@@ -45,3 +45,22 @@
   align-items: center;
   gap: 0.75rem;
 }
+
+.endereco {
+  overflow-wrap: anywhere;
+}
+
+pre.mensagem {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.regras {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.largo {
+  width: 100%;
+}

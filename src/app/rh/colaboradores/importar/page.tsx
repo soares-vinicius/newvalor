@@ -24,6 +24,13 @@ export default async function PaginaDeImportacao() {
         , com o CPF e um e-mail dela.
       </p>
       <p>Quem não está na planilha continua com acesso.</p>
+      <p>
+        Para receber a lista direto do sistema da empresa, use a{" "}
+        <Link href="/rh/folha" className="link">
+          ligação com a folha
+        </Link>
+        .
+      </p>
       <div className={`cartao ${estilos.quadro}`}>
         <Importacao />
       </div>
