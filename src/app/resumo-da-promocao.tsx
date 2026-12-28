@@ -36,6 +36,11 @@ export function ResumoDaPromocao({ oferta }: { oferta: OfertaNaLista }) {
         </p>
       )}
       <p>Lojas: {oferta.lojas.join("; ")}</p>
+      {oferta.naoValePara && (
+        <p>
+          <strong>Não vale para:</strong> {oferta.naoValePara}
+        </p>
+      )}
       {oferta.descricao && <p className={estilos.descricao}>{oferta.descricao}</p>}
       <Etiquetas etiquetas={oferta.etiquetas} />
       {oferta.publica && (

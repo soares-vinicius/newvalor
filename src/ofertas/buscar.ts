@@ -32,6 +32,8 @@ export type OfertaNoCatalogo = {
   favorita: boolean;
   /** "ativada": há um cupom para usar. "resgatada": pegou o código da marca. "usada": chegou ao limite. Para o RH, sempre null. */
   situacao: "ativada" | "resgatada" | "usada" | null;
+  /** Última conferência com a loja ou último cupom aceito. Null: ainda não aconteceu. */
+  conferidaEm: Date | null;
 };
 export type Alternativa = Filtro & { total: number };
 export type Catalogo = {
@@ -52,7 +54,7 @@ export type Catalogo = {
  */
 export const VALIDAS = `
   FROM oferta o JOIN marca m ON m.id = o.marca_id
- WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
+ WHERE o.situacao = 'publicada' AND o.suspensa_em IS NULL AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
 
 /** As colunas de OfertaNoCatalogo. */
 export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.imagem_id AS "imagemId",
@@ -63,7 +65,8 @@ export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto
   (SELECT CASE WHEN o.forma = 'codigo' THEN CASE WHEN bool_or(c.situacao = 'gerado') THEN 'resgatada' END
                WHEN bool_or(c.situacao = 'gerado' AND c.expira_em > now()) THEN 'ativada'
                WHEN count(*) FILTER (WHERE c.situacao = 'usado') >= o.limite_por_pessoa THEN 'usada' END
-     FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()) AS situacao`;
+     FROM cupom c WHERE c.oferta_id = o.id AND c.colaborador_id = ctx_colaborador()) AS situacao,
+  ultima_conferencia(o.id) AS "conferidaEm"`;
 
 /** "Almoço" e "almoco" são a mesma busca. O mesmo que semAcento faz com o que a pessoa digitou. */
 const semAcentoNoBanco = (texto: string) =>
@@ -180,6 +183,7 @@ export type LojaDaOferta = { id: string; nome: string; cidade: string };
 export type CondicoesDaOferta = Omit<OfertaNoCatalogo, "cidades"> & {
   marcaId: string;
   descricao: string;
+  naoValePara: string;
   imagemDescricao: string;
   etiquetas: string[];
   forma: FormaDeUso;
@@ -192,7 +196,7 @@ export async function buscarCondicoes(contexto: ContextoDeEmpresa, ofertaId: str
   return comContexto(contexto, async (banco) => {
     const { rows } = await banco.query<Omit<CondicoesDaOferta, "lojas">>(
       `SELECT ${COLUNAS}, o.marca_id AS "marcaId", o.limite_por_pessoa AS "limitePorPessoa",
-              o.descricao, o.imagem_descricao AS "imagemDescricao", o.etiquetas, o.forma
+              o.descricao, o.nao_vale_para AS "naoValePara", o.imagem_descricao AS "imagemDescricao", o.etiquetas, o.forma
        ${VALIDAS} AND o.id::text = $1`,
       [semNulo(ofertaId)],
     );
@@ -227,8 +231,9 @@ function parametros({ busca, marca, categoria, cidade, perto }: Filtro) {
   return [categoria ?? null, cidade ? [cidade] : (perto ?? null), marca ?? null, palavras];
 }
 
-export type OfertaPublica = Omit<OfertaNoCatalogo, "favorita" | "situacao"> & {
+export type OfertaPublica = Omit<OfertaNoCatalogo, "favorita" | "situacao" | "conferidaEm"> & {
   descricao: string;
+  naoValePara: string;
   imagemDescricao: string;
   etiquetas: string[];
   tituloBusca: string;
@@ -240,6 +245,7 @@ export async function buscarPublica(ofertaId: string): Promise<OfertaPublica | n
   const { rows } = await comContexto(VISITANTE, (banco) =>
     banco.query<OfertaPublica>(
       `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.descricao,
+              o.nao_vale_para AS "naoValePara",
               o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao", o.etiquetas,
               o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",
               ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id

@@ -143,7 +143,7 @@ stateDiagram-v2
   Pausada --> Encerrada : equipe encerra
 ```
 
-A aprovação pela equipe é uma regra provisória. Só a promoção publicada aparece e gera cupom. Depois de aprovada, o conteúdo não muda, porque há cupons gerados com aquele desconto: para mudar, o Parceiro pausa e cria outra. A equipe também pausa e retoma, e só ela encerra, sem volta. Cupom gerado antes continua valendo.
+A aprovação pela equipe é uma regra provisória. Só a promoção publicada aparece e gera cupom. Depois de aprovada, o conteúdo não muda, porque há cupons gerados com aquele desconto: para mudar, o Parceiro pausa e cria outra. A equipe também pausa e retoma, e só ela encerra, sem volta. Cupom gerado antes continua valendo. Duas recusas na loja, de pessoas diferentes, em sete dias, tiram a promoção do ar até a equipe conferir; ver a [garantia do cupom](../decisoes/0009-garantia-do-cupom.md).
 
 ## Estados do cupom
 

@@ -16,3 +16,11 @@
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
 }
+
+.recusas {
+  margin-bottom: 1.5rem;
+}
+
+.recusas > p {
+  margin: 0.25rem 0 0.75rem;
+}

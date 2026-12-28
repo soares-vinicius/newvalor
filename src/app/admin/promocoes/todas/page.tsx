@@ -3,6 +3,7 @@ import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { ResumoDaPromocao } from "@/app/resumo-da-promocao";
+import { formatarData } from "@/comum/formatar";
 import { listarTodas, type OfertaDaEquipe } from "@/ofertas/equipe";
 import estilos from "../../admin.module.css";
 import { ControlesDaPromocao } from "./controles";
@@ -17,9 +18,10 @@ const SITUACOES: Record<OfertaDaEquipe["situacao"], string> = {
   encerrada: "Encerrada",
 };
 
-function situacaoNaTela({ situacao, vencida, marcaAtiva }: OfertaDaEquipe): string {
+function situacaoNaTela({ situacao, vencida, marcaAtiva, suspensa }: OfertaDaEquipe): string {
   if (situacao === "publicada" && vencida) return "Vencida";
   if (situacao === "publicada" && !marcaAtiva) return "Oculta: marca inativa";
+  if (suspensa && !vencida && situacao !== "encerrada") return "Fora do ar: cupons recusados";
   return SITUACOES[situacao];
 }
 
@@ -44,6 +46,7 @@ export default async function PaginaDeTodasAsPromocoes() {
               <p>
                 <span className={situacao === "No ar" ? "etiqueta etiqueta-ativa" : "etiqueta"}>{situacao}</span>
               </p>
+              {oferta.conferidaEm && <p>Conferida em {formatarData(oferta.conferidaEm)}</p>}
               <ResumoDaPromocao oferta={oferta} />
               {oferta.situacao !== "encerrada" && (
                 <Link href={`/admin/promocoes/${oferta.id}`} className={`link ${estilos.editar}`} aria-label={`Editar: ${oferta.titulo}`}>

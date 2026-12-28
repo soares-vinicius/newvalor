@@ -16,6 +16,7 @@ const ate = (maximo: number) => ({ invalido: `Use até ${maximo} letras.` });
 const TEXTOS: Record<keyof ErrosDaOferta, Partial<Record<Motivo, string>>> = {
   titulo: { invalido: "Escreva o nome da promoção, com até 120 letras." },
   descricao: ate(LIMITES.descricao),
+  naoValePara: ate(LIMITES.naoValePara),
   categoria: { invalido: "Escolha uma categoria." },
   desconto: { invalido: "Use um número inteiro de 1 a 100." },
   validade: { invalido: "Escolha até que dia a promoção vale.", passado: "Este dia já passou. Escolha hoje ou depois." },

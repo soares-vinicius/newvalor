@@ -53,7 +53,7 @@ SELECT empresa_id, id, email, convert_to(email, 'UTF8') FROM u WHERE papel = 'co
 
 -- Uma promoção com tudo preenchido, aberta também para quem não entrou.
 UPDATE oferta
-   SET descricao = E'Vale para o prato principal, de segunda a sexta, das 11h às 15h.\nNão inclui bebidas nem sobremesa.',
+   SET descricao = E'Vale para o prato principal, de segunda a sexta, das 11h às 15h.',
        etiquetas = '{almoço,massas,família}', publica = true,
        descricao_busca = '15% de desconto no almoço da Cantina Exemplo, de segunda a sexta, para quem é do clube.'
  WHERE titulo = '15% no almoço';
@@ -136,12 +136,13 @@ SELECT m.id, n.titulo, n.categoria, n.desconto, now() - n.ha_dias * interval '1 
        CASE WHEN n.titulo LIKE '%on-line' THEN 'ESCRITA70' END
   FROM novas n JOIN marca m ON m.nome = n.marca;
 
--- As que NÃO aparecem para o funcionário. O título diz o motivo.
+-- As que NÃO aparecem para o funcionário. O título diz o motivo, menos na de utilidades, que volta ao ar quando a equipe confere.
 WITH novas (marca, titulo, categoria, desconto, comeca, termina, situacao, motivo) AS (
   VALUES ('Mercado Exemplo',    '14% em carnes (só começa daqui a 10 dias)', 'mercado', 14,  10, 40, 'publicada', NULL),
          ('Mercado Exemplo',    '16% em refrigerantes (venceu ontem)',             'mercado', 16, -30, -1, 'publicada', NULL),
          ('Mercado Exemplo',    '40% em congelados (esgotada)',              'mercado', 40, -10, 30, 'publicada', NULL),
          ('Mercado Exemplo',    '12% em padaria e frios',                    'mercado', 12,   0, 30, 'em_analise', NULL),
+         ('Casa Modelo',        '19% em utilidades', 'casa', 19, -20, 30, 'publicada', NULL),
          ('Moda Exemplo',       '20% em jaquetas (pausada)',                 'moda',    20, -12, 30, 'pausada', NULL),
          ('Moda Exemplo',       '10% em acessórios (encerrada)',             'moda',    10, -50, 20, 'encerrada', NULL),
          ('Moda Exemplo',       '80% em toda a loja (devolvida)',            'moda',    80,   0, 30, 'devolvida', 'Diga quais peças entram no desconto.'),
@@ -210,7 +211,30 @@ SELECT c.empresa_id, c.id, o.id, upper(substr(replace(gen_random_uuid()::text, '
          AS v (titulo, situacao, ha_dias, economia)
   JOIN oferta o ON o.titulo = v.titulo
  WHERE c.email = 'bruno@aurora.example';
+
+-- Duas pessoas tiveram o cupom recusado, e a promoção saiu do ar até a equipe conferir. Depois disso, Bruno pode pegar outro.
+WITH recusado AS (
+  INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, desconto_percent, gerado_em, expira_em)
+  SELECT c.empresa_id, c.id, o.id, upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)), o.desconto_percent,
+         now() - interval '2 days', now() - interval '1 day'
+    FROM colaborador c, oferta o
+   WHERE c.email IN ('bruno@aurora.example', 'fabio@boreal.example') AND o.titulo LIKE '19% em utilidades%'
+  RETURNING id, empresa_id, colaborador_id, oferta_id
+)
+INSERT INTO aviso_do_cupom (cupom_id, empresa_id, colaborador_id, oferta_id, funcionou, loja_id, avisado_em)
+SELECT r.id, r.empresa_id, r.colaborador_id, r.oferta_id, false, ol.loja_id, now() - interval '1 day'
+  FROM recusado r JOIN oferta_loja ol USING (oferta_id);
+UPDATE oferta SET suspensa_em = now() - interval '1 day' WHERE titulo LIKE '19% em utilidades%';
+
 UPDATE oferta o SET emitidos = n.total FROM (SELECT oferta_id, count(*) AS total FROM cupom GROUP BY 1) n WHERE n.oferta_id = o.id;
+
+-- O que não entra no desconto, e quando a equipe conferiu com a loja. As outras ainda não têm o selo ou o ganharam com o uso do Bruno.
+UPDATE oferta o SET nao_vale_para = v.nao_vale, conferida_em = now() - v.ha_dias * interval '1 day'
+  FROM (VALUES ('15% no almoço', 'Bebidas, sobremesas e feriados.', 1), ('35% no combo da casa', 'Combos infantis e entrega em casa.', 2),
+               ('45% no passaporte de um dia', 'Feriados e estacionamento.', 5), ('30% em óculos de grau', 'Lentes de contato e consulta.', 3),
+               ('22% em eletroportáteis', 'Celulares e produtos já em oferta.', 6), ('28% na segunda diária', 'Natal, Ano-Novo e Carnaval.', NULL))
+       AS v (titulo, nao_vale, ha_dias)
+ WHERE o.titulo = v.titulo;
 
 -- Favoritos do Bruno. A Burger Exemplo publicou duas promoções depois que ele ligou o aviso.
 INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id, avisar_desde)

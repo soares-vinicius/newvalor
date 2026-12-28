@@ -4,7 +4,7 @@ import { NOME_PRODUTO } from "@/config/produto";
  * Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite, e todos precisam aceitar de novo.
  * É a data, com um número no fim se o texto mudar duas vezes no mesmo dia. Mude também em banco/exemplo.sql.
  */
-export const VERSAO_DOS_TERMOS = "2026-12-27.3";
+export const VERSAO_DOS_TERMOS = "2026-12-28";
 
 // Cada frase descreve o que o sistema faz hoje. Se o sistema mudar, o texto muda junto.
 export const TERMOS = [
@@ -15,6 +15,7 @@ export const TERMOS = [
       "Seu nome, telefone, endereço, foto e CPF, só se você preencher no seu perfil. Você pode mudar ou apagar quando quiser.",
       "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número só fica guardado, cifrado, se você o escrever no perfil.",
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
+      "Sua resposta sobre o cupom ter funcionado ou não e, se foi recusado, a loja, quando você disser.",
       "As promoções e lojas que você marca como favoritas, e de quais delas quer avisos.",
       "Quando você entrou e o que fez de importante na conta, como aceitar estes termos gerar um cupom ou consultar por um assistente de IA.",
     ],
@@ -25,6 +26,7 @@ export const TERMOS = [
       "Confirmar que você faz parte da empresa.",
       "Mostrar seu perfil para você e para o RH da sua empresa, que confere se os dados estão certos. Ele não tem outro uso.",
       "Gerar seus cupons e impedir que alguém use o mesmo cupom duas vezes.",
+      "Conferir com a loja os cupons recusados, tirar do ar a promoção que falha e dar outro cupom a quem teve a recusa.",
       "Mostrar seus favoritos e avisar aqui no site quando uma loja favorita publica uma promoção.",
       "Somar o uso de todos e mostrar à empresa o resultado do benefício.",
     ],
@@ -36,12 +38,15 @@ export const TERMOS = [
       "Se o perfil está preenchido. Por isso, ela percebe que você usa o clube.",
       "Do uso do benefício, só totais do grupo, e só quando há pelo menos 10 pessoas.",
       "Seu e-mail. Se você trocar, ela vê o novo.",
-      "Ela não vê quais ofertas você abriu, o que marcou como favorito, quais cupons gerou nem onde comprou.",
+      "Ela não vê quais ofertas você abriu, o que marcou como favorito, quais cupons gerou, quais foram recusados nem onde comprou.",
     ],
   },
   {
     titulo: "O que a loja vê",
-    itens: ["O código do cupom e se ele ainda vale. Seu perfil, seus favoritos, seu e-mail e seu CPF não aparecem."],
+    itens: [
+      "O código do cupom e se ele ainda vale. Seu perfil, seus favoritos, seu e-mail e seu CPF não aparecem.",
+      "Se você avisar uma recusa, nossa equipe pode dizer à loja o dia e o lugar. Seu nome não vai junto, e nem a equipe o vê.",
+    ],
   },
   {
     titulo: "Se você ligar um assistente de IA",
