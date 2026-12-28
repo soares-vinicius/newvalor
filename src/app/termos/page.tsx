@@ -6,7 +6,7 @@ import { Moldura, TopoPublico } from "@/app/moldura";
 import { buscarTroca } from "@/colaboradores/troca-de-email";
 import { formatarData, formatarDataEHora } from "@/comum/formatar";
 import { buscarAceite } from "@/termos/aceite";
-import { TERMOS, VERSAO_DOS_TERMOS } from "@/termos/texto";
+import { TERMOS, TERMOS_DO_FAMILIAR, VERSAO_DOS_TERMOS } from "@/termos/texto";
 import { aceitar } from "./acoes";
 import estilos from "./termos.module.css";
 
@@ -34,11 +34,12 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
       {falta && !aceite && <p>Leia antes de começar. Leva um minuto, e você decide se aceita.</p>}
       {falta && aceite && (
         <p role="alert">
-          O texto mudou desde o seu aceite. Agora ele também explica a entrada pelo convite da empresa. O RH continua vendo o
-          que você escreve no perfil, e isso só acontece se você aceitar.
+          O texto mudou desde o seu aceite. {colaborador?.familiar
+            ? "Leia de novo antes de continuar."
+            : "Agora ele também explica o convite de familiares. O RH continua vendo o que você escreve no perfil, e isso só acontece se você aceitar."}
         </p>
       )}
-      {TERMOS.map(({ titulo, itens }) => (
+      {(colaborador?.familiar ? TERMOS_DO_FAMILIAR : TERMOS).map(({ titulo, itens }) => (
         <section key={titulo}>
           <h2>{titulo}</h2>
           <ul>

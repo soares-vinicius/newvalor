@@ -293,3 +293,18 @@ SELECT c.id, c.empresa_id, v.nome, v.cidade
                ('helena@cedro.example', 'Sorveteria Imaginária', 'Sao Paulo'), ('igor@cedro.example', 'Papelaria Inventada', 'Campinas'),
                ('bruno@aurora.example', 'Papelaria Inventada', 'Campinas'), ('bruno@aurora.example', 'Pet Exemplo', 'Campinas'))
          AS v (email, nome, cidade) JOIN colaborador c ON c.email = v.email;
+
+-- Família do Bruno: Davi já entrou, e um convite espera resposta.
+WITH u AS (
+  INSERT INTO usuario (email, papel, empresa_id) SELECT 'davi@familia.example', 'colaborador', id FROM empresa WHERE nome = 'Empresa Aurora'
+  RETURNING id, email, empresa_id
+), f AS (
+  INSERT INTO colaborador (empresa_id, titular_id, usuario_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao, convite_em)
+  SELECT u.empresa_id, b.id, u.id, u.email, convert_to(u.email, 'UTF8'), 'ativo', now(), b.termos_versao, now()
+    FROM u, colaborador b WHERE b.email = 'bruno@aurora.example'
+  RETURNING id, titular_id, empresa_id
+)
+INSERT INTO convite_familiar (titular_id, empresa_id, apelido, familiar_id) SELECT titular_id, empresa_id, 'Davi', id FROM f;
+INSERT INTO convite_familiar (titular_id, empresa_id, apelido, codigo, expira_em)
+SELECT id, empresa_id, 'Mãe', substr(replace(gen_random_uuid()::text, '-', ''), 1, 20), now() + interval '7 days'
+  FROM colaborador WHERE email = 'bruno@aurora.example';

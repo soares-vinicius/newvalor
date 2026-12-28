@@ -114,6 +114,14 @@ export default async function PaginaDeInicio() {
           </ul>
         )}
       </section>
+      {!contexto.familiar && (
+        <p>
+          Sua família também pode usar os descontos.{" "}
+          <Link href="/clube/familiares" className="link">
+            Convidar familiares
+          </Link>
+        </p>
+      )}
     </Moldura>
   );
 }

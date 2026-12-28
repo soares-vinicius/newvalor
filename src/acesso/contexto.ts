@@ -8,6 +8,8 @@ export type ContextoColaborador = {
   empresaId: string;
   colaboradorId: string;
   termosAceitos: boolean;
+  /** Entrou pelo convite de um funcionário. Usa o clube igual, mas o RH não o vê e ele não convida ninguém. */
+  familiar?: true;
 };
 
 export type ContextoDeEmpresa = ContextoRh | ContextoColaborador;

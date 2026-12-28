@@ -19,6 +19,7 @@ export const OUTRAS_CONTAS = [
       { id: "funcionario-bruno", nome: "Bruno, já usa o clube", email: "bruno@aurora.example", texto: "Tem cupons, favoritos, avisos e economia." },
       { id: "funcionario-carla", nome: "Carla, primeiro acesso", email: "carla@aurora.example", texto: "Ainda precisa aceitar os termos." },
       { id: "funcionario-fabio", nome: "Fábio, de outra empresa", email: "fabio@boreal.example", texto: "Trabalha na Empresa Boreal." },
+      { id: "familiar-davi", nome: "Davi, familiar do Bruno", email: "davi@familia.example", texto: "Usa o clube pelo convite do Bruno, sem o RH saber." },
     ],
   },
   {

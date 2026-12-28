@@ -38,8 +38,7 @@
   white-space: pre-line;
 }
 
-.botoes,
-.copiar {
+.botoes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

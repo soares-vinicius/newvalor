@@ -1,0 +1,46 @@
+.secao {
+  margin-top: 1.5rem;
+}
+
+.lista {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.lista h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.lista :is(h3, .endereco) {
+  overflow-wrap: anywhere;
+}
+
+.endereco {
+  width: 100%;
+  border-left: 3px solid var(--ambar);
+  padding: 0.75rem;
+  background: var(--fundo);
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lista summary {
+  padding: 0.625rem 0;
+  color: var(--azul);
+  cursor: pointer;
+}
