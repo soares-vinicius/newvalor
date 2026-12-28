@@ -70,7 +70,7 @@ export function Instalar({ dispensavel = false }: { dispensavel?: boolean }) {
   return (
     <div className={`cartao ${estilos.convite}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- ícone pequeno e fixo */}
-      <img src="/icones/icone-192.png" alt="" width={48} height={48} />
+      <img src="/icones/nexo-icone-192.png" alt="" width={48} height={48} />
       <div>
         <p className={estilos.titulo}>{NOME_PRODUTO} na tela inicial</p>
         <p>
