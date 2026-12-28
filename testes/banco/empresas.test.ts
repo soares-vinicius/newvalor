@@ -11,7 +11,7 @@ import { listarEmpresas } from "../../src/empresas/listar-empresas";
 import { ADMIN, apagarDados, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
-const IPE = { nome: "Empresa Ipê", cnpj: "11.222.333/0001-81", emailDoRh: "RH@ipe.example " };
+const IPE = { nome: "Empresa Ipê", cnpj: "11.222.333/0001-81", emailDoRh: "RH@ipe.example ", preco: "" };
 const OUTRO_CNPJ = "12.ABC.345/01DE-35";
 let pasta: string;
 
@@ -51,7 +51,7 @@ it("cadastra a empresa, dá acesso ao RH, convida e registra quem fez", async ()
 });
 
 it("recusa CNPJ inválido e mostra todos os campos com problema de uma vez", async () => {
-  expect(await cadastrarEmpresa(ADMIN, { nome: " ", cnpj: "11.222.333/0001-82", emailDoRh: "rh@" })).toEqual({
+  expect(await cadastrarEmpresa(ADMIN, { nome: " ", cnpj: "11.222.333/0001-82", emailDoRh: "rh@", preco: "" })).toEqual({
     ok: false,
     erros: { nome: "invalido", cnpj: "invalido", emailDoRh: "invalido" },
   });
@@ -61,7 +61,7 @@ it("recusa CNPJ inválido e mostra todos os campos com problema de uma vez", asy
 it("recusa CNPJ repetido, mesmo escrito de outro jeito e em cadastros simultâneos", async () => {
   const respostas = await Promise.all([
     cadastrarEmpresa(ADMIN, IPE),
-    cadastrarEmpresa(ADMIN, { nome: "Outra", cnpj: "11222333000181", emailDoRh: "rh@outra.example" }),
+    cadastrarEmpresa(ADMIN, { nome: "Outra", cnpj: "11222333000181", emailDoRh: "rh@outra.example", preco: "" }),
   ]);
   expect(respostas).toContainEqual({ ok: true, conviteEnviado: true });
   expect(respostas).toContainEqual({ ok: false, erros: { cnpj: "repetido" } });

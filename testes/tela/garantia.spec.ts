@@ -27,6 +27,7 @@ test("a pessoa vê o que não vale antes do botão, avisa a recusa, e a equipe c
   await expect(equipe.getByText(`Promoção aprovada: ${titulo}`)).toBeVisible();
 
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   await page.getByRole("link", { name: titulo }).click();
   await expect(page.getByText("Não vale para: Bebidas e feriados.")).toBeVisible();
   await expect(page.getByText("Em uma compra de R$ 100,00, você paga R$ 80,00.")).toBeVisible();

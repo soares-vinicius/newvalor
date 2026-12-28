@@ -7,6 +7,7 @@ import { JanelaDeDesligar } from "../janela-de-desligar";
 import {
   desligarDaFicha,
   mudarEmail,
+  refazerEntrada,
   reativarDaFicha,
   validarCpf,
   validarPerfil,
@@ -20,7 +21,7 @@ export function EmailDaPessoa({ ficha }: { ficha: Ficha }) {
     <>
       {ficha.emailNovo && (
         <form action={enviar}>
-          <input type="hidden" name="email" value={ficha.email} />
+          <input type="hidden" name="email" value={ficha.email ?? ""} />
           <p>
             Troca para <strong>{ficha.emailNovo}</strong> à espera da confirmação da pessoa.
           </p>
@@ -36,7 +37,7 @@ export function EmailDaPessoa({ ficha }: { ficha: Ficha }) {
           erros={{ email: estado.erro }}
         />
         <button className="botao" disabled={enviando}>
-          {enviando ? "Aguarde…" : "Corrigir e-mail"}
+          {enviando ? "Aguarde…" : ficha.email ? "Corrigir e-mail" : "Salvar e-mail"}
         </button>
         <p role="status">{estado.aviso}</p>
       </form>
@@ -82,6 +83,23 @@ export function CpfDaPessoa({ id }: { id: string }) {
   );
 }
 
+export function RefazerEntrada({ id }: { id: string }) {
+  const [estado, enviar, enviando] = useActionState(refazerEntrada.bind(null, id), {});
+  return (
+    <form action={enviar} className="formulario">
+      <label>
+        <input type="checkbox" name="certeza" value="sim" required /> Entendi que a conta atual acaba agora
+      </label>
+      <button className="botao botao-secundario" disabled={enviando}>
+        {enviando ? "Aguarde…" : "Refazer a entrada"}
+      </button>
+      <p role="status" className={estado.erro && "erro"}>
+        {estado.erro}
+      </p>
+    </form>
+  );
+}
+
 export function Desligamento({ ficha }: { ficha: Ficha }) {
   const [erro, setErro] = useState<string>();
   const [ocupado, iniciar] = useTransition();
@@ -104,11 +122,16 @@ export function Desligamento({ ficha }: { ficha: Ficha }) {
   return (
     <>
       <p ref={mensagem} role="status" tabIndex={-1} className={erro ? "erro" : undefined}>
-        {erro ?? (ficha.desligada ? "Esta pessoa foi desligada e não tem mais acesso." : "Esta pessoa tem acesso ao clube.")}
+        {erro ??
+          (ficha.desligada
+            ? "Esta pessoa foi desligada e não tem mais acesso."
+            : ficha.email
+              ? "Esta pessoa tem acesso ao clube."
+              : "Esta pessoa ainda não entrou pelo convite da empresa.")}
       </p>
       {ficha.desligada ? (
         <div className="formulario">
-          <p>Se a pessoa voltou à empresa, reative. Ela entra com o mesmo e-mail e aceita os termos de novo.</p>
+          <p>Se a pessoa voltou à empresa, reative. Ela entra {ficha.email ? "com o mesmo e-mail" : "pelo convite da empresa"} e aceita os termos de novo.</p>
           <button className="botao" disabled={ocupado} onClick={() => mudarAcesso(reativarDaFicha)}>
             {ocupado ? "Aguarde…" : "Reativar o acesso"}
           </button>
@@ -118,7 +141,7 @@ export function Desligamento({ ficha }: { ficha: Ficha }) {
           Desligar esta pessoa
         </button>
       )}
-      <JanelaDeDesligar ref={janela} email={ficha.email} ocupado={ocupado} aoConfirmar={() => mudarAcesso(desligarDaFicha)} />
+      <JanelaDeDesligar ref={janela} email={ficha.email ?? "Pessoa sem e-mail"} ocupado={ocupado} aoConfirmar={() => mudarAcesso(desligarDaFicha)} />
     </>
   );
 }

@@ -26,7 +26,9 @@ CREATE TABLE empresa (
   nome      text NOT NULL,
   -- Sem pontuação. Aceita letras nas 12 primeiras posições, como a Receita emite desde julho de 2026.
   cnpj      text NOT NULL UNIQUE CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'),
-  situacao  situacao_empresa NOT NULL DEFAULT 'ativa'
+  situacao  situacao_empresa NOT NULL DEFAULT 'ativa',
+  -- Quanto a empresa paga por pessoa cadastrada, ao mês. Vazio até a equipe informar.
+  preco_centavos  int CHECK (preco_centavos > 0)
 );
 
 -- Marca inativa some da busca, para de gerar cupom e bloqueia o Parceiro. Cupom já gerado continua valendo.
@@ -62,7 +64,8 @@ CREATE TABLE colaborador (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id         uuid NOT NULL REFERENCES empresa,
   usuario_id         uuid UNIQUE,
-  email              text NOT NULL,
+  email              text,            -- vazio: a pessoa informa o dela ao entrar pelo convite da empresa
+  convite_em         timestamptz,     -- entrou pelo convite, ou o RH refez a entrada: cupom anterior não aparece para ela
   cpf_hmac           bytea NOT NULL,  -- HMAC com chave fora do banco; hash simples de CPF é reversível
   situacao           situacao_colaborador NOT NULL DEFAULT 'convidado',
   termos_aceitos_em  timestamptz,
@@ -72,6 +75,7 @@ CREATE TABLE colaborador (
   UNIQUE (id, empresa_id),
   FOREIGN KEY (usuario_id, empresa_id) REFERENCES usuario (id, empresa_id),
   CHECK (situacao <> 'ativo' OR termos_aceitos_em IS NOT NULL),
+  CHECK (usuario_id IS NULL OR email IS NOT NULL),
   CHECK ((termos_aceitos_em IS NULL) = (termos_versao IS NULL))
 );
 
@@ -82,6 +86,24 @@ CREATE TABLE troca_de_email (
   email_novo      text NOT NULL CHECK (email_novo = lower(email_novo)),
   pedida_em       timestamptz NOT NULL DEFAULT now(),
   avisada_em      timestamptz,  -- vazio até a mensagem sair para o e-mail atual
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
+-- Como o RH divulga o clube. O convite é um só para a empresa inteira e pode ficar em um cartaz: sozinho, não dá acesso.
+CREATE TABLE divulgacao (
+  empresa_id   uuid PRIMARY KEY REFERENCES empresa,
+  convite      text UNIQUE CHECK (convite ~ '^[0-9a-f]{20}$'),  -- vazio: desligado
+  lembrete_em  timestamptz                                      -- no máximo um lembrete por semana
+);
+
+-- Quem digitou o CPF e o próprio e-mail no convite e ainda não digitou o código recebido. Vale por 10 minutos.
+CREATE TABLE entrada_por_convite (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  email           text NOT NULL CHECK (email = lower(email)),
+  codigo          bytea NOT NULL CHECK (octet_length(codigo) = 32),  -- HMAC do código
+  expira_em       timestamptz NOT NULL,
+  PRIMARY KEY (colaborador_id, email),
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
@@ -317,6 +339,7 @@ CREATE TABLE adesao_mensal (
   mes         date NOT NULL CHECK (extract(day FROM mes) = 1),
   elegiveis   int NOT NULL CHECK (elegiveis >= 10),
   ativos      int CHECK (ativos BETWEEN 10 AND elegiveis - 10),  -- NULL: menos de 10 ativaram, ou faltam menos de 10
+  custo_centavos bigint CHECK (custo_centavos > 0),  -- pessoas x preço no fechamento. NULL: a equipe não tinha informado o preço
   PRIMARY KEY (empresa_id, mes)
 );
 
@@ -337,6 +360,8 @@ CREATE TABLE registro_auditoria (
                 'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
+                'convite.ligado', 'convite.trocado', 'convite.desligado', 'colaborador.lembrete',
+                'colaborador.entrou_pelo_convite', 'colaborador.convite_refeito',
                 'colaborador.importacao', 'colaborador.desligado', 'colaborador.reativado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
                 'usuario.email_trocado', 'colaborador.troca_pedida', 'colaborador.troca_recusada', 'colaborador.email_trocado',
                 'oferta.em_analise', 'oferta.devolvida', 'oferta.publicada', 'oferta.pausada', 'oferta.encerrada',
@@ -366,6 +391,8 @@ ALTER TABLE empresa            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usuario            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE divulgacao         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE entrada_por_convite ENABLE ROW LEVEL SECURITY;
 ALTER TABLE perfil             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_do_proprio_email ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
@@ -392,9 +419,12 @@ CREATE POLICY app_colaborador ON colaborador TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR id = ctx_colaborador()));
 CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
   USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
+CREATE POLICY app_divulgacao ON divulgacao TO vantae_app USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
+-- Se o RH refez a entrada, quem entra agora não vê o que a conta anterior usou.
 CREATE POLICY app_cupom ON cupom TO vantae_app
-  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador()
+         AND gerado_em >= (SELECT coalesce(convite_em, '-infinity') FROM colaborador WHERE id = ctx_colaborador()));
 CREATE POLICY app_aviso_do_cupom ON aviso_do_cupom TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_favorito_oferta ON favorito_oferta TO vantae_app
@@ -457,7 +487,9 @@ CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (tru
 CREATE POLICY admin_pedido_de_loja ON pedido_de_loja  FOR SELECT TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
-GRANT SELECT ON empresa, marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT ON marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
+GRANT SELECT (id, nome, cnpj, situacao) ON empresa TO vantae_app;  -- sem o preço: o funcionário também lê esta linha
+GRANT SELECT, INSERT, UPDATE ON divulgacao TO vantae_app;
 -- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
 GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
 GRANT SELECT ON imagem_da_oferta TO vantae_app, vantae_admin;
@@ -596,6 +628,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     FROM cupom c JOIN oferta o ON o.id = c.oferta_id JOIN marca m ON m.id = o.marca_id JOIN loja l ON l.id = c.loja_id
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao = 'usado'
+     AND c.gerado_em >= (SELECT coalesce(p.convite_em, '-infinity') FROM colaborador p WHERE p.id = c.colaborador_id)
    ORDER BY c.usado_em DESC, c.id
 $$;
 REVOKE EXECUTE ON FUNCTION meus_cupons(), meus_usos() FROM PUBLIC;
@@ -618,6 +651,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
    CROSS JOIN LATERAL (SELECT CASE o.forma WHEN 'codigo' THEN o.fim ELSE c.expira_em END AS expira_em) v
    WHERE ctx_papel() = 'colaborador' AND c.empresa_id = ctx_empresa() AND c.colaborador_id = ctx_colaborador()
      AND c.situacao IN ('gerado', 'vencido') AND v.expira_em > now() - interval '7 days'
+     AND c.gerado_em >= (SELECT coalesce(p.convite_em, '-infinity') FROM colaborador p WHERE p.id = c.colaborador_id)
    ORDER BY v.expira_em DESC, c.id
 $$;
 
@@ -899,8 +933,8 @@ BEGIN
   INSERT INTO mes_fechado (mes) VALUES (p_mes) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN false; END IF;
 
-  INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, ativos)
-  SELECT empresa_id, p_mes, count(*),
+  INSERT INTO adesao_mensal (empresa_id, mes, elegiveis, custo_centavos, ativos)
+  SELECT empresa_id, p_mes, count(*), count(*) * (SELECT e.preco_centavos FROM empresa e WHERE e.id = colaborador.empresa_id),
          -- Um grupo pequeno também se deduz por subtração: "118 de 120" mostra que faltam 2.
          CASE WHEN count(*) FILTER (WHERE situacao = 'ativo') BETWEEN 10 AND count(*) - 10
               THEN count(*) FILTER (WHERE situacao = 'ativo') END
@@ -943,6 +977,7 @@ BEGIN
   UPDATE cupom SET situacao = 'cancelado' WHERE colaborador_id = NEW.id AND situacao = 'gerado';
   DELETE FROM sessao WHERE usuario_id = NEW.usuario_id;
   DELETE FROM troca_de_email WHERE colaborador_id = NEW.id;
+  DELETE FROM entrada_por_convite WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_oferta WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_marca WHERE colaborador_id = NEW.id;
   DELETE FROM pedido_de_loja WHERE colaborador_id = NEW.id;
@@ -1331,6 +1366,7 @@ BEGIN
            WHEN c.situacao = 'desligado' THEN 'desligada'
            WHEN u.id IS NOT NULL AND u.id IS DISTINCT FROM c.usuario_id THEN 'email_em_uso'
            WHEN c.id IS NULL THEN 'nova'
+           WHEN l.email IS NULL THEN 'igual'  -- lista sem e-mail não apaga o que a pessoa já tem
            -- Quem recebe no e-mail entra na conta e vê onde a pessoa comprou. Por isso o RH só pede, e a pessoa confirma.
            -- A resposta é igual para conta ativada ou não, porque o RH só vê a adesão em número agregado.
            WHEN c.usuario_id IS NOT NULL AND c.email <> l.email THEN 'a_confirmar'
@@ -1360,8 +1396,8 @@ BEGIN
    WHERE l.situacao = 'atualizada' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.usuario_id IS NULL;
 
   -- Vale o último pedido do RH. Repetir o mesmo não avisa a pessoa de novo; voltar ao e-mail atual cancela.
-  DELETE FROM troca_de_email t USING unnest(p_cpfs, v_situacoes) AS l (cpf, situacao), colaborador c
-   WHERE l.situacao = 'igual' AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
+  DELETE FROM troca_de_email t USING unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao), colaborador c
+   WHERE l.situacao = 'igual' AND l.email IS NOT NULL AND c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND t.colaborador_id = c.id;
   WITH pedida AS (
     INSERT INTO troca_de_email AS t (colaborador_id, empresa_id, email_novo)
     SELECT c.id, c.empresa_id, l.email
@@ -1375,17 +1411,17 @@ BEGIN
   INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
   SELECT ctx_empresa(), ctx_ator(), 'colaborador.troca_pedida', colaborador_id FROM pedida;
 
-  -- Cria o acesso de quem ainda não tem e liga à pessoa.
+  -- Cria o acesso de quem ainda não tem e liga à pessoa. Sem e-mail, a pessoa cria o próprio acesso pelo convite.
   INSERT INTO usuario (email, papel, empresa_id)
   SELECT l.email, 'colaborador', ctx_empresa()
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
     LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf
-   WHERE l.situacao = 'nova' OR (l.situacao = 'atualizada' AND c.usuario_id IS NULL);
+   WHERE (l.situacao = 'nova' AND l.email IS NOT NULL) OR (l.situacao = 'atualizada' AND c.usuario_id IS NULL);
 
   INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac)
   SELECT ctx_empresa(), u.id, l.email, l.cpf
     FROM unnest(p_emails, p_cpfs, v_situacoes) AS l (email, cpf, situacao)
-    JOIN usuario u ON u.email = l.email
+    LEFT JOIN usuario u ON u.email = l.email
    WHERE l.situacao = 'nova';
 
   UPDATE colaborador c SET usuario_id = u.id
@@ -1427,3 +1463,76 @@ REVOKE EXECUTE ON FUNCTION responder_troca_de_email(text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION responder_troca_de_email(text, boolean) TO vantae_app;
 REVOKE EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION conferir_colaboradores(text[], bytea[]), importar_colaboradores(text[], bytea[]) TO vantae_app;
+
+-- Entrada pelo convite da empresa, para quem o RH cadastrou sem e-mail. São as únicas portas da entrada para estes dados.
+CREATE FUNCTION empresa_do_convite(p_convite text) RETURNS TABLE (id uuid, nome text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT e.id, e.nome FROM divulgacao d JOIN empresa e ON e.id = d.empresa_id
+   WHERE d.convite = p_convite AND e.situacao = 'ativa'
+$$;
+
+-- Devolve 'codigo' se o código pode ser enviado, 'ja_tem_conta' se o e-mail já entra no clube, ou NULL se o CPF não está
+-- à espera do convite. A tela não mostra a diferença; só quem lê o e-mail a conhece.
+CREATE FUNCTION pedir_entrada_por_convite(p_convite text, p_cpf bytea, p_email text, p_codigo bytea) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador;
+BEGIN
+  SELECT c.* INTO v_colaborador FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
+   WHERE c.cpf_hmac = p_cpf AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF EXISTS (SELECT 1 FROM usuario WHERE email = p_email) THEN RETURN 'ja_tem_conta'; END IF;
+  -- E-mail que ninguém confirmou não fica guardado. O SKIP LOCKED evita que dois pedidos esperem um pelo outro.
+  DELETE FROM entrada_por_convite WHERE (colaborador_id, email) IN
+    (SELECT x.colaborador_id, x.email FROM entrada_por_convite x WHERE x.expira_em <= now() FOR UPDATE SKIP LOCKED);
+  DELETE FROM entrada_por_convite WHERE colaborador_id = v_colaborador.id AND email = p_email;
+  INSERT INTO entrada_por_convite VALUES (v_colaborador.id, v_colaborador.empresa_id, p_email, p_codigo, now() + interval '10 minutes');
+  RETURN 'codigo';
+END $$;
+
+-- Cria o acesso de quem provou que o e-mail é seu. A linha travada faz dois envios simultâneos criarem um só.
+CREATE FUNCTION confirmar_entrada_por_convite(p_convite text, p_cpf bytea, p_email text, p_codigo bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador; v_usuario uuid;
+BEGIN
+  SELECT c.* INTO v_colaborador FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
+   WHERE c.cpf_hmac = p_cpf AND c.usuario_id IS NULL AND c.situacao <> 'desligado' FOR UPDATE OF c;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM entrada_por_convite
+   WHERE colaborador_id = v_colaborador.id AND email = p_email AND codigo = p_codigo AND expira_em > now();
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO usuario (email, papel, empresa_id) VALUES (p_email, 'colaborador', v_colaborador.empresa_id)
+  ON CONFLICT (email) DO NOTHING RETURNING id INTO v_usuario;
+  IF v_usuario IS NULL THEN RETURN false; END IF;
+  UPDATE colaborador SET usuario_id = v_usuario, email = p_email, convite_em = now() WHERE id = v_colaborador.id;
+  DELETE FROM entrada_por_convite WHERE colaborador_id = v_colaborador.id;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_colaborador.empresa_id, 'colaborador:' || v_usuario, 'colaborador.entrou_pelo_convite', v_colaborador.id);
+  RETURN true;
+END $$;
+
+-- Outra pessoa usou o CPF, ou quem entrou perdeu o e-mail: o RH refaz a entrada. A conta anterior acaba na hora,
+-- e o que ela usou não aparece para quem entrar depois. Só vale para quem entrou pelo convite.
+CREATE FUNCTION refazer_entrada_por_convite(p_colaborador text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_colaborador colaborador;
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'rh' THEN RAISE EXCEPTION 'somente_rh' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO v_colaborador FROM colaborador
+   WHERE id::text = p_colaborador AND empresa_id = ctx_empresa() AND situacao <> 'desligado'
+     AND convite_em IS NOT NULL AND usuario_id IS NOT NULL FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- O gatilho do desligamento cancela os cupons e apaga sessões, perfil e favoritos.
+  UPDATE colaborador SET situacao = 'desligado' WHERE id = v_colaborador.id;
+  UPDATE colaborador SET situacao = 'convidado', usuario_id = NULL, email = NULL, convite_em = clock_timestamp(),
+         termos_aceitos_em = NULL, termos_versao = NULL WHERE id = v_colaborador.id;
+  DELETE FROM usuario WHERE id = v_colaborador.usuario_id;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_colaborador.empresa_id, ctx_ator(), 'colaborador.convite_refeito', v_colaborador.id);
+  RETURN true;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION empresa_do_convite(text), pedir_entrada_por_convite(text, bytea, text, bytea),
+  confirmar_entrada_por_convite(text, bytea, text, bytea), refazer_entrada_por_convite(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION empresa_do_convite(text), pedir_entrada_por_convite(text, bytea, text, bytea),
+  confirmar_entrada_por_convite(text, bytea, text, bytea) TO vantae_entrada;
+GRANT EXECUTE ON FUNCTION refazer_entrada_por_convite(text) TO vantae_app;

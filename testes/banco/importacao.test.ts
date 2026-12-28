@@ -58,7 +58,7 @@ const pessoas = async (empresa = AURORA.empresa) =>
   ).rows;
 const contagem = (novas: number, atualizadas: number, semMudanca: number) => ({
   ok: true,
-  resumo: { novas, atualizadas, aConfirmar: 0, semMudanca, comErro: [], colunasIgnoradas: 0 },
+  resumo: { novas, atualizadas, aConfirmar: 0, semEmail: 0, semMudanca, comErro: [], colunasIgnoradas: 0 },
 });
 
 it("a prévia não grava nada; a confirmação cria a pessoa e o acesso", async () => {
@@ -110,7 +110,7 @@ it.each(["convidado", "ativo"])("o e-mail de quem já tem acesso (%s) só muda d
     [[ANA[0], BIA[0]]],
   );
   const nova: Pessoa = ["ana.nova@aurora.example", ANA[1]];
-  const pedido = { ok: true, resumo: { novas: 0, atualizadas: 0, aConfirmar: 1, semMudanca: 1, comErro: [], colunasIgnoradas: 0 } };
+  const pedido = { ok: true, resumo: { novas: 0, atualizadas: 0, aConfirmar: 1, semEmail: 0, semMudanca: 1, comErro: [], colunasIgnoradas: 0 } };
   expect(await conferirPlanilha(RH, planilha(nova, BIA))).toEqual(pedido);
   expect(await mensagens()).toEqual([]);
   // Repetir o mesmo pedido, pela planilha ou pela tela, avisa a pessoa uma vez só, e no e-mail atual.

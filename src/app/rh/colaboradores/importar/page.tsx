@@ -16,6 +16,13 @@ export default async function PaginaDeImportacao() {
         Envie um arquivo CSV com as colunas <strong>email</strong> e <strong>cpf</strong>. Antes de gravar, você confere
         o resultado.
       </p>
+      <p>
+        Se a pessoa não tem e-mail da empresa, deixe o campo em branco. Ela entra pelo{" "}
+        <Link href="/rh/divulgar" className="link">
+          convite
+        </Link>
+        , com o CPF e um e-mail dela.
+      </p>
       <p>Quem não está na planilha continua com acesso.</p>
       <div className={`cartao ${estilos.quadro}`}>
         <Importacao />

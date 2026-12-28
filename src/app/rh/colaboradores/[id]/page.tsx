@@ -10,7 +10,7 @@ import { formatarDataEHora } from "@/comum/formatar";
 import { buscarPerfilDaPessoa, type PerfilParaORh } from "@/perfil/para-o-rh";
 import { formatarCep, formatarTelefone } from "@/perfil/validar";
 import estilos from "../colaboradores.module.css";
-import { CpfDaPessoa, Desligamento, EmailDaPessoa, ValidacaoDoPerfil } from "./formularios";
+import { CpfDaPessoa, Desligamento, EmailDaPessoa, RefazerEntrada, ValidacaoDoPerfil } from "./formularios";
 
 export const metadata: Metadata = { title: "Ficha do colaborador" };
 
@@ -23,7 +23,7 @@ export default async function PaginaDaFicha({ params }: Props) {
   if (!ficha) notFound();
   return (
     <Moldura papel="rh" atual="colaboradores" estreita>
-      <h1>{perfil?.dados.nome || ficha.email}</h1>
+      <h1>{perfil?.dados.nome || ficha.email || "Pessoa sem e-mail"}</h1>
       {perfil?.dados.nome && <p>{ficha.email}</p>}
       <div className={estilos.ficha}>
         <section aria-labelledby="acesso" className="cartao">
@@ -42,10 +42,31 @@ export default async function PaginaDaFicha({ params }: Props) {
               <CpfDaPessoa id={ficha.id} />
             </section>
             <section aria-labelledby="email-da-pessoa" className="cartao">
-              <h2 id="email-da-pessoa">Corrigir o e-mail</h2>
-              <p>A pessoa precisa entrar com o e-mail atual e confirmar a troca.</p>
+              <h2 id="email-da-pessoa">{ficha.email ? "Corrigir o e-mail" : "Informar o e-mail"}</h2>
+              {ficha.email ? (
+                <p>A pessoa precisa entrar com o e-mail atual e confirmar a troca.</p>
+              ) : (
+                <p>
+                  Ela informa o próprio e-mail quando entrar pelo{" "}
+                  <Link href="/rh/divulgar" className="link">
+                    convite da empresa
+                  </Link>
+                  . Se preferir, informe aqui.
+                </p>
+              )}
               <EmailDaPessoa ficha={ficha} />
             </section>
+            {ficha.peloConvite && (
+              <section aria-labelledby="entrada-da-pessoa" className="cartao">
+                <h2 id="entrada-da-pessoa">Refazer a entrada</h2>
+                <p>
+                  Esta pessoa entrou pelo convite e escreveu o próprio e-mail. Se o e-mail não é dela, ou se ela o perdeu,
+                  refaça a entrada: a conta atual acaba na hora, com o perfil, os favoritos e os cupons não usados, e ela
+                  entra de novo pelo convite.
+                </p>
+                <RefazerEntrada id={ficha.id} />
+              </section>
+            )}
           </>
         )}
       </div>

@@ -91,6 +91,14 @@ async function enviarCodigo(email: string, codigo: string): Promise<void> {
   }
 }
 
+/** Abre a sessão de quem já provou quem é por outro caminho. Devolve os cookies. */
+export async function abrirSessao(email: string, cabecalhos: Headers): Promise<string[]> {
+  const { api } = obterAutenticacao();
+  const otp = await api.createVerificationOTP({ body: { email, type: "sign-in" } });
+  const { headers } = await api.signInEmailOTP({ body: { email, otp }, headers: cabecalhos, returnHeaders: true });
+  return headers.getSetCookie();
+}
+
 let conexoes: pg.Pool | undefined;
 let autenticacao: ReturnType<typeof criar> | undefined;
 

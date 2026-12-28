@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirPapel } from "@/acesso/exigir";
 import { ERRO_DO_CPF } from "@/colaboradores/cpf";
-import { desligarColaborador, reativarColaborador } from "@/colaboradores/desligar";
+import { desligarColaborador, reativarColaborador, refazerEntradaPorConvite } from "@/colaboradores/desligar";
 import { conferirCpf, corrigirCpf } from "@/colaboradores/ficha";
 import { corrigirEmail } from "@/colaboradores/importar";
 import { campo } from "@/comum/formulario";
@@ -65,6 +65,14 @@ export async function validarPerfil(id: string, lido: string): Promise<EstadoDaV
   const validou = await validarPerfilDaPessoa(await exigirPapel("rh"), String(id), String(lido));
   revalidatePath("/rh/colaboradores/[id]", "page");
   return validou ? {} : { erro: "A pessoa mudou os dados enquanto você lia. Confira de novo." };
+}
+
+export async function refazerEntrada(id: string, _: EstadoDaValidacao, formulario: FormData): Promise<EstadoDaValidacao> {
+  const contexto = await exigirPapel("rh");
+  if (campo(formulario, "certeza") !== "sim") return { erro: "Marque a caixa para confirmar." };
+  const refez = await refazerEntradaPorConvite(contexto, String(id));
+  revalidatePath("/rh/colaboradores/[id]", "page");
+  return refez ? {} : { erro: NAO_ENCONTRADA };
 }
 
 export async function desligarDaFicha(id: string): Promise<boolean> {

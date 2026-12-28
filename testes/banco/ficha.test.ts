@@ -67,7 +67,7 @@ it("corrige o CPF, registra quem mudou e recusa o de outra pessoa", async () => 
 it("o e-mail novo espera a confirmação da pessoa, e informar o atual cancela o pedido", async () => {
   const id = await idDe(ANA.email);
   expect(await corrigirEmail(RH, id, " Ana.Nova@aurora.example ")).toEqual({ ok: true, situacao: "a_confirmar" });
-  expect(await buscarFicha(RH, id)).toEqual({ id, email: ANA.email, desligada: false, emailNovo: "ana.nova@aurora.example" });
+  expect(await buscarFicha(RH, id)).toMatchObject({ email: ANA.email, desligada: false, emailNovo: "ana.nova@aurora.example" });
   expect(await corrigirEmail(RH, id, BIA.email)).toMatchObject({ ok: false });
   expect(await corrigirEmail(RH, id, "sem-arroba")).toMatchObject({ ok: false });
   expect(await corrigirEmail(RH, id, ANA.email)).toEqual({ ok: true, situacao: "igual" });

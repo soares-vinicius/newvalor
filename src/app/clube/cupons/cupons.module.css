@@ -60,7 +60,7 @@
 }
 
 .alerta {
-  border-left: 4px solid var(--dourado);
+  border-left: 4px solid var(--ambar);
   padding: 0.5rem 0.75rem;
   background: var(--fundo);
 }

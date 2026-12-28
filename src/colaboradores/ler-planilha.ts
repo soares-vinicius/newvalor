@@ -2,7 +2,7 @@ import { normalizarEmail } from "@/comum/email";
 import { normalizarCpf } from "./cpf";
 import { TAMANHO_MAXIMO } from "./limites";
 
-export type LinhaValida = { linha: number; email: string; cpf: string };
+export type LinhaValida = { linha: number; email: string | null; cpf: string };
 /** Só o número da linha e o motivo: o conteúdo pode ser um CPF. */
 export type LinhaComErro = { linha: number; motivo: string };
 export type Planilha =
@@ -81,15 +81,16 @@ export function lerPlanilha(bytes: Uint8Array): Planilha {
   const cpfs = new Map<string, number>();
   for (const { linha, campos } of registros) {
     if (campos.every((campo) => campo.trim() === "")) continue;
+    const semEmail = (campos[colunaEmail] ?? "").trim() === ""; // a pessoa informa o dela ao entrar pelo convite
     const email = normalizarEmail(campos[colunaEmail] ?? "");
     const cpf = normalizarCpf(campos[colunaCpf] ?? "");
     const anterior = (cpf && cpfs.get(cpf)) || (email && emails.get(email));
-    if (!email && !cpf) comErro.push({ linha, motivo: "E-mail e CPF inválidos." });
-    else if (!email) comErro.push({ linha, motivo: "E-mail inválido." });
+    if (!email && !semEmail && !cpf) comErro.push({ linha, motivo: "E-mail e CPF inválidos." });
+    else if (!email && !semEmail) comErro.push({ linha, motivo: "E-mail inválido." });
     else if (!cpf) comErro.push({ linha, motivo: "CPF inválido." });
     else if (anterior) comErro.push({ linha, motivo: `Repete o e-mail ou o CPF da linha ${anterior}.` });
     else {
-      emails.set(email, linha);
+      if (email) emails.set(email, linha);
       cpfs.set(cpf, linha);
       validas.push({ linha, email, cpf });
     }

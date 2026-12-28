@@ -1,7 +1,7 @@
 import pg from "pg";
 import { variavel } from "@/config/ambiente";
 import { CONTAS, emDemonstracao } from "@/config/demonstracao";
-import { conexoesDaEntrada, obterAutenticacao } from "./autenticacao";
+import { abrirSessao, conexoesDaEntrada } from "./autenticacao";
 
 /**
  * Entra em uma conta fictícia sem código por e-mail. Há duas travas: a variável DEMONSTRACAO e a função
@@ -21,11 +21,9 @@ export async function entrarNaDemonstracao(perfilId: string, cabecalhos: Headers
     await fila.query("BEGIN");
     await fila.query("SELECT pg_advisory_xact_lock(hashtext('entrar-na-demonstracao'))");
     await conexoesDaEntrada().query("SELECT recomecar_demonstracao($1)", [email]);
-    const { api } = obterAutenticacao();
-    const otp = await api.createVerificationOTP({ body: { email, type: "sign-in" } });
-    const { headers } = await api.signInEmailOTP({ body: { email, otp }, headers: cabecalhos, returnHeaders: true });
+    const cookies = await abrirSessao(email, cabecalhos);
     await fila.query("COMMIT");
-    return headers.getSetCookie();
+    return cookies;
   } finally {
     await fila.end(); // sem COMMIT, o banco desfaz e libera a fila
   }

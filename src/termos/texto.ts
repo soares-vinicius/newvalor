@@ -11,7 +11,7 @@ export const TERMOS = [
   {
     titulo: "O que guardamos",
     itens: [
-      "Seu e-mail, enviado pela sua empresa.",
+      "Seu e-mail, enviado pela sua empresa ou escrito por você ao entrar pelo convite dela.",
       "Seu nome, telefone, endereço, foto e CPF, só se você preencher no seu perfil. Você pode mudar ou apagar quando quiser.",
       "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número só fica guardado, cifrado, se você o escrever no perfil.",
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
@@ -42,6 +42,7 @@ export const TERMOS = [
       "Se o perfil está preenchido. Por isso, ela percebe que você usa o clube.",
       "Do uso do benefício, só totais do grupo, e só quando há pelo menos 10 pessoas.",
       "Seu e-mail. Se você trocar, ela vê o novo.",
+      "Se você entrou pelo convite: que você entrou e o e-mail que escreveu. O RH pode apagar a conta para você entrar de novo.",
       "Ela não vê quais ofertas você abriu, o que marcou como favorito, que lojas pediu, se ligou os avisos, quais cupons gerou, quais foram recusados nem onde comprou.",
     ],
   },

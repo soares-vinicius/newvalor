@@ -7,12 +7,18 @@ import type { DadosDaEmpresa } from "@/empresas/cadastrar-empresa";
 import estilos from "../admin.module.css";
 import { agir, cadastrar, editar, type EstadoDoCadastro } from "./acoes";
 
-const INICIO: EstadoDoCadastro = { dados: { nome: "", cnpj: "", emailDoRh: "" }, erros: {} };
+const INICIO: EstadoDoCadastro = { dados: { nome: "", cnpj: "", emailDoRh: "", preco: "" }, erros: {} };
 
 const CAMPOS = [
   { nome: "nome", rotulo: "Nome da empresa", tipo: "text" },
   { nome: "cnpj", rotulo: "CNPJ", tipo: "text" },
   { nome: "emailDoRh", rotulo: "E-mail do RH", tipo: "email" },
+  {
+    nome: "preco",
+    rotulo: "Valor por pessoa ao mês, em reais",
+    teclado: "decimal",
+    ajuda: "Serve para calcular o retorno no painel do RH. Vale para os próximos fechamentos. Se ainda não foi combinado, deixe em branco.",
+  },
 ] as const;
 
 export function FormularioDeEmpresa() {

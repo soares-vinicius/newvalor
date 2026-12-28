@@ -74,6 +74,7 @@ it("fecha o mês com adesão e economia por categoria, e o total confere com os 
     meses: ["2026-11"],
     mes: "2026-11",
     adesao: { elegiveis: 34, ativos: 24 },
+    custo: null,
     linhas: [
       { categoria: "lazer", pessoas: 20, cupons: 20, economia: 2000 },
       { categoria: "mercado", pessoas: 12, cupons: 12, economia: 1200 },
@@ -177,6 +178,22 @@ it("o arquivo traz os mesmos números do painel e só existe para mês fechado",
   for (const mes of ["2026-12", "2026-10", "abc", ""]) {
     expect(await comContexto(RH, (banco) => montarRelatorio(banco, mes))).toBeNull();
   }
+});
+
+it("o custo é o preço vezes as pessoas no fechamento, e mudar o preço depois não altera o mês fechado", async () => {
+  await criarPessoas(AURORA.empresa, 30, 24);
+  await usar("mercado", 1, 24);
+  await dono.query("UPDATE empresa SET preco_centavos = 5 WHERE id = $1", [AURORA.empresa]);
+  await fechar();
+  await dono.query("UPDATE empresa SET preco_centavos = 900 WHERE id = $1", [AURORA.empresa]);
+  expect((await buscarPainel(RH)).custo).toBe(150);
+  const arquivo = await comContexto(RH, (banco) => montarRelatorio(banco, "2026-11"));
+  expect(arquivo).toContain("Custo do clube em reais;1,50\r\nEconomia declarada para cada R$ 1 pago;16,00");
+  expect(arquivo).toContain("não são conferidos com a nota");
+  // O funcionário lê a linha da própria empresa, mas não o preço.
+  await expect(comContexto(PESSOA_AURORA, (banco) => banco.query("SELECT preco_centavos FROM empresa"))).rejects.toThrow(
+    "permission denied",
+  );
 });
 
 it("cada RH vê só a própria empresa, e o funcionário e o próprio RH não alcançam outra coisa", async () => {

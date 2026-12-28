@@ -4,11 +4,11 @@ Situação: proposta, 28/12/2026
 
 ## Contexto
 
-A queixa mais comum nos clubes de desconto é o cupom que a loja não conhece ou recusa. O Vantaê quer competir por confiança: a promoção que falha precisa sair do ar, e a pessoa precisa saber as regras antes de ativar.
+A queixa mais comum nos clubes de desconto é o cupom que a loja não conhece ou recusa. A Nexo quer competir por confiança: a promoção que falha precisa sair do ar, e a pessoa precisa saber as regras antes de ativar.
 
 ## Decisão
 
-- **"Funcionou na loja?"** aparece em Meus cupons, enquanto o cupom vale e até 7 dias depois. A pessoa pode mudar a resposta até a equipe conferir.
+- **"Funcionou na loja?"** aparece na Carteira, enquanto o cupom vale e até 7 dias depois. A pessoa pode mudar a resposta até a equipe conferir.
 - **Duas recusas, de pessoas diferentes, em sete dias, tiram a promoção do ar.** A conta trava a promoção, para recusas simultâneas não se perderem. Recusa de cupom que a loja aceitou depois não conta.
 - **Fora do ar não é pausa:** fica em `suspensa_em`, que o Parceiro não altera. Só a equipe traz a promoção de volta, em `conferir_oferta`. O cupom já gerado continua valendo, com um aviso.
 - **Outro cupom, uma vez por promoção,** para quem teve a recusa, depois da conferência. Não gasta outra unidade do total, porque o recusado já gastou, e respeita o limite por pessoa.

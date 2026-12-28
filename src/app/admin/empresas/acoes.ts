@@ -23,12 +23,14 @@ const TEXTOS: Record<CampoDaEmpresa, Record<"invalido" | "repetido", string>> = 
     invalido: "Confira o e-mail. Exemplo: nome@empresa.com.br",
     repetido: "Este e-mail já tem acesso. Use outro.",
   },
+  preco: { invalido: "Confira o valor. Exemplo: 4,00", repetido: "Este valor já existe." },
 };
 
 const lerDados = (formulario: FormData): DadosDaEmpresa => ({
   nome: campo(formulario, "nome"),
   cnpj: campo(formulario, "cnpj"),
   emailDoRh: campo(formulario, "emailDoRh"),
+  preco: campo(formulario, "preco"),
 });
 
 const emTexto = (erros: ErrosDaEmpresa): EstadoDoCadastro["erros"] =>
@@ -41,7 +43,7 @@ export async function cadastrar(_: EstadoDoCadastro, formulario: FormData): Prom
   if (!resultado.ok) return { dados, erros: emTexto(resultado.erros) };
   revalidatePath("/admin/empresas");
   return {
-    dados: { nome: "", cnpj: "", emailDoRh: "" },
+    dados: { nome: "", cnpj: "", emailDoRh: "", preco: "" },
     erros: {},
     aviso: resultado.conviteEnviado
       ? `Empresa cadastrada. Convite enviado para ${dados.emailDoRh.trim()}.`

@@ -39,6 +39,8 @@ export async function criarDados(dono: pg.Client) {
         SELECT id, empresa_id, colaborador_id, oferta_id, true FROM cupom WHERE codigo = 'TESTE${nome}';
       INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo, avisada_em)
         VALUES ('${colaborador}', '${empresa}', 'pessoa.nova@${dominio}', now());
+      INSERT INTO divulgacao (empresa_id, convite) VALUES ('${empresa}', md5('${nome}')::varchar(20));
+      INSERT INTO entrada_por_convite VALUES ('${colaborador}', '${empresa}', 'x@${dominio}', sha256('x'), now());
       INSERT INTO favorito_oferta (colaborador_id, empresa_id, oferta_id) VALUES ('${colaborador}', '${empresa}', '${OFERTA}');
       INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id) VALUES ('${colaborador}', '${empresa}', '${MARCA}');
       INSERT INTO pedido_de_loja (colaborador_id, empresa_id, nome, cidade) VALUES ('${colaborador}', '${empresa}', 'Loja Pedida', 'Santos');
