@@ -43,7 +43,7 @@ test("a pessoa favorita a promoção e a loja, liga o aviso e recebe a novidade"
     await equipe.getByRole("button", { name: `Aprovar: ${titulo}` }).click();
     await expect(equipe.getByRole("listitem").filter({ hasText: titulo })).toHaveCount(0);
 
-    await page.goto("/clube");
+    await page.goto("/inicio");
     await expect(page.getByText("nas suas lojas favoritas.")).toBeVisible();
     await page.getByRole("link", { name: "Ver novidades" }).click();
     const novas = page.getByRole("region", { name: /^Novas nas suas lojas/ });
@@ -58,7 +58,7 @@ test("a pessoa favorita a promoção e a loja, liga o aviso e recebe a novidade"
     await expect(daCantina(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Loja favorita: Cantina Exemplo" }).click();
     await expect(page.getByText("Abra uma promoção e toque em")).toBeVisible();
-    await page.goto("/clube");
+    await page.goto("/inicio");
     await expect(page.getByText("nas suas lojas favoritas.")).toHaveCount(0);
 
     await parceiro.goto("/parceiro/promocoes");

@@ -4,6 +4,7 @@ import { entrar, semRolagemLateral } from "./apoio";
 test("a pessoa pede uma loja que não achou, a equipe vê o total e a pessoa retira", async ({ page, browser }) => {
   const loja = `Doceria ${Date.now() % 1_000_000}`;
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   await page.getByLabel("Buscar").fill(loja);
   await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(page.getByText("Nenhuma promoção com este filtro.")).toBeVisible();

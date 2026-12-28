@@ -25,7 +25,7 @@ O convite do cartaz abre na demonstração, mas não pede CPF nem e-mail: a visi
 
 ## Filtros
 
-São 30 promoções visíveis, em duas páginas, com pelo menos duas em cada categoria.
+São 31 promoções visíveis, em duas páginas, com pelo menos duas em cada categoria.
 
 | Teste | Resultado esperado logo depois de os dados voltarem ao início |
 | --- | --- |

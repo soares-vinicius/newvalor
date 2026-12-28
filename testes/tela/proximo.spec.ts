@@ -14,6 +14,7 @@ test("mostra só as promoções próximas, e a posição não sai do aparelho", 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation(SANTOS);
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   const enviados: string[] = [];
   page.on("request", (pedido) => enviados.push(decodeURIComponent(pedido.url()) + (pedido.postData() ?? "")));
 
@@ -56,6 +57,7 @@ test("longe de tudo, oferece a cidade mais próxima", async ({ page, context }) 
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation(MANAUS);
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   await botao(page).click();
   await expect(page.getByText("Nenhuma promoção a até 50 km.")).toBeVisible();
   await semRolagemLateral(page);
@@ -65,6 +67,7 @@ test("longe de tudo, oferece a cidade mais próxima", async ({ page, context }) 
 
 test("sem permissão, explica e a lista de cidades continua valendo", async ({ page }) => {
   await entrar(page, "ana@aurora.example");
+  await page.goto("/clube");
   await botao(page).click();
   await expect(page.getByText("Sem permissão para usar a localização.")).toBeVisible();
   await expect(daCantina(page)).toBeVisible();
