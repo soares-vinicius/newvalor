@@ -56,6 +56,7 @@ it("aceita o cupom, calcula a economia em centavos e registra o uso sem dados da
     leve: null,
     pague: null,
     beneficio: null,
+    cashback: null,
     compra: 8499,
     economia: 849, // fração de centavo fica com a loja
   });
@@ -109,7 +110,7 @@ it("um cupom aceito zera a contagem de erros", async () => {
 });
 
 it("a economia da pessoa soma só cupons usados e confere com o que o caixa registrou", async () => {
-  expect(await listarUsos(PESSOA)).toEqual({ usos: [], total: 0 }); // o cupom aberto não conta
+  expect(await listarUsos(PESSOA)).toEqual({ usos: [], total: 0, saldo: 0 }); // o cupom aberto não conta
   await dono.query("UPDATE oferta SET limite_por_pessoa = 5");
   const economias: number[] = [];
   for (const compra of [8499, 1000]) {
@@ -188,7 +189,8 @@ it("mudar o tipo da promoção não muda o cupom já gerado", async () => {
 });
 
 it("o banco recusa oferta com dados de outro tipo ou sem os do seu", async () => {
-  for (const colunas of ["tipo = 'valor'", "tipo = 'brinde', desconto_percent = NULL", "beneficio = '1 café'", "leve = 3, pague = 2",
+  for (const colunas of ["tipo = 'valor'", "tipo = 'brinde', desconto_percent = NULL", "beneficio = '1 café'", "tipo = 'cashback', desconto_percent = NULL", "cashback_percent = 10",
+    "tipo = 'cashback', desconto_percent = NULL, cashback_percent = 10, forma = 'codigo', codigo_promocional = 'NEXO10'", "leve = 3, pague = 2",
     "tipo = 'leve_pague', desconto_percent = NULL, leve = 2, pague = 2", "tipo = 'leve_pague', desconto_percent = NULL, leve = 2"]) {
     await expect(dono.query(`UPDATE oferta SET ${colunas}`), colunas).rejects.toMatchObject({ code: "23514" });
   }

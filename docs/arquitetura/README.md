@@ -67,6 +67,8 @@ classDiagram
     +DateTime expiraEm
     +DateTime usadoEm
     +int economiaCentavos
+    +int cashbackCentavos
+    +DateTime resgatadoEm
     +usar(loja, valorCompra)
   }
   class Oferta {
@@ -79,6 +81,7 @@ classDiagram
     +int leve
     +int pague
     +String beneficio
+    +int cashbackPercent
     +DateTime inicio
     +DateTime fim
     +int limiteTotal

@@ -21,6 +21,7 @@ const VAZIO: CamposDaOferta = {
   leve: "",
   pague: "",
   beneficio: "",
+  cashback: "",
   validade: "",
   forma: "cupom",
   codigoPromocional: "",
@@ -70,6 +71,7 @@ const DO_TIPO: Record<TipoDeOferta, readonly Campo<keyof CamposDaOferta>[]> = {
   brinde: [{ ...DO_BENEFICIO, rotulo: "Qual é o brinde", ajuda: "Como: 1 café expresso." }],
   frete_gratis: [],
   servico: [{ ...DO_BENEFICIO, rotulo: "Qual é o serviço", ajuda: "Só para quem é do clube, como: avaliação física sem custo." }],
+  cashback: [{ nome: "cashback", rotulo: "Cashback em %", teclado: "numeric" }],
 };
 const DA_VALIDADE = [{ nome: "validade", rotulo: "Vale até o dia", tipo: "date" }] as const;
 const DO_CODIGO = [
@@ -127,9 +129,11 @@ type Props = {
   acao: (anterior: EstadoDaPromocao, formulario: FormData) => Promise<EstadoDaPromocao>;
   /** Texto do botão de enviar. */
   botao?: string;
+  /** Só na demonstração: o cashback é uma simulação. */
+  comCashback: boolean;
 };
 
-export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para aprovação" }: Props) {
+export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para aprovação", comCashback }: Props) {
   const [estado, enviar, enviando] = useActionState<EstadoDaPromocao, FormData>(acao, {
     campos: editar?.campos ?? VAZIO,
     // Com uma loja só, ela já vem marcada.
@@ -170,7 +174,7 @@ export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para
           aria-invalid={!!erros.tipo}
           aria-describedby={erros.tipo ? "sobre-o-tipo erro-tipo" : "sobre-o-tipo"}
         >
-          {TIPOS.map(({ valor, rotulo }) => (
+          {TIPOS.filter(({ valor }) => comCashback || valor !== "cashback").map(({ valor, rotulo }) => (
             <option key={valor} value={valor}>
               {rotulo}
             </option>
@@ -182,7 +186,9 @@ export function FormularioDePromocao({ lojas, editar, acao, botao = "Enviar para
           </p>
         )}
         <p id="sobre-o-tipo" className="ajuda" hidden={tipo === "percentual" || tipo === "valor"}>
-          Conta como uso do clube, mas não soma na economia em reais.
+          {tipo === "cashback"
+            ? "Simulação: a pessoa paga o valor inteiro e junta um saldo fictício. Ninguém paga nem recebe dinheiro, e o saldo não soma na economia."
+            : "Conta como uso do clube, mas não soma na economia em reais."}
         </p>
         <Campos key={tipo} campos={DO_TIPO[tipo as TipoDeOferta] ?? []} dados={campos} erros={erros} />
         <Campos campos={DA_VALIDADE} dados={campos} erros={erros} />

@@ -151,6 +151,12 @@ SELECT m.id, n.titulo, n.categoria, n.tipo::tipo_de_oferta, NULL, n.centavos::in
        now() - n.ha_dias * interval '1 day', now() - n.ha_dias * interval '1 day', now() + interval '60 days', 300, 2, 'publicada', n.descricao
   FROM novas n JOIN marca m ON m.nome = n.marca;
 
+-- Cashback fictício: a pessoa paga tudo e junta um saldo. Só a demonstração aceita criar outras.
+INSERT INTO oferta (marca_id, titulo, categoria, tipo, cashback_percent, inicio, publicada_em, fim, limite_total, limite_por_pessoa, situacao, descricao)
+SELECT id, 'Compras para a casa com saldo de volta', 'casa', 'cashback', 10, now() - interval '31 days', now() - interval '31 days',
+       now() + interval '60 days', 300, 5, 'publicada', 'O cashback é uma simulação: o saldo é fictício, e nenhum dinheiro é pago.'
+  FROM marca WHERE nome = 'Casa Modelo';
+
 -- As que NÃO aparecem para o funcionário. O título diz o motivo, menos na de utilidades, que volta ao ar quando a equipe confere.
 WITH novas (marca, titulo, categoria, desconto, comeca, termina, situacao, motivo) AS (
   VALUES ('Mercado Exemplo',    '14% em carnes (só começa daqui a 10 dias)', 'mercado', 14,  10, 40, 'publicada', NULL),
@@ -230,6 +236,15 @@ SELECT c.empresa_id, c.id, o.id, upper(substr(replace(gen_random_uuid()::text, '
          AS v (titulo, situacao, ha_dias, economia)
   JOIN oferta o ON o.titulo = v.titulo
  WHERE c.email = 'bruno@aurora.example';
+
+-- E juntou cashback em três compras: a mais antiga ele já resgatou, e R$ 23,40 estão no saldo.
+INSERT INTO cupom (empresa_id, colaborador_id, oferta_id, codigo, tipo, cashback_percent, situacao, gerado_em, expira_em, usado_em, loja_id,
+                   cashback_centavos, resgatado_em)
+SELECT c.empresa_id, c.id, o.id, upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)), 'cashback', o.cashback_percent, 'usado',
+       now() - v.ha_dias * interval '1 day', now() + (1 - v.ha_dias) * interval '1 day', now() - v.ha_dias * interval '1 day' + interval '2 hours',
+       ol.loja_id, v.cashback, CASE WHEN v.ha_dias = 20 THEN now() - interval '15 days' END
+  FROM colaborador c, oferta o JOIN oferta_loja ol ON ol.oferta_id = o.id, (VALUES (4, 1590), (11, 750), (20, 1200)) AS v (ha_dias, cashback)
+ WHERE c.email = 'bruno@aurora.example' AND o.tipo = 'cashback';
 
 -- Duas pessoas tiveram o cupom recusado, e a promoção saiu do ar até a equipe conferir. Depois disso, Bruno pode pegar outro.
 WITH recusado AS (
