@@ -124,6 +124,35 @@ CREATE TABLE divulgacao (
   lembrete_em  timestamptz                                      -- no máximo um lembrete por semana
 );
 
+-- Ligação com o sistema de folha: ele envia a lista por conta própria, com uma chave que só vale para esta empresa.
+-- Trocar a chave troca também o id, que assina a auditoria.
+CREATE TABLE ligacao_da_folha (
+  empresa_id     uuid PRIMARY KEY REFERENCES empresa,
+  id             uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+  chave          bytea NOT NULL UNIQUE CHECK (octet_length(chave) = 32),  -- resumo da chave, que aparece uma vez só na tela
+  criada_em      timestamptz NOT NULL DEFAULT now(),
+  -- O último envio, só em números.
+  recebida_em    timestamptz,
+  novas          int NOT NULL DEFAULT 0,
+  atualizadas    int NOT NULL DEFAULT 0,
+  desligadas     int NOT NULL DEFAULT 0,
+  com_erro       int NOT NULL DEFAULT 0
+);
+
+-- Login da própria empresa (OpenID Connect). Só a equipe liga, depois de conferir que os domínios são da empresa.
+CREATE TABLE login_da_empresa (
+  empresa_id       uuid PRIMARY KEY REFERENCES empresa,
+  emissor          text NOT NULL CHECK (length(emissor) <= 300),
+  cliente          text NOT NULL CHECK (length(cliente) BETWEEN 1 AND 300),
+  segredo_cifrado  bytea NOT NULL,  -- chave fora do banco; ver src/login-da-empresa/cifra.ts
+  obrigatorio      boolean NOT NULL DEFAULT false  -- sem código por e-mail nos domínios abaixo
+);
+-- Um domínio é de uma empresa só: o login dela não abre conta de mais ninguém.
+CREATE TABLE dominio_do_login (
+  dominio     text PRIMARY KEY CHECK (dominio = lower(dominio) AND length(dominio) <= 253),
+  empresa_id  uuid NOT NULL REFERENCES login_da_empresa ON DELETE CASCADE
+);
+
 -- Quem digitou o CPF e o próprio e-mail no convite e ainda não digitou o código recebido. Vale por 10 minutos.
 CREATE TABLE entrada_por_convite (
   colaborador_id  uuid NOT NULL,
@@ -392,12 +421,13 @@ CREATE TABLE registro_auditoria (
   ocorrido_em timestamptz NOT NULL DEFAULT now(),
   empresa_id  uuid,
   -- Só papel e id interno. O formato impede gravar e-mail ou CPF por engano.
-  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
+  ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|folha|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
                 'empresa.editada', 'empresa.suspensa', 'empresa.reativada', 'marca.editada', 'loja.editada',
                 'acesso.dado', 'acesso.retirado',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
+                'folha.ligada', 'folha.trocada', 'folha.desligada', 'login.ligado', 'login.desligado',
                 'convite.ligado', 'convite.trocado', 'convite.desligado', 'colaborador.lembrete',
                 'colaborador.entrou_pelo_convite', 'colaborador.convite_refeito',
                 'colaborador.importacao', 'colaborador.desligado', 'colaborador.reativado', 'colaborador.cpf_corrigido', 'colaborador.perfil_conferido',
@@ -432,6 +462,9 @@ ALTER TABLE colaborador        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_de_email     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE convite_familiar   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE divulgacao         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ligacao_da_folha   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE login_da_empresa   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dominio_do_login   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entrada_por_convite ENABLE ROW LEVEL SECURITY;
 ALTER TABLE perfil             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE troca_do_proprio_email ENABLE ROW LEVEL SECURITY;
@@ -457,12 +490,14 @@ CREATE POLICY app_empresa ON empresa FOR SELECT TO vantae_app USING (id = ctx_em
 CREATE POLICY app_usuario ON usuario FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh'
          AND (papel = 'rh' OR EXISTS (SELECT 1 FROM colaborador c WHERE c.usuario_id = usuario.id)));  -- passa pela política abaixo
+-- A folha faz o que o RH faz na lista de pessoas, e nada além disso.
 CREATE POLICY app_colaborador ON colaborador TO vantae_app
-  USING (empresa_id = ctx_empresa() AND ((ctx_papel() = 'rh' AND titular_id IS NULL) OR id = ctx_colaborador()));
+  USING (empresa_id = ctx_empresa() AND ((ctx_papel() IN ('rh', 'folha') AND titular_id IS NULL) OR id = ctx_colaborador()));
 CREATE POLICY app_convite_familiar ON convite_familiar FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND titular_id = ctx_colaborador());
 CREATE POLICY app_troca_de_email ON troca_de_email TO vantae_app
-  USING (empresa_id = ctx_empresa() AND (ctx_papel() = 'rh' OR colaborador_id = ctx_colaborador()));
+  USING (empresa_id = ctx_empresa() AND (ctx_papel() IN ('rh', 'folha') OR colaborador_id = ctx_colaborador()));
+CREATE POLICY app_folha ON ligacao_da_folha TO vantae_app USING (empresa_id = ctx_empresa() AND ctx_papel() IN ('rh', 'folha'));
 CREATE POLICY app_divulgacao ON divulgacao TO vantae_app USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
 -- Cupom é da pessoa: o RH não lê nenhuma linha, nem da própria empresa.
 -- Se o RH refez a entrada, quem entra agora não vê o que a conta anterior usou.
@@ -529,11 +564,16 @@ CREATE POLICY admin_oferta      ON oferta             TO vantae_admin USING (tru
 CREATE POLICY admin_oferta_loja ON oferta_loja        TO vantae_admin USING (true);
 CREATE POLICY admin_imagem      ON imagem_da_oferta   TO vantae_admin USING (true);
 CREATE POLICY admin_pedido_de_loja ON pedido_de_loja  FOR SELECT TO vantae_admin USING (true);
+CREATE POLICY admin_login       ON login_da_empresa   TO vantae_admin USING (true);
+CREATE POLICY admin_dominio     ON dominio_do_login   TO vantae_admin USING (true);
 CREATE POLICY admin_auditoria   ON registro_auditoria TO vantae_admin USING (true);
 
 GRANT SELECT ON marca, oferta, oferta_loja, relatorio_mensal, adesao_mensal TO vantae_app;
 GRANT SELECT (id, nome, cnpj, situacao) ON empresa TO vantae_app;  -- sem o preço: o funcionário também lê esta linha
 GRANT SELECT, INSERT, UPDATE ON divulgacao TO vantae_app;
+-- Sem ler a chave. A folha só anota o envio.
+GRANT SELECT (empresa_id, id, criada_em, recebida_em, novas, atualizadas, desligadas, com_erro), INSERT (empresa_id, chave),
+      UPDATE (recebida_em, novas, atualizadas, desligadas, com_erro), DELETE ON ligacao_da_folha TO vantae_app;
 -- Sem o nome e a data de mudança: o RH descobriria quem já usa a conta.
 GRANT SELECT (id, email, papel, empresa_id) ON usuario TO vantae_app;
 GRANT SELECT ON imagem_da_oferta TO vantae_app, vantae_admin;
@@ -581,6 +621,9 @@ GRANT DELETE ON usuario TO vantae_admin;
 GRANT SELECT ON colaborador, cupom, registro_auditoria TO vantae_admin;
 GRANT SELECT, INSERT, DELETE ON relatorio_mensal, adesao_mensal, mes_fechado TO vantae_admin;
 GRANT INSERT ON registro_auditoria TO vantae_admin;
+-- O segredo entra e não volta para a tela.
+GRANT SELECT (empresa_id, emissor, cliente, obrigatorio), INSERT, UPDATE, DELETE ON login_da_empresa TO vantae_admin;
+GRANT SELECT, INSERT, DELETE ON dominio_do_login TO vantae_admin;
 -- Sem a pessoa nem a empresa: para vender, basta saber quantos pediram.
 GRANT SELECT (nome, cidade, chave_nome, chave_cidade, criado_em) ON pedido_de_loja TO vantae_admin;
 
@@ -1455,7 +1498,7 @@ CREATE FUNCTION conferir_colaboradores(p_emails text[], p_cpfs bytea[])
 RETURNS TABLE (posicao int, situacao text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
-  IF ctx_papel() IS DISTINCT FROM 'rh' OR ctx_empresa() IS NULL THEN
+  IF coalesce(ctx_papel(), '') NOT IN ('rh', 'folha') OR ctx_empresa() IS NULL THEN
     RAISE EXCEPTION 'somente_rh' USING ERRCODE = '42501';
   END IF;
   RETURN QUERY
@@ -1733,3 +1776,36 @@ REVOKE EXECUTE ON FUNCTION convidar_familiar(text, text, int), remover_familiar(
 GRANT EXECUTE ON FUNCTION convidar_familiar(text, text, int), remover_familiar(text) TO vantae_app;
 GRANT EXECUTE ON FUNCTION convite_de_familiar(text), pedir_entrada_de_familiar(text, bytea, text, bytea),
   confirmar_entrada_de_familiar(text, bytea, text, bytea) TO vantae_entrada;
+
+-- De quem é a chave que o sistema de folha enviou. Empresa suspensa não recebe nada.
+CREATE FUNCTION ligacao_da_chave(p_chave bytea) RETURNS TABLE (id uuid, empresa_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT l.id, l.empresa_id FROM ligacao_da_folha l JOIN empresa e ON e.id = l.empresa_id
+   WHERE l.chave = p_chave AND e.situacao = 'ativa'
+$$;
+
+-- O login ligado para o domínio de um e-mail. Não olha se o e-mail está cadastrado, a não ser para deixar de fora
+-- quem não é da empresa: o Parceiro com e-mail do mesmo domínio continua entrando por código.
+CREATE FUNCTION login_do_email(p_email text)
+RETURNS TABLE (empresa_id uuid, emissor text, cliente text, segredo_cifrado bytea, obrigatorio boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT l.empresa_id, l.emissor, l.cliente, l.segredo_cifrado, l.obrigatorio
+    FROM dominio_do_login d
+    JOIN login_da_empresa l ON l.empresa_id = d.empresa_id
+    JOIN empresa e ON e.id = l.empresa_id AND e.situacao = 'ativa'
+   WHERE d.dominio = split_part(p_email, '@', 2)
+     AND NOT EXISTS (SELECT 1 FROM usuario u WHERE u.email = p_email AND u.empresa_id IS DISTINCT FROM l.empresa_id)
+$$;
+
+-- A empresa confirmou o e-mail. Só entra quem o RH cadastrou nesta empresa, com e-mail de um domínio dela, e não foi desligado.
+-- O familiar não: quem o convidou foi o funcionário, e a empresa não sabe dele.
+CREATE FUNCTION pode_entrar_pelo_login(p_empresa uuid, p_email text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM login_do_email(p_email) l
+      JOIN usuario u ON u.email = p_email AND u.empresa_id = l.empresa_id
+     CROSS JOIN LATERAL contexto_do_usuario(u.id) x
+     WHERE l.empresa_id = p_empresa AND NOT x.familiar)
+$$;
+REVOKE EXECUTE ON FUNCTION ligacao_da_chave(bytea), login_do_email(text), pode_entrar_pelo_login(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION ligacao_da_chave(bytea), login_do_email(text), pode_entrar_pelo_login(uuid, text) TO vantae_entrada;

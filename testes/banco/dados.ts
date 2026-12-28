@@ -40,6 +40,9 @@ export async function criarDados(dono: pg.Client) {
       INSERT INTO troca_de_email (colaborador_id, empresa_id, email_novo, avisada_em)
         VALUES ('${colaborador}', '${empresa}', 'pessoa.nova@${dominio}', now());
       INSERT INTO divulgacao (empresa_id, convite) VALUES ('${empresa}', md5('${nome}')::varchar(20));
+      INSERT INTO ligacao_da_folha (empresa_id, chave) VALUES ('${empresa}', sha256('${nome}'));
+      INSERT INTO login_da_empresa VALUES ('${empresa}', 'https://login.${dominio}', 'x', 'x');
+      INSERT INTO dominio_do_login VALUES ('${dominio}', '${empresa}');
       INSERT INTO entrada_por_convite VALUES ('${colaborador}', '${empresa}', 'x@${dominio}', sha256('x'), now());
       INSERT INTO convite_familiar (titular_id, empresa_id, apelido, codigo, expira_em)
         VALUES ('${colaborador}', '${empresa}', 'Irmã', substr(md5('familiar ${nome}'), 1, 20), now() + interval '7 days');

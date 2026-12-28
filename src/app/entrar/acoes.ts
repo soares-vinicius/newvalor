@@ -1,19 +1,27 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { continuarAutorizacao } from "@/assistente/continuar";
+import { normalizarEmail } from "@/comum/email";
 import { campo } from "@/comum/formulario";
 import { obterAutenticacao } from "@/entrada/autenticacao";
 import { entrarNaDemonstracao } from "@/entrada/demonstracao";
 import { entrarComCodigo, pedirCodigo, type Resultado } from "@/entrada/entrar";
+import { COOKIE_DO_LOGIN, comecarLogin } from "@/login-da-empresa/entrar";
 
-export type Estado = { etapa: "email" | "codigo"; email: string; erro?: string; aviso?: string };
+export type Estado = { etapa: "email" | "codigo" | "empresa"; email: string; erro?: string; aviso?: string };
 
 const ERROS: Record<Exclude<Resultado, "ok">, string> = {
   email_invalido: "Confira o e-mail. Exemplo: nome@empresa.com.br",
   codigo_invalido: "O código não confere ou já venceu. Confira os 6 números ou peça outro.",
   bloqueado: "Foram muitas tentativas. Espere 15 minutos e tente de novo.",
+};
+
+const ERROS_DA_EMPRESA = {
+  email_invalido: ERROS.email_invalido,
+  sem_login: "Não há login da empresa para este e-mail. Receba um código.",
+  fora_do_ar: "O login da empresa não respondeu. Tente de novo ou avise a TI.",
 };
 
 export async function avancar(anterior: Estado, dados: FormData): Promise<Estado> {
@@ -27,7 +35,18 @@ export async function avancar(anterior: Estado, dados: FormData): Promise<Estado
     return { etapa: "codigo", email, erro: ERROS[resultado] };
   }
 
+  if (acao === "ver-empresa") {
+    return normalizarEmail(email) ? { etapa: "empresa", email } : { etapa: "email", email, erro: ERROS.email_invalido };
+  }
+  if (acao === "empresa") {
+    const comeco = await comecarLogin(email, campo(dados, "autorizacao"));
+    if (!comeco.ok) return { etapa: "email", email, erro: ERROS_DA_EMPRESA[comeco.motivo] };
+    (await cookies()).set(COOKIE_DO_LOGIN, comeco.cookie, comeco.opcoes);
+    redirect(comeco.destino);
+  }
+
   const resultado = await pedirCodigo(email, await headers());
+  if (resultado === "use_o_login_da_empresa") return { etapa: "empresa", email };
   if (resultado !== "ok") return { etapa: anterior.etapa, email, erro: ERROS[resultado] };
   return { etapa: "codigo", email, aviso: acao === "reenviar" ? "Pedido feito. Use sempre o código mais recente." : undefined };
 }

@@ -1,19 +1,22 @@
 import pg, { type PoolClient } from "pg";
-import type { Contexto, Papel, Visitante } from "@/acesso/contexto";
+import type { Contexto, ContextoDaFolha, Papel, Visitante } from "@/acesso/contexto";
 import { variavel } from "@/config/ambiente";
 
 const conexoes = new Map<string, pg.Pool>();
 
-const VARIAVEIS: Record<Papel | Visitante["papel"], string> = {
+type Conectado = Contexto | ContextoDaFolha | Visitante;
+
+const VARIAVEIS: Record<Papel | "folha" | "visitante", string> = {
   visitante: "BANCO_URL_APP",
   rh: "BANCO_URL_APP",
+  folha: "BANCO_URL_APP",
   colaborador: "BANCO_URL_APP",
   admin: "BANCO_URL_ADMIN",
   parceiro: "BANCO_URL_PARCEIRO",
 };
 
 /** Empresas, Parceiros e administração entram no banco com papéis diferentes. */
-function obterConexoes(papel: Papel | Visitante["papel"]): pg.Pool {
+function obterConexoes(papel: Conectado["papel"]): pg.Pool {
   const nome = VARIAVEIS[papel];
   let grupo = conexoes.get(nome);
   if (!grupo) {
@@ -30,7 +33,7 @@ function obterConexoes(papel: Papel | Visitante["papel"]): pg.Pool {
  * e o Postgres esconde as linhas de outras empresas e de outras marcas.
  */
 export async function comContexto<T>(
-  contexto: Contexto | Visitante,
+  contexto: Conectado,
   executar: (banco: PoolClient) => Promise<T>,
 ): Promise<T> {
   const banco = await obterConexoes(contexto.papel).connect();

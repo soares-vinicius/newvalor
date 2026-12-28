@@ -8,6 +8,8 @@ export type LinhaComErro = { linha: number; motivo: string };
 export type Planilha =
   | { ok: false; motivo: string }
   | { ok: true; validas: LinhaValida[]; comErro: LinhaComErro[]; colunasIgnoradas: number };
+/** A folha também diz quem saiu. */
+export type EnvioDaFolha = { ok: false; motivo: string } | (Extract<Planilha, { ok: true }> & { desligar: string[] });
 
 function decodificar(bytes: Uint8Array): string {
   try {
@@ -55,7 +57,9 @@ function separar(texto: string, separador: string): Registro[] {
 
 const nomeDaColuna = (texto: string) => texto.toLowerCase().replace(/[^a-z]/g, "");
 
-export function lerPlanilha(bytes: Uint8Array): Planilha {
+type Tabela = { ok: false; motivo: string } | { ok: true; colunas: string[]; registros: Registro[] };
+
+function abrirTabela(bytes: Uint8Array): Tabela {
   if (bytes.length === 0) return { ok: false, motivo: "O arquivo está vazio." };
   if (bytes.length > TAMANHO_MAXIMO) {
     return { ok: false, motivo: "O arquivo passa de 900 KB. Divida a lista em partes menores." };
@@ -69,18 +73,69 @@ export function lerPlanilha(bytes: Uint8Array): Planilha {
   const separador = [";", ",", "\t"].find((opcao) => cabecalhoCru.includes(opcao)) ?? ";";
   const [cabecalho, ...registros] = separar(texto, separador);
   const colunas = cabecalho!.campos.map(nomeDaColuna);
-  const colunaEmail = colunas.indexOf("email");
-  const colunaCpf = colunas.indexOf("cpf");
-  if (colunaEmail < 0 || colunaCpf < 0) {
+  if (!colunas.includes("email") || !colunas.includes("cpf")) {
     return { ok: false, motivo: "A primeira linha precisa ter os títulos “email” e “cpf”." };
   }
+  return { ok: true, colunas, registros: registros.filter(({ campos }) => campos.some((campo) => campo.trim() !== "")) };
+}
+
+export function lerPlanilha(bytes: Uint8Array): Planilha {
+  const tabela = abrirTabela(bytes);
+  if (!tabela.ok) return tabela;
+  if (tabela.registros.length === 0) return { ok: false, motivo: SEM_PESSOAS };
+  return lerPessoas(tabela.colunas, tabela.registros, 2);
+}
+
+/**
+ * O arquivo da folha tem a coluna “situacao”: “ativo”, “desligado” ou em branco, que vale como ativo.
+ * Outro valor vira erro na linha: férias e afastamento não são desligamento, e adivinhar poderia cortar o acesso de alguém.
+ */
+export function lerEnvioDaFolha(bytes: Uint8Array): EnvioDaFolha {
+  const tabela = abrirTabela(bytes);
+  if (!tabela.ok) return tabela;
+  if (tabela.registros.length === 0) return { ok: false, motivo: SEM_PESSOAS };
+  const { colunas, registros } = tabela;
+  // nomeDaColuna tira o que não é letra comum, então “Situação” chega como “situao”.
+  const colunaSituacao = colunas.findIndex((nome) => nome === "situacao" || nome === "situao");
+  const colunaCpf = colunas.indexOf("cpf");
+  const situacaoDe = ({ campos }: Registro) => (campos[colunaSituacao] ?? "").trim().toLowerCase();
+
+  const comErro: LinhaComErro[] = [];
+  const ativas: Registro[] = [];
+  const saidas = new Set<string>();
+  const ficam = new Set<string>();
+  for (const registro of registros) {
+    const situacao = situacaoDe(registro);
+    const cpf = normalizarCpf(registro.campos[colunaCpf] ?? "");
+    if (situacao === "desligado") {
+      if (cpf) saidas.add(cpf);
+      else comErro.push({ linha: registro.linha, motivo: "CPF inválido." });
+      continue;
+    }
+    if (cpf) ficam.add(cpf);
+    if (situacao === "" || situacao === "ativo") ativas.push(registro);
+    else comErro.push({ linha: registro.linha, motivo: "A situação precisa ser “ativo” ou “desligado”." });
+  }
+  const pessoas = lerPessoas(colunas, ativas, colunaSituacao < 0 ? 2 : 3);
+  return {
+    ...pessoas,
+    comErro: [...comErro, ...pessoas.comErro].sort((a, b) => a.linha - b.linha),
+    // Quem saiu e foi recontratado aparece duas vezes na folha: vale o contrato que não foi encerrado.
+    desligar: [...saidas].filter((cpf) => !ficam.has(cpf)),
+  };
+}
+
+const SEM_PESSOAS = "A planilha não tem nenhuma pessoa.";
+
+function lerPessoas(colunas: string[], registros: Registro[], conhecidas: number): Extract<Planilha, { ok: true }> {
+  const colunaEmail = colunas.indexOf("email");
+  const colunaCpf = colunas.indexOf("cpf");
 
   const validas: LinhaValida[] = [];
   const comErro: LinhaComErro[] = [];
   const emails = new Map<string, number>();
   const cpfs = new Map<string, number>();
   for (const { linha, campos } of registros) {
-    if (campos.every((campo) => campo.trim() === "")) continue;
     const semEmail = (campos[colunaEmail] ?? "").trim() === ""; // a pessoa informa o dela ao entrar pelo convite
     const email = normalizarEmail(campos[colunaEmail] ?? "");
     const cpf = normalizarCpf(campos[colunaCpf] ?? "");
@@ -95,6 +150,5 @@ export function lerPlanilha(bytes: Uint8Array): Planilha {
       validas.push({ linha, email, cpf });
     }
   }
-  if (validas.length + comErro.length === 0) return { ok: false, motivo: "A planilha não tem nenhuma pessoa." };
-  return { ok: true, validas, comErro, colunasIgnoradas: colunas.filter((nome) => nome).length - 2 };
+  return { ok: true, validas, comErro, colunasIgnoradas: colunas.filter((nome) => nome).length - conhecidas };
 }

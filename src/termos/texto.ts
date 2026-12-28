@@ -4,7 +4,7 @@ import { NOME_PRODUTO } from "@/config/produto";
  * Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite, e todos precisam aceitar de novo.
  * É a data, com um número no fim se o texto mudar duas vezes no mesmo dia. Mude também em banco/exemplo.sql.
  */
-export const VERSAO_DOS_TERMOS = "2026-12-28.4";
+export const VERSAO_DOS_TERMOS = "2026-12-28.6";
 
 type Secao = { titulo: string; itens: readonly string[] };
 
@@ -46,6 +46,7 @@ export const TERMOS: readonly Secao[] = [
       "Se o perfil está preenchido. Por isso, ela percebe que você usa o clube.",
       "Do uso do benefício, só totais do grupo, e só quando há pelo menos 10 pessoas.",
       "Seu e-mail. Se você trocar, ela vê o novo.",
+      "Se você entrar pelo login da empresa: que você entrou e quando, no sistema de login dela.",
       "Se você entrou pelo convite: que você entrou e o e-mail que escreveu. O RH pode apagar a conta para você entrar de novo.",
       "Ela não vê se você convidou familiares nem quem são. O que eles usam soma com o seu nos totais, e juntos contam como uma pessoa.",
       "Ela não vê quais ofertas você abriu, o que marcou como favorito, que lojas pediu, se ligou os avisos, quais cupons gerou, quais foram recusados, onde comprou nem seu saldo de cashback.",

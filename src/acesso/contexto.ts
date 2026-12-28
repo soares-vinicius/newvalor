@@ -26,4 +26,8 @@ export type Contexto = ContextoDeEmpresa | ContextoAdmin | ContextoParceiro;
 export const VISITANTE = { papel: "visitante" } as const;
 export type Visitante = typeof VISITANTE;
 
+/** O sistema de folha de uma empresa, que se identifica por uma chave e só cuida da lista de pessoas. usuarioId é o id da ligação. */
+export type ContextoDaFolha = { papel: "folha"; usuarioId: string; empresaId: string };
+export type QuemCuidaDaLista = ContextoRh | ContextoDaFolha;
+
 export type Papel = Contexto["papel"];

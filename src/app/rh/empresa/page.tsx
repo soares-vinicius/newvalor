@@ -39,6 +39,9 @@ export default async function PaginaDaEmpresa() {
         </ul>
       </section>
       <p className={estilos.nota}>O nome e o CNPJ são cadastrados pela equipe do clube. Se algo estiver errado, avise a equipe.</p>
+      <p className={estilos.nota}>
+        Sua empresa usa contas da Microsoft, do Google ou outro login próprio? A equipe pode ligar esse login ao clube.
+      </p>
       <Link href="/rh/colaboradores" className="link">
         Ver colaboradores
       </Link>

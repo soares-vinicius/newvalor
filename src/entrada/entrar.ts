@@ -1,8 +1,10 @@
 import { APIError } from "better-auth/api";
 import { normalizarEmail } from "@/comum/email";
+import { loginDoEmail } from "@/login-da-empresa/entrar";
 import { conexoesDaEntrada, hmac, obterAutenticacao } from "./autenticacao";
 
 export type Resultado = "ok" | "email_invalido" | "codigo_invalido" | "bloqueado";
+export type ResultadoDoPedido = Resultado | "use_o_login_da_empresa";
 
 /** Conta a tentativa antes de conferir. False: passou do limite de 5 em 15 minutos. */
 export async function reservar(uso: "codigo-errado" | "codigo-pedido", email: string): Promise<boolean> {
@@ -20,9 +22,10 @@ export async function limparTentativas(email: string): Promise<void> {
 }
 
 /** Responde igual para e-mail que existe e que não existe. */
-export async function pedirCodigo(emailDigitado: string, cabecalhos: Headers): Promise<Resultado> {
+export async function pedirCodigo(emailDigitado: string, cabecalhos: Headers): Promise<ResultadoDoPedido> {
   const email = normalizarEmail(emailDigitado);
   if (!email) return "email_invalido";
+  if ((await loginDoEmail(email))?.obrigatorio) return "use_o_login_da_empresa";
   // Mesmo limite dos erros: evita encher a caixa de entrada de alguém.
   if (!(await reservar("codigo-pedido", email))) return "bloqueado";
   await obterAutenticacao().api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: cabecalhos });

@@ -19,10 +19,18 @@ const PASSOS = [
   { titulo: "Economizar", texto: "Mostre o código na loja e pague menos." },
 ];
 
+/** Os motivos vêm de src/app/api/login-da-empresa. */
+const FALHAS_DO_LOGIN: Record<string, string | undefined> = {
+  "nao-concluido": "O login da empresa não foi concluído. Tente de novo.",
+  "sem-cadastro": "O login da empresa deu certo, mas este e-mail não está na lista do clube. Fale com o RH.",
+};
+
 type Endereco = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function PaginaDeEntrada({ searchParams }: Endereco) {
-  const autorizacao = pedidoDeAutorizacao(await searchParams);
+  const parametros = await searchParams;
+  const autorizacao = pedidoDeAutorizacao(parametros);
+  const falha = FALHAS_DO_LOGIN[String(parametros.empresa)];
   if (await obterSessao(await headers())) redirect(continuarAutorizacao(autorizacao) ?? "/inicio");
   return (
     <div className={estilos.pagina}>
@@ -43,7 +51,7 @@ export default async function PaginaDeEntrada({ searchParams }: Endereco) {
       </header>
       <main className={estilos.conteudo}>
         {autorizacao && <p>Um assistente de IA pediu acesso. Entre para ver o pedido e decidir.</p>}
-        {emDemonstracao() ? <EscolhaDePerfil autorizacao={autorizacao} /> : <FormularioDeEntrada autorizacao={autorizacao} />}
+        {emDemonstracao() ? <EscolhaDePerfil autorizacao={autorizacao} /> : <FormularioDeEntrada autorizacao={autorizacao} falha={falha} />}
       </main>
     </div>
   );
