@@ -3,6 +3,7 @@ import { VISITANTE, type ContextoDeEmpresa } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { CATEGORIAS } from "./categorias";
+import type { CidadeNoMapa } from "./mapa";
 import { ORDENS, type Ordem } from "./ordens";
 import type { FormaDeUso } from "./validar";
 
@@ -145,6 +146,33 @@ export async function buscarOfertas(
       marcas: marcas.map(({ nome }) => nome),
       alternativas: total === 0 ? await sugerir(banco, filtro) : [],
     };
+  });
+}
+
+/** Quantas promoções aparecem ao tocar em uma cidade do mapa. O resto fica na lista. */
+const OFERTAS_POR_CIDADE = 3;
+
+/** As promoções do filtro em cada cidade de "perto", na ordem dela. Cidade sem promoção não vem. */
+export async function buscarNoMapa(contexto: ContextoDeEmpresa, filtro: Filtro): Promise<CidadeNoMapa[]> {
+  if (!filtro.perto || filtro.cidade) return [];
+  return comContexto(contexto, async (banco) => {
+    const { rows } = await banco.query<CidadeNoMapa>(
+      `WITH valida AS (
+         SELECT o.id, o.titulo, m.nome AS marca, o.desconto_percent AS desconto,
+                row_number() OVER (ORDER BY o.desconto_percent DESC, o.inicio DESC, o.id)::int AS numero ${COM_FILTRO}
+       ), na_cidade AS (
+         SELECT min(l.cidade) AS cidade, min(p.posicao) AS posicao, v.numero, v.id, v.titulo, v.marca, v.desconto
+           FROM valida v JOIN oferta_loja ol ON ol.oferta_id = v.id JOIN loja l ON l.id = ol.loja_id
+           JOIN unnest($2::text[]) WITH ORDINALITY p (nome, posicao) ON lower(p.nome) = lower(l.cidade)
+          GROUP BY lower(l.cidade), v.numero, v.id, v.titulo, v.marca, v.desconto
+       )
+       SELECT min(cidade) AS cidade, array_agg(numero ORDER BY numero) AS numeros,
+              to_json((array_agg(json_build_object('id', id, 'titulo', titulo, 'marca', marca, 'desconto', desconto)
+                                 ORDER BY numero))[1:${OFERTAS_POR_CIDADE}]) AS ofertas
+         FROM na_cidade GROUP BY lower(cidade) ORDER BY min(posicao)`,
+      parametros(filtro),
+    );
+    return rows;
   });
 }
 

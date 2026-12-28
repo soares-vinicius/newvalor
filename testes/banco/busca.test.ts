@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
-import { buscarCondicoes, buscarOfertas, type Filtro } from "../../src/ofertas/buscar";
+import { buscarCondicoes, buscarNoMapa, buscarOfertas, type Filtro } from "../../src/ofertas/buscar";
 import { apagarDados, BRISA, criarDados, MARCA, PESSOA_AURORA, RH_AURORA } from "./dados";
 
 const dono = new pg.Client({ connectionString: inject("urlDono") });
@@ -113,6 +113,29 @@ it("perto da pessoa: só as cidades próximas, da mais próxima para a mais dist
 
   const vazia = await buscarOfertas(PESSOA_AURORA, { perto: ["Santos"], categoria: "moda" });
   expect(vazia.alternativas).toEqual([{ perto: ["Santos"], total: 1 }, { categoria: "moda", total: 1 }, { total: 4 }]);
+});
+
+it("mapa: junta as promoções do filtro por cidade próxima, na ordem dela", async () => {
+  await criar({ titulo: "Longe", cidades: ["Manaus"] });
+  await criar({ titulo: "Nas duas", cidades: ["Campinas", "Santos", "santos"], mudanca: "desconto_percent = 40" });
+  await criar({ titulo: "Moda", categoria: "moda", cidades: ["Campinas"], mudanca: "desconto_percent = 30" });
+  await criar({ titulo: "Vencida", mudanca: "fim = now() - interval '1 second'" });
+  await criar({ titulo: "De marca inativa", marca: INATIVA });
+  const perto = ["SANTOS", "Campinas", "Jundiaí"];
+
+  const mapa = await buscarNoMapa(PESSOA_AURORA, { perto });
+  expect(mapa.map(({ cidade, numeros }) => [cidade.toLowerCase(), numeros])).toEqual([["santos", [1]], ["campinas", [1, 2]]]);
+  expect(mapa[1]!.ofertas.map(({ titulo, marca, desconto }) => [titulo, marca, desconto])).toEqual([
+    ["Nas duas", "Mercado Exemplo", 40],
+    ["Moda", "Mercado Exemplo", 30],
+  ]);
+  expect(await buscarNoMapa(PESSOA_AURORA, { perto, categoria: "moda" })).toMatchObject([{ cidade: "Campinas", numeros: [1] }]);
+  expect(await buscarNoMapa(PESSOA_AURORA, {})).toEqual([]);
+  expect(await buscarNoMapa(PESSOA_AURORA, { perto, cidade: "Santos" })).toEqual([]);
+
+  for (const titulo of ["C", "D", "E"]) await criar({ titulo, cidades: ["Campinas"] });
+  const cheia = (await buscarNoMapa(PESSOA_AURORA, { perto: ["Campinas"] }))[0]!;
+  expect([cheia.numeros.length, cheia.ofertas.length]).toEqual([5, 3]);
 });
 
 it("busca por nome, loja ou categoria, sem diferenciar acento nem maiúscula", async () => {

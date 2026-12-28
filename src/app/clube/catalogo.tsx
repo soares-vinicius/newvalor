@@ -3,6 +3,8 @@ import Link from "next/link";
 import { TAMANHO_DA_BUSCA, type Catalogo as Dados, type Filtro } from "@/ofertas/buscar";
 import { CATEGORIAS, nomeDaCategoria } from "@/ofertas/categorias";
 import { localizarCidades } from "@/ofertas/lugares";
+import { malhaEmVolta } from "@/ofertas/malha";
+import type { CidadeNoMapa } from "@/ofertas/mapa";
 import { ORDENS } from "@/ofertas/ordens";
 import { Icone } from "../icone";
 import { CartaoDaOferta, resumirCidades } from "./cartao";
@@ -13,14 +15,24 @@ import { ProximoAMim } from "./proximo";
 
 export const POR_PAGINA = 20;
 
-type Props = { dados: Dados; pagina: number; /** Só o funcionário marca favoritos. */ favoritar: boolean };
+type Props = {
+  dados: Dados;
+  /** As promoções por cidade, com "Próximo a mim" ligado. */
+  noMapa: CidadeNoMapa[];
+  pagina: number;
+  /** Só o funcionário marca favoritos. */
+  favoritar: boolean;
+};
 
-export function Catalogo({ dados, pagina, favoritar }: Props) {
+export async function Catalogo({ dados, noMapa, pagina, favoritar }: Props) {
   const { filtro, ofertas, total, cidades, marcas, alternativas } = dados;
   const { ordem, ...escolhas } = filtro;
   // A ordem que vale sem escolher nada fica com valor vazio, para não repetir no endereço.
   const padrao = filtro.perto ? undefined : "novas";
   const semFiltro = Object.keys(escolhas).length === 0;
+
+  const localizadas = noMapa.flatMap((cidade) => localizarCidades([cidade.cidade]).map((lugar) => ({ ...cidade, ...lugar })));
+  const formas = await malhaEmVolta(localizadas);
 
   const ultima = Math.max(Math.ceil(total / POR_PAGINA), 1);
 
@@ -68,7 +80,7 @@ export function Catalogo({ dados, pagina, favoritar }: Props) {
         <Lista nome="loja" rotulo="Loja" opcoes={marcas} escolhida={filtro.marca} />
         <div>
           <label htmlFor="ordem">Ordenar por</label>
-          <select key={ordem} id="ordem" name="ordem" defaultValue={ordem === padrao ? "" : ordem}>
+          <select key={`${ordem} ${Boolean(filtro.perto)}`} id="ordem" name="ordem" defaultValue={ordem === padrao ? "" : ordem}>
             {filtro.perto && <option value="">Mais próximas</option>}
             {ORDENS.map(({ valor, rotulo }) => (
               <option key={valor} value={valor === padrao ? "" : valor}>
@@ -79,7 +91,7 @@ export function Catalogo({ dados, pagina, favoritar }: Props) {
         </div>
         <button className="botao">Filtrar</button>
       </Form>
-      <ProximoAMim lugares={localizarCidades(cidades)} filtro={filtro} />
+      <ProximoAMim lugares={localizarCidades(cidades)} filtro={filtro} mapa={formas && { formas, cidades: localizadas }} />
 
       <p role="status" className={estilos.total}>
         {total === 0 ? "Nenhuma promoção com este filtro." : promocoes(total)}

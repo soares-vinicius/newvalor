@@ -13,7 +13,7 @@ export function ordenarPorDistancia(posicao: Posicao, lugares: readonly Lugar[])
 }
 
 /** Fórmula de haversine. */
-function distanciaEmKm(a: Posicao, b: Posicao): number {
+export function distanciaEmKm(a: Posicao, b: Posicao): number {
   const rad = (graus: number) => (graus * Math.PI) / 180;
   const h =
     Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +

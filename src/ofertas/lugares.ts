@@ -18,7 +18,7 @@ export function localizarCidades(cidades: readonly string[]): Lugar[] {
   });
 }
 
-function semAcento(nome: string): string {
+export function semAcento(nome: string): string {
   return nome
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
