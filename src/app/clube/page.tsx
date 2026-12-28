@@ -13,6 +13,7 @@ import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { contarNovas } from "@/favoritos/favoritos";
 import { buscarNoMapa, buscarOfertas } from "@/ofertas/buscar";
 import { buscarPerfil } from "@/perfil/perfil";
+import { Instalar } from "./no-celular";
 import { Catalogo, POR_PAGINA } from "./catalogo";
 import { enderecoDoPedido } from "./endereco";
 import estilos from "./clube.module.css";
@@ -83,6 +84,7 @@ export default async function PaginaDoClube({ searchParams }: Props) {
           </Link>
         </p>
       )}
+      {contexto.papel === "colaborador" && <Instalar dispensavel />}
       <Catalogo dados={catalogo} noMapa={noMapa} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
       {contexto.papel === "colaborador" && (
         <p className={estilos.pedirLoja}>

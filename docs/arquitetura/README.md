@@ -134,7 +134,7 @@ classDiagram
 |---|---|---|---|
 | Parceiro | `parceiro` | `vantae_parceiro` | Só a própria marca, com as lojas e promoções dela |
 | Empresa (RH) | `rh` | `vantae_app` | Pessoas da própria empresa, números agregados e o catálogo |
-| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons, favoritos e pedidos de loja, e o catálogo |
+| Funcionário | `colaborador` | `vantae_app` | Os próprios dados, cupons, favoritos, avisos e pedidos de loja, e o catálogo |
 | Equipe interna | `admin` | `vantae_admin` | Empresas, marcas, lojas, promoções, quantas pessoas pediram cada loja e acesso da própria equipe |
 
 Os diagramas em imagem são de antes do perfil do Parceiro e ainda não o mostram.

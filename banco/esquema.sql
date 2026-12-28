@@ -257,6 +257,24 @@ CREATE TABLE pedido_de_loja (
   FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
 );
 
+-- Aparelhos em que a pessoa ligou os avisos. O endereço é do serviço de avisos do navegador (Google, Mozilla, Apple, Microsoft).
+CREATE TABLE aparelho_com_aviso (
+  colaborador_id  uuid NOT NULL,
+  empresa_id      uuid NOT NULL,
+  endereco        text NOT NULL CHECK (endereco LIKE 'https://%' AND length(endereco) <= 1000),
+  ligado_em       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (colaborador_id, endereco),
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+-- Os dois últimos avisos de cada pessoa bastam para o limite de dois por semana. Desligar e ligar de novo não o zera.
+CREATE TABLE aviso_enviado (
+  colaborador_id  uuid PRIMARY KEY,
+  empresa_id      uuid NOT NULL,
+  ultimo          timestamptz NOT NULL,
+  penultimo       timestamptz,
+  FOREIGN KEY (colaborador_id, empresa_id) REFERENCES colaborador (id, empresa_id) ON DELETE CASCADE
+);
+
 -- Uso e economia que o RH enxerga. O banco recusa grupo com menos de 10 pessoas.
 CREATE TABLE relatorio_mensal (
   empresa_id         uuid NOT NULL REFERENCES empresa,
@@ -329,6 +347,8 @@ ALTER TABLE cupom              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorito_oferta    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorito_marca     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pedido_de_loja     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE aparelho_com_aviso ENABLE ROW LEVEL SECURITY;
+ALTER TABLE aviso_enviado      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE relatorio_mensal   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE adesao_mensal      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes_fechado        ENABLE ROW LEVEL SECURITY;
@@ -354,6 +374,10 @@ CREATE POLICY app_favorito_oferta ON favorito_oferta TO vantae_app
 CREATE POLICY app_favorito_marca ON favorito_marca TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_pedido_de_loja ON pedido_de_loja TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_aparelho ON aparelho_com_aviso TO vantae_app
+  USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
+CREATE POLICY app_aviso_enviado ON aviso_enviado FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'colaborador' AND colaborador_id = ctx_colaborador());
 CREATE POLICY app_relatorio ON relatorio_mensal FOR SELECT TO vantae_app
   USING (empresa_id = ctx_empresa() AND ctx_papel() = 'rh');
@@ -416,6 +440,8 @@ GRANT SELECT, UPDATE (avisada_em) ON troca_de_email TO vantae_app;
 GRANT SELECT, INSERT, DELETE ON favorito_oferta, favorito_marca TO vantae_app;
 GRANT UPDATE (avisar_desde) ON favorito_marca TO vantae_app;
 GRANT SELECT, INSERT (colaborador_id, empresa_id, nome, cidade), DELETE ON pedido_de_loja TO vantae_app;
+GRANT SELECT, INSERT, DELETE ON aparelho_com_aviso TO vantae_app;
+GRANT SELECT ON aviso_enviado TO vantae_app;
 GRANT INSERT ON registro_auditoria TO vantae_app, vantae_loja, vantae_parceiro;
 
 GRANT SELECT ON marca TO vantae_parceiro;
@@ -755,6 +781,8 @@ BEGIN
   DELETE FROM favorito_oferta WHERE colaborador_id = NEW.id;
   DELETE FROM favorito_marca WHERE colaborador_id = NEW.id;
   DELETE FROM pedido_de_loja WHERE colaborador_id = NEW.id;
+  DELETE FROM aparelho_com_aviso WHERE colaborador_id = NEW.id;
+  DELETE FROM aviso_enviado WHERE colaborador_id = NEW.id;
   DELETE FROM troca_do_proprio_email WHERE usuario_id = NEW.usuario_id;
   DELETE FROM perfil WHERE usuario_id = NEW.usuario_id;
   UPDATE usuario SET nome = '' WHERE id = NEW.usuario_id;
@@ -803,6 +831,39 @@ BEGIN
 END $$;
 CREATE TRIGGER oferta_publicada BEFORE INSERT OR UPDATE OF situacao ON oferta
   FOR EACH ROW WHEN (NEW.situacao = 'publicada') EXECUTE FUNCTION marcar_publicacao();
+
+-- Escolhe quem recebe aviso no celular agora e já conta o envio no limite de dois por pessoa em sete dias.
+-- Roda com o dono das tabelas: a equipe dispara os avisos, mas recebe só os endereços, sem saber de quem são nem do que a pessoa gosta.
+-- O que passar do limite continua como novidade no site e entra no próximo aviso.
+CREATE FUNCTION separar_avisos() RETURNS SETOF text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('separar_avisos'));  -- duas aprovações juntas não avisam a mesma pessoa duas vezes
+  RETURN QUERY
+  WITH quem AS (
+    SELECT DISTINCT a.colaborador_id, a.empresa_id
+      FROM aparelho_com_aviso a
+      JOIN colaborador c ON c.id = a.colaborador_id AND c.situacao = 'ativo'
+      JOIN empresa e ON e.id = c.empresa_id AND e.situacao = 'ativa'
+      JOIN favorito_marca f ON f.colaborador_id = a.colaborador_id AND f.avisar_desde IS NOT NULL
+      JOIN marca m ON m.id = f.marca_id AND m.situacao = 'ativa'
+      JOIN oferta o ON o.marca_id = m.id
+      LEFT JOIN aviso_enviado v ON v.colaborador_id = a.colaborador_id
+     WHERE o.situacao = 'publicada' AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total
+       AND greatest(o.inicio, o.publicada_em) > greatest(f.avisar_desde, a.ligado_em, v.ultimo)
+       AND (v.penultimo IS NULL OR v.penultimo <= now() - interval '7 days')
+  ), conta AS (
+    INSERT INTO aviso_enviado AS v (colaborador_id, empresa_id, ultimo) SELECT colaborador_id, empresa_id, now() FROM quem
+    ON CONFLICT (colaborador_id) DO UPDATE SET penultimo = v.ultimo, ultimo = now()
+  )
+  SELECT a.endereco FROM aparelho_com_aviso a JOIN quem USING (colaborador_id);
+END $$;
+-- O serviço de avisos disse que estes endereços não existem mais.
+CREATE FUNCTION esquecer_aparelhos(p_enderecos text[]) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS
+  $$ DELETE FROM aparelho_com_aviso WHERE endereco = ANY (p_enderecos) $$;
+REVOKE EXECUTE ON FUNCTION separar_avisos(), esquecer_aparelhos(text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION separar_avisos(), esquecer_aparelhos(text[]) TO vantae_admin;
 
 -- As lojas também fazem parte do que a equipe aprovou.
 CREATE FUNCTION conferir_lojas_do_parceiro() RETURNS trigger LANGUAGE plpgsql AS $$

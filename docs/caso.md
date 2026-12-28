@@ -47,7 +47,7 @@ Os detalhes estão em [docs/decisoes](decisoes).
 ## Limites
 
 - Não há empresa, marca nem funcionário real usando o Vantaê. Os números da demonstração são inventados.
-- Os e-mails ainda não são enviados. Falta contratar um serviço.
+- Os e-mails ainda não são enviados. O envio está pronto no código; faltam o domínio e a conta no serviço.
 - Os termos de uso precisam de revisão jurídica.
 - O valor economizado é informado pela loja e não é conferido com a nota.
 - Antes do uso real, faltam os itens da [revisão de segurança](revisao-de-seguranca-e-acessibilidade.md).

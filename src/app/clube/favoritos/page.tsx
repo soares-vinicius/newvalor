@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/acesso/exigir";
+import { AVISOS_POR_SEMANA } from "@/avisos/avisos";
+import { chavePublica } from "@/avisos/enviar";
 import { SeloDaMarca } from "@/app/foto";
 import { Icone } from "@/app/icone";
 import { Moldura } from "@/app/moldura";
@@ -9,6 +11,7 @@ import { CartaoDaOferta } from "../cartao";
 import cartao from "../cartao.module.css";
 import { endereco } from "../endereco";
 import { AvisarDaLoja, Favoritar } from "../favoritar";
+import { AvisosNoCelular, Instalar } from "../no-celular";
 import { marcarComoVistas } from "./acoes";
 import estilos from "./favoritos.module.css";
 
@@ -52,7 +55,7 @@ export default async function PaginaDeFavoritos() {
           <p>Abra uma promoção e toque em “Loja favorita”. Depois você escolhe se quer aviso das novas.</p>
         ) : (
           <>
-            <p>Os avisos aparecem aqui no site, na página de promoções.</p>
+            <p>Os avisos aparecem na página de promoções e, se você ligar, também no celular.</p>
             <ul className={estilos.lojas}>
               {lojas.map(({ id, nome, avisa, promocoes }) => (
                 <li key={id} className="cartao">
@@ -76,6 +79,19 @@ export default async function PaginaDeFavoritos() {
             </ul>
           </>
         )}
+      </section>
+
+      <section aria-labelledby="celular" className={estilos.secao}>
+        <h2 id="celular" className={estilos.titulo}>
+          <Icone nome="avisos" />
+          No celular
+        </h2>
+        <p>
+          Receba até {AVISOS_POR_SEMANA} avisos por semana, só de promoções novas das lojas em que você ligou o aviso.
+          {!lojas.some(({ avisa }) => avisa) && " Você ainda não ligou o aviso de nenhuma loja."}
+        </p>
+        <AvisosNoCelular chave={chavePublica()} />
+        <Instalar />
       </section>
 
       <section aria-labelledby="promocoes" className={estilos.secao}>

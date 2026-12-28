@@ -40,6 +40,8 @@ export async function criarDados(dono: pg.Client) {
       INSERT INTO favorito_oferta (colaborador_id, empresa_id, oferta_id) VALUES ('${colaborador}', '${empresa}', '${OFERTA}');
       INSERT INTO favorito_marca (colaborador_id, empresa_id, marca_id) VALUES ('${colaborador}', '${empresa}', '${MARCA}');
       INSERT INTO pedido_de_loja (colaborador_id, empresa_id, nome, cidade) VALUES ('${colaborador}', '${empresa}', 'Loja Pedida', 'Santos');
+      INSERT INTO aparelho_com_aviso (colaborador_id, empresa_id, endereco) VALUES ('${colaborador}', '${empresa}', 'https://fcm.googleapis.com/${nome}');
+      INSERT INTO aviso_enviado (colaborador_id, empresa_id, ultimo) VALUES ('${colaborador}', '${empresa}', now());
       INSERT INTO relatorio_mensal VALUES ('${empresa}', '2026-12-01', 'mercado', 12, 20, 50000);
       INSERT INTO adesao_mensal VALUES ('${empresa}', '2026-12-01', 120, 63);
       INSERT INTO registro_auditoria (empresa_id, ator, acao) VALUES ('${empresa}', 'sistema', 'colaborador.importacao');
