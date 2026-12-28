@@ -4,7 +4,7 @@ import { NOME_PRODUTO } from "@/config/produto";
  * Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite, e todos precisam aceitar de novo.
  * É a data, com um número no fim se o texto mudar duas vezes no mesmo dia. Mude também em banco/exemplo.sql.
  */
-export const VERSAO_DOS_TERMOS = "2026-12-28.3";
+export const VERSAO_DOS_TERMOS = "2026-12-28.5";
 
 // Cada frase descreve o que o sistema faz hoje. Se o sistema mudar, o texto muda junto.
 export const TERMOS = [

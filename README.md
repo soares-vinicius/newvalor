@@ -38,7 +38,7 @@ npm run relatorio:fechar -- 2026-12
 - **Folha:** o RH cria uma chave em `/rh/folha`, e o sistema da empresa envia a lista em CSV para `/api/folha`. A tela traz o formato e um exemplo.
 - **Login da empresa:** a equipe liga em `/admin/empresas`, ao editar a empresa. Serve para Microsoft, Google e outros serviços com OpenID Connect.
 
-Veja a [decisão](docs/decisoes/0012-folha-e-login-da-empresa.md).
+Veja a [decisão](docs/decisoes/0013-folha-e-login-da-empresa.md).
 
 ## Demonstração
 
