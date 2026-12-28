@@ -31,6 +31,7 @@ const CAMPOS = {
   titulo: "20% no jantar",
   categoria: "alimentacao",
   tipo: "percentual",
+  cashback: "",
   desconto: "20",
   descontoEmReais: "",
   leve: "",

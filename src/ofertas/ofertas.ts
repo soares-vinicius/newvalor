@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import type { ContextoAdmin, ContextoParceiro } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
+import { emDemonstracao } from "@/config/demonstracao";
 import { guardarImagem, imagemAceita, type MudancaDaImagem } from "./imagem";
 import { colunasDaVantagem, type Vantagem } from "./vantagem";
 import { validarOferta, type CamposDaOferta, type ErrosDaOferta, type FormaDeUso, type OfertaValida } from "./validar";
@@ -55,7 +56,7 @@ const FIM_DO_DIA = (parametro: string) =>
 
 /** Colunas que o Parceiro escreve e o valor de cada uma, na mesma ordem. */
 const COLUNAS = [
-  "titulo", "categoria", "tipo", "desconto_percent", "desconto_centavos", "leve", "pague", "beneficio", "fim", "limite_total", "limite_por_pessoa", "descricao", "nao_vale_para", "etiquetas",
+  "titulo", "categoria", "tipo", "desconto_percent", "desconto_centavos", "leve", "pague", "beneficio", "cashback_percent", "fim", "limite_total", "limite_por_pessoa", "descricao", "nao_vale_para", "etiquetas",
   "forma", "codigo_promocional", "imagem_descricao", "publica", "titulo_busca", "descricao_busca", "imagem_id",
 ];
 const PARAMETROS = COLUNAS.map((coluna, posicao) => (coluna === "fim" ? FIM_DO_DIA(`$${posicao + 1}`) : `$${posicao + 1}`));
@@ -68,6 +69,7 @@ const valores = (oferta: OfertaValida, imagemId: string | null) => [
   oferta.leve,
   oferta.pague,
   oferta.beneficio,
+  oferta.cashback,
   oferta.validade,
   oferta.limiteTotal,
   oferta.limitePorPessoa,
@@ -246,6 +248,8 @@ async function conferirEGravar(
     const destino = await escolherDestino(banco);
     if (!destino) return { ok: false, indisponivel: true };
     const { oferta } = conferida;
+    // Prometer dinheiro a pessoas reais depende de regras que ainda não existem.
+    if (oferta.tipo === "cashback" && !emDemonstracao()) return { ok: false, erros: { tipo: "invalido" } };
     if (destino.noAr && destino.noAr.forma !== oferta.forma) return { ok: false, erros: { forma: "invalido" } };
     if (destino.noAr && destino.noAr.emitidos > oferta.limiteTotal) {
       return { ok: false, erros: { limiteTotal: "abaixo_dos_gerados" } };
@@ -285,6 +289,7 @@ export async function buscarParaEditar(
               coalesce(v.desconto_percent::text, '') AS desconto,
               coalesce(replace((v.desconto_centavos / 100.0)::numeric(12, 2)::text, '.', ','), '') AS "descontoEmReais",
               coalesce(v.leve::text, '') AS leve, coalesce(v.pague::text, '') AS pague, coalesce(v.beneficio, '') AS beneficio,
+              coalesce(v.cashback_percent::text, '') AS cashback,
               to_char(v.fim AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS validade,
               v.forma, coalesce(v.codigo_promocional, '') AS "codigoPromocional",
               v.limite_total::text AS "limiteTotal", v.limite_por_pessoa::text AS "limitePorPessoa",

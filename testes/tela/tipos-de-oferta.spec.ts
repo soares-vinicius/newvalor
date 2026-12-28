@@ -29,6 +29,8 @@ test("leve 2, pague 1: do formulário do Parceiro ao caixa, sem valor em reais",
   await parceiro.goto("/parceiro/promocoes/nova");
   await parceiro.getByLabel("Nome da promoção").fill(titulo);
   await parceiro.getByLabel("Categoria").selectOption("Alimentação");
+  // O cashback é uma simulação, então só a demonstração o oferece.
+  await expect(parceiro.getByRole("option", { name: "Cashback" })).toHaveCount(0);
   await parceiro.getByLabel("Tipo de oferta").selectOption("Leve mais, pague menos");
   await expect(parceiro.getByLabel("Desconto em %")).toHaveCount(0);
   await expect(parceiro.getByText("não soma na economia em reais")).toBeVisible();

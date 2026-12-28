@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
+import { emDemonstracao } from "@/config/demonstracao";
 import { listarLojas } from "@/lojas/lojas";
 import { buscarParaEditar } from "@/ofertas/ofertas";
 import { enviar } from "../acoes";
@@ -33,7 +34,7 @@ export default async function PaginaDeEdicao({ params }: { params: Promise<{ id:
         {pendente && " Você já tem uma mudança esperando, e é ela que está abaixo."}
       </p>
       <div className={`cartao ${estilos.quadro}`}>
-        <FormularioDePromocao lojas={lojas} acao={enviar} editar={{ ofertaId: id, aprovada, ...dados }} />
+        <FormularioDePromocao lojas={lojas} comCashback={emDemonstracao()} acao={enviar} editar={{ ofertaId: id, aprovada, ...dados }} />
       </div>
       <p className={estilos.voltar}>
         <Link href="/parceiro/promocoes" className="link">
