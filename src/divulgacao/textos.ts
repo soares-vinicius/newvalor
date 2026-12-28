@@ -1,3 +1,4 @@
+import { entradaPorSenha } from "@/config/entrada";
 import { NOME_PRODUTO } from "@/config/produto";
 import type { Divulgacao } from "./divulgacao";
 
@@ -5,7 +6,11 @@ type Dados = Pick<Divulgacao, "empresa" | "endereco" | "conviteLigado">;
 
 /** Os três passos, iguais no cartaz e na mensagem. */
 export const passos = ({ conviteLigado }: Pick<Dados, "conviteLigado">): string[] => [
-  conviteLigado ? "Entre com seu CPF e um e-mail seu." : "Entre com o e-mail que a empresa cadastrou.",
+  conviteLigado
+    ? entradaPorSenha()
+      ? "Confirme seu CPF ou sua matrícula e crie uma senha."
+      : "Entre com seu CPF e um e-mail seu."
+     : "Entre com o e-mail que a empresa cadastrou.",
   "Escolha uma promoção e gere o cupom.",
   "Mostre o cupom na loja.",
 ];

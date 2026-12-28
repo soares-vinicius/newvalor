@@ -41,7 +41,7 @@ export async function salvarCpf(_: EstadoDoCpf, formulario: FormData): Promise<E
     return { erros: {}, aviso: "CPF apagado." };
   }
   if (!(await guardarCpf(contexto, campo(formulario, "cpf")))) {
-    return { erros: { cpf: "Este CPF não é válido. Confira os 11 números." } };
+    return { erros: { cpf: "Este CPF não é válido. Use só números, até 11." } };
   }
   revalidatePath("/perfil");
   return { erros: {}, aviso: "CPF salvo." };

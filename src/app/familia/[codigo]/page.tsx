@@ -3,11 +3,13 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obterSessao } from "@/acesso/sessao";
+import { PrimeiroAcesso } from "@/app/convite/[codigo]/com-senha";
 import { ConviteDeDemonstracao } from "@/app/convite/[codigo]/demonstracao";
 import { FormularioDoConvite } from "@/app/convite/[codigo]/formulario";
 import entrada from "@/app/entrar/entrar.module.css";
 import { Logo } from "@/app/logo";
 import { emDemonstracao } from "@/config/demonstracao";
+import { entradaPorSenha } from "@/config/entrada";
 import { SLOGAN } from "@/config/produto";
 import { buscarConviteDeFamiliar } from "@/entrada/familiar";
 
@@ -34,13 +36,15 @@ export default async function PaginaDoConviteDeFamiliar({ params }: { params: Pr
           </div>
         ) : emDemonstracao() ? (
           <ConviteDeDemonstracao empresa={convite.empresa} tipo="familiar" />
+        ) : entradaPorSenha() ? (
+          <PrimeiroAcesso convite={codigo} empresa={convite.empresa} familiar />
         ) : (
           <FormularioDoConvite convite={codigo} empresa={convite.empresa} familiar />
         )}
         <p className={entrada.outroCaminho}>
           Já tem uma conta?{" "}
           <Link href="/entrar" className="link">
-            Entrar com o e-mail
+            Entrar
           </Link>
         </p>
       </main>

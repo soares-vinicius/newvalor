@@ -68,6 +68,7 @@ CREATE TABLE colaborador (
   email              text,            -- vazio: a pessoa informa o dela ao entrar pelo convite da empresa
   convite_em         timestamptz,     -- entrou pelo convite, ou o RH refez a entrada: cupom anterior não aparece para ela
   cpf_hmac           bytea NOT NULL,  -- HMAC com chave fora do banco; hash simples de CPF é reversível
+  matricula          text CHECK (matricula ~ '^[0-9A-Z][0-9A-Z.-]{0,19}$'),  -- número da pessoa na empresa; opcional
   situacao           situacao_colaborador NOT NULL DEFAULT 'convidado',
   termos_aceitos_em  timestamptz,
   troca_avisada_em   timestamptz,     -- última mensagem sobre troca de e-mail: no máximo uma por dia
@@ -84,6 +85,7 @@ CREATE TABLE colaborador (
 -- Importar a mesma lista duas vezes não duplica ninguém. São dois índices para o cadastro do RH não esbarrar em um
 -- familiar: a resposta contaria ao RH que a pessoa é da família de alguém.
 CREATE UNIQUE INDEX colaborador_cpf ON colaborador (empresa_id, cpf_hmac) WHERE titular_id IS NULL;
+CREATE UNIQUE INDEX colaborador_matricula ON colaborador (empresa_id, matricula);
 CREATE UNIQUE INDEX familiar_cpf ON colaborador (empresa_id, cpf_hmac) WHERE titular_id IS NOT NULL;
 CREATE INDEX familiares_do_titular ON colaborador (titular_id) WHERE titular_id IS NOT NULL;
 
@@ -424,7 +426,7 @@ CREATE TABLE registro_auditoria (
   ator        text NOT NULL CHECK (ator ~ '^(sistema|(admin|rh|folha|colaborador|parceiro|loja):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'),
   acao        text NOT NULL CHECK (acao IN (
                 'empresa.editada', 'empresa.suspensa', 'empresa.reativada', 'marca.editada', 'loja.editada',
-                'acesso.dado', 'acesso.retirado',
+                'acesso.dado', 'acesso.retirado', 'acesso.link_criado', 'acesso.senha_criada',
                 'empresa.cadastrada', 'marca.cadastrada', 'marca.inativada', 'marca.reativada',
                 'loja.cadastrada', 'loja.codigo_trocado',
                 'folha.ligada', 'folha.trocada', 'folha.desligada', 'login.ligado', 'login.desligado',
@@ -1287,13 +1289,13 @@ CREATE TABLE tentativa_entrada (
 
 -- Conta a tentativa antes de conferir o código, para que palpites simultâneos não passem do limite.
 -- Quem acerta chama limpar_tentativas. Depois de 15 minutos sem errar, a contagem recomeça.
-CREATE FUNCTION reservar_tentativa(p_chave bytea) RETURNS boolean
+CREATE FUNCTION reservar_tentativa(p_chave bytea, p_limite int DEFAULT 5) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
   INSERT INTO tentativa_entrada AS t (chave, erros, ultima_em) VALUES (p_chave, 1, now())
   ON CONFLICT (chave) DO UPDATE
      SET erros = CASE WHEN t.ultima_em <= now() - interval '15 minutes' THEN 1 ELSE t.erros + 1 END,
-         bloqueado_ate = CASE WHEN t.ultima_em > now() - interval '15 minutes' AND t.erros + 1 >= 5
+         bloqueado_ate = CASE WHEN t.ultima_em > now() - interval '15 minutes' AND t.erros + 1 >= p_limite
                               THEN now() + interval '15 minutes' END,
          ultima_em = now()
    WHERE t.bloqueado_ate IS NULL OR t.bloqueado_ate <= now();
@@ -1309,9 +1311,9 @@ CREATE FUNCTION tentativa_bloqueada(p_chave bytea) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
   $$ SELECT EXISTS (SELECT 1 FROM tentativa_entrada WHERE chave = p_chave AND bloqueado_ate > now()) $$;
 
-REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea), tentativa_bloqueada(bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea), limpar_tentativas(bytea) TO vantae_entrada, vantae_loja;
-GRANT EXECUTE ON FUNCTION tentativa_bloqueada(bytea) TO vantae_loja;
+REVOKE EXECUTE ON FUNCTION reservar_tentativa(bytea, int), limpar_tentativas(bytea), tentativa_bloqueada(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION reservar_tentativa(bytea, int), limpar_tentativas(bytea) TO vantae_entrada, vantae_loja;
+GRANT EXECUTE ON FUNCTION tentativa_bloqueada(bytea) TO vantae_entrada, vantae_loja;
 
 -- Tabelas da biblioteca de entrada (Better Auth). Só o papel da entrada as acessa.
 CREATE TABLE sessao (
@@ -1809,3 +1811,120 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION ligacao_da_chave(bytea), login_do_email(text), pode_entrar_pelo_login(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ligacao_da_chave(bytea), login_do_email(text), pode_entrar_pelo_login(uuid, text) TO vantae_entrada;
+
+-- Entrada com senha, para o site que não envia e-mail. Ver docs/decisoes/0016-entrada-com-senha.md.
+-- Ninguém lê estas tabelas direto: só as funções abaixo.
+CREATE TABLE senha (
+  usuario_id  uuid PRIMARY KEY REFERENCES usuario ON DELETE CASCADE,
+  resumo      text NOT NULL CHECK (resumo LIKE 'scrypt$%'),  -- nunca a senha
+  criada_em   timestamptz NOT NULL DEFAULT now()
+);
+-- Endereço que a equipe entrega à pessoa para ela criar a senha. Um por conta, e vale uma vez só.
+CREATE TABLE link_de_acesso (
+  usuario_id  uuid PRIMARY KEY REFERENCES usuario ON DELETE CASCADE,
+  resumo      bytea NOT NULL UNIQUE CHECK (octet_length(resumo) = 32),  -- SHA-256 do código, que só aparece na tela
+  expira_em   timestamptz NOT NULL
+);
+
+-- O CPF é protegido com o id da empresa: para achar a pessoa, a aplicação calcula o resumo em cada uma.
+CREATE FUNCTION empresas_para_entrar() RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS
+  $$ SELECT id FROM empresa WHERE situacao = 'ativa' $$;
+
+-- Contas com senha que podem ser de quem digitou. A matrícula se repete entre empresas: quem decide é a senha.
+CREATE FUNCTION contas_para_entrar(p_email text, p_cnpj text, p_cpfs bytea[], p_matricula text)
+RETURNS TABLE (id uuid, email text, resumo text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.id, u.email, s.resumo
+    FROM usuario u JOIN senha s ON s.usuario_id = u.id
+   WHERE EXISTS (SELECT 1 FROM contexto_do_usuario(u.id))
+     AND (u.email = p_email
+       OR u.empresa_id IN (SELECT e.id FROM empresa e WHERE e.cnpj = p_cnpj AND u.papel = 'rh')
+       OR u.marca_id IN (SELECT m.id FROM marca m WHERE m.cnpj = p_cnpj)
+       OR u.id IN (SELECT c.usuario_id FROM colaborador c WHERE c.cpf_hmac = ANY (p_cpfs) OR c.matricula = p_matricula))
+   ORDER BY u.criado_em, u.id LIMIT 20
+$$;
+
+-- Primeiro acesso pelo convite da empresa. False se os dados não batem com a lista do RH ou se a conta já foi usada:
+-- senão, quem sabe o CPF de um colega trocaria a senha dele.
+CREATE FUNCTION criar_senha_pelo_convite(p_convite text, p_cpf bytea, p_matricula text, p_email text, p_resumo text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_achados uuid[]; v_colaborador colaborador; v_usuario uuid;
+BEGIN
+  SELECT array_agg(c.id) INTO v_achados FROM colaborador c JOIN empresa_do_convite(p_convite) e ON e.id = c.empresa_id
+   WHERE (c.cpf_hmac = p_cpf OR c.matricula = p_matricula) AND c.titular_id IS NULL;
+  -- O CPF de uma pessoa pode ser igual à matrícula de outra: na dúvida, ninguém entra.
+  IF cardinality(v_achados) IS DISTINCT FROM 1 THEN RETURN false; END IF;
+  SELECT * INTO v_colaborador FROM colaborador WHERE id = v_achados[1] AND situacao = 'convidado' FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  v_usuario := v_colaborador.usuario_id;
+  IF v_usuario IS NULL THEN
+    INSERT INTO usuario (email, papel, empresa_id) VALUES (p_email, 'colaborador', v_colaborador.empresa_id)
+    ON CONFLICT (email) DO NOTHING RETURNING id INTO v_usuario;
+    IF v_usuario IS NULL THEN RETURN false; END IF;
+  ELSIF v_colaborador.email IS DISTINCT FROM p_email THEN
+    RETURN false;
+  END IF;
+  INSERT INTO senha (usuario_id, resumo) VALUES (v_usuario, p_resumo) ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN RETURN false; END IF;
+  UPDATE colaborador SET usuario_id = v_usuario, email = p_email, convite_em = clock_timestamp() WHERE id = v_colaborador.id;
+  DELETE FROM entrada_por_convite WHERE colaborador_id = v_colaborador.id;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_colaborador.empresa_id, 'colaborador:' || v_usuario, 'colaborador.entrou_pelo_convite', v_colaborador.id);
+  RETURN true;
+END $$;
+
+-- O convite de familiar já vale para uma pessoa só. p_prova é sorteada pela aplicação a cada pedido.
+CREATE FUNCTION criar_senha_de_familiar(p_codigo text, p_cpf bytea, p_email text, p_prova bytea, p_resumo text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  IF pedir_entrada_de_familiar(p_codigo, p_cpf, p_email, p_prova) IS DISTINCT FROM 'codigo'
+     OR NOT confirmar_entrada_de_familiar(p_codigo, p_cpf, p_email, p_prova) THEN RETURN false; END IF;
+  INSERT INTO senha (usuario_id, resumo) SELECT id, p_resumo FROM usuario WHERE email = p_email;
+  RETURN true;
+END $$;
+
+-- Só a equipe. O RH não pode: criaria uma senha para a conta do funcionário e veria onde ele compra.
+CREATE FUNCTION criar_link_de_acesso(p_email text, p_resumo bytea) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_usuario usuario;
+BEGIN
+  IF ctx_papel() IS DISTINCT FROM 'admin' THEN RAISE EXCEPTION 'somente_admin' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO v_usuario FROM usuario u WHERE u.email = p_email AND EXISTS (SELECT 1 FROM contexto_do_usuario(u.id));
+  IF NOT FOUND THEN RETURN false; END IF;
+  INSERT INTO link_de_acesso VALUES (v_usuario.id, p_resumo, now() + interval '7 days')
+  ON CONFLICT (usuario_id) DO UPDATE SET resumo = excluded.resumo, expira_em = excluded.expira_em;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  VALUES (v_usuario.empresa_id, ctx_ator(), 'acesso.link_criado', v_usuario.id);
+  RETURN true;
+END $$;
+
+CREATE FUNCTION conta_do_link(p_resumo bytea) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.email FROM link_de_acesso l JOIN usuario u ON u.id = l.usuario_id
+   WHERE l.resumo = p_resumo AND l.expira_em > now() AND EXISTS (SELECT 1 FROM contexto_do_usuario(u.id))
+$$;
+
+-- Grava a senha e derruba as sessões abertas. Devolve o e-mail da conta, ou NULL se o link não vale mais.
+CREATE FUNCTION usar_link_de_acesso(p_link bytea, p_resumo text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE v_email text := conta_do_link(p_link); v_usuario uuid;
+BEGIN
+  IF v_email IS NULL THEN RETURN NULL; END IF;
+  DELETE FROM link_de_acesso WHERE resumo = p_link RETURNING usuario_id INTO v_usuario;
+  IF NOT FOUND THEN RETURN NULL; END IF;  -- outro envio usou o link neste instante
+  INSERT INTO senha AS s (usuario_id, resumo) VALUES (v_usuario, p_resumo)
+  ON CONFLICT (usuario_id) DO UPDATE SET resumo = excluded.resumo, criada_em = now();
+  DELETE FROM sessao WHERE usuario_id = v_usuario;
+  INSERT INTO registro_auditoria (empresa_id, ator, acao, alvo_id)
+  SELECT u.empresa_id, u.papel || ':' || u.id, 'acesso.senha_criada', u.id FROM usuario u WHERE u.id = v_usuario;
+  RETURN v_email;
+END $$;
+
+REVOKE EXECUTE ON FUNCTION empresas_para_entrar(), contas_para_entrar(text, text, bytea[], text),
+  criar_senha_pelo_convite(text, bytea, text, text, text), criar_senha_de_familiar(text, bytea, text, bytea, text),
+  criar_link_de_acesso(text, bytea), conta_do_link(bytea), usar_link_de_acesso(bytea, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION empresas_para_entrar(), contas_para_entrar(text, text, bytea[], text),
+  criar_senha_pelo_convite(text, bytea, text, text, text), criar_senha_de_familiar(text, bytea, text, bytea, text),
+  conta_do_link(bytea), usar_link_de_acesso(bytea, text) TO vantae_entrada;
+GRANT EXECUTE ON FUNCTION criar_link_de_acesso(text, bytea) TO vantae_admin;

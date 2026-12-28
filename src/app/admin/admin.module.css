@@ -54,3 +54,13 @@
   height: 1.25rem;
   accent-color: var(--destaque);
 }
+
+.link {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.link code {
+  overflow-wrap: anywhere;
+}

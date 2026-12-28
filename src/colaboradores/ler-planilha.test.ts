@@ -15,9 +15,13 @@ describe("normalizarCpf", () => {
     expect(normalizarCpf(String(Number(ANA)))).toBe(ANA);
   });
 
-  it("recusa dígito errado, números iguais, letras e tamanho errado", () => {
-    const errado = ANA.slice(0, 10) + ((Number(ANA[10]) + 1) % 10);
-    for (const texto of [errado, "1".repeat(11), "abc", "", "123", `${ANA}0`]) expect(normalizarCpf(texto)).toBeNull();
+  it("aceita qualquer sequência de até 11 números, completada com zeros", () => {
+    expect(normalizarCpf("123")).toBe("00000000123");
+    expect(normalizarCpf("1".repeat(11))).toBe("1".repeat(11));
+  });
+
+  it("recusa letras, vazio e número comprido demais", () => {
+    for (const texto of ["abc", "", "12a", `${ANA}0`]) expect(normalizarCpf(texto)).toBeNull();
   });
 });
 
@@ -25,7 +29,7 @@ describe("lerPlanilha", () => {
   it.each([";", ",", "\t"])("lê colunas separadas por %j, em qualquer ordem", (s) => {
     expect(ler(`CPF${s}E-mail\r\n${comPontos(ANA)}${s} ANA@aurora.example \r\n\r\n`)).toEqual({
       ok: true,
-      validas: [{ linha: 2, email: "ana@aurora.example", cpf: ANA }],
+      validas: [{ linha: 2, email: "ana@aurora.example", cpf: ANA, matricula: null }],
       comErro: [],
       colunasIgnoradas: 0,
     });
@@ -39,7 +43,7 @@ describe("lerPlanilha", () => {
 
   it("aponta a linha e o motivo, sem repetir o conteúdo", () => {
     const planilha = ler(
-      ["email;cpf", `ana@aurora.example;${ANA}`, `sem-arroba;${BIA}`, "bia@aurora.example;123", ";", "x;y",
+      ["email;cpf", `ana@aurora.example;${ANA}`, `sem-arroba;${BIA}`, "bia@aurora.example;12a", ";", "x;y",
         `outra@aurora.example;${ANA}`, `ana@aurora.example;${BIA}`].join("\n"),
     );
     expect(planilha).toMatchObject({
@@ -74,7 +78,7 @@ describe("lerEnvioDaFolha", () => {
   it("separa quem saiu e aceita o título com acento", () => {
     expect(lerFolha(`cpf;email;Situação;setor\n${ANA};ana@aurora.example;Ativo;x\n${BIA};;DESLIGADO;x`)).toEqual({
       ok: true,
-      validas: [{ linha: 2, email: "ana@aurora.example", cpf: ANA }],
+      validas: [{ linha: 2, email: "ana@aurora.example", cpf: ANA, matricula: null }],
       desligar: [BIA],
       comErro: [],
       colunasIgnoradas: 1,

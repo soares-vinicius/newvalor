@@ -1,6 +1,6 @@
 # Entrada por código e autorização na própria aplicação
 
-Situação: aceita, 25/12/2026
+Situação: aceita, 25/12/2026. Na produção, vale a [decisão 0016](0016-entrada-com-senha.md).
 
 ## Contexto
 

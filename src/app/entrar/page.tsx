@@ -6,7 +6,9 @@ import { obterSessao } from "@/acesso/sessao";
 import { continuarAutorizacao, pedidoDeAutorizacao } from "@/assistente/continuar";
 import { Logo } from "@/app/logo";
 import { emDemonstracao } from "@/config/demonstracao";
+import { entradaPorSenha } from "@/config/entrada";
 import { SLOGAN } from "@/config/produto";
+import { EntradaComSenha } from "./com-senha";
 import { EscolhaDePerfil } from "./demonstracao";
 import estilos from "./entrar.module.css";
 import { FormularioDeEntrada } from "./formulario";
@@ -51,7 +53,13 @@ export default async function PaginaDeEntrada({ searchParams }: Endereco) {
       </header>
       <main className={estilos.conteudo}>
         {autorizacao && <p>Um assistente de IA pediu acesso. Entre para ver o pedido e decidir.</p>}
-        {emDemonstracao() ? <EscolhaDePerfil autorizacao={autorizacao} /> : <FormularioDeEntrada autorizacao={autorizacao} falha={falha} />}
+        {emDemonstracao() ? (
+          <EscolhaDePerfil autorizacao={autorizacao} />
+        ) : entradaPorSenha() ? (
+          <EntradaComSenha autorizacao={autorizacao} falha={falha} />
+        ) : (
+          <FormularioDeEntrada autorizacao={autorizacao} falha={falha} />
+        )}
       </main>
     </div>
   );

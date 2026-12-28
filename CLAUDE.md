@@ -10,6 +10,7 @@ e o colaborador gera cupons.
 - Escreva primeiro o teste do critério de aceite.
 - Se faltar uma regra de negócio, pergunte. Não invente.
 - Textos de tela em português do Brasil. Valores em centavos, inteiros.
+- Mudou `banco/esquema.sql`? Escreva também a migração em `banco/migracoes`.
 - Datas gravadas em UTC e exibidas no horário de São Paulo.
 
 ## Regras que nunca mudam

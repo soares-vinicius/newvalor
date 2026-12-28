@@ -4,7 +4,7 @@ import { NOME_PRODUTO } from "@/config/produto";
  * Mude a versão sempre que mudar o texto: ela é gravada junto com o aceite, e todos precisam aceitar de novo.
  * É a data, com um número no fim se o texto mudar duas vezes no mesmo dia. Mude também em banco/exemplo.sql.
  */
-export const VERSAO_DOS_TERMOS = "2026-12-28.6";
+export const VERSAO_DOS_TERMOS = "2026-12-28.7";
 
 type Secao = { titulo: string; itens: readonly string[] };
 
@@ -15,6 +15,8 @@ export const TERMOS: readonly Secao[] = [
     itens: [
       "Seu e-mail, enviado pela sua empresa ou escrito por você ao entrar pelo convite dela.",
       "Seu nome, telefone, endereço, foto e CPF, só se você preencher no seu perfil. Você pode mudar ou apagar quando quiser.",
+      "Sua matrícula, se a empresa enviar. Ela serve para você entrar.",
+      "Sua senha, se o site pedir uma. Guardamos só um código que não permite descobri-la.",
       "Um código criado a partir do seu CPF, para não cadastrar você duas vezes. O número só fica guardado, cifrado, se você o escrever no perfil.",
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
       "Nas promoções de cashback, o saldo de cada uso e quando você o resgatou. É uma simulação: nenhum dinheiro é pago.",
@@ -103,6 +105,7 @@ export const TERMOS_DO_FAMILIAR: readonly Secao[] = [
     titulo: "O que guardamos",
     itens: [
       "Seu e-mail, escrito por você ao entrar.",
+      "Sua senha, se o site pedir uma. Guardamos só um código que não permite descobri-la.",
       "O nome que a pessoa deu a você ao fazer o convite.",
       "Um código criado a partir do seu CPF, para cada pessoa ter uma conta só. O número só fica guardado, cifrado, se você o escrever no perfil.",
       "Seu nome, telefone, endereço, foto e CPF, só se você preencher no seu perfil. Você pode mudar ou apagar quando quiser.",

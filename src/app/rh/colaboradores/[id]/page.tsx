@@ -25,6 +25,7 @@ export default async function PaginaDaFicha({ params }: Props) {
     <Moldura papel="rh" atual="colaboradores" estreita>
       <h1>{perfil?.dados.nome || ficha.email || "Pessoa sem e-mail"}</h1>
       {perfil?.dados.nome && <p>{ficha.email}</p>}
+      {ficha.matricula && <p>Matrícula: {ficha.matricula}</p>}
       <div className={estilos.ficha}>
         <section aria-labelledby="acesso" className="cartao">
           <h2 id="acesso">Acesso</h2>

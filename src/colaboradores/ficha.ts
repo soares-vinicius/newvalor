@@ -9,6 +9,7 @@ export type Ficha = {
   id: string;
   /** Null: ainda não entrou pelo convite. */
   email: string | null;
+  matricula: string | null;
   desligada: boolean;
   emailNovo: string | null;
   /** O e-mail foi escrito pela própria pessoa, e o RH pode refazer a entrada. */
@@ -19,7 +20,7 @@ export type Ficha = {
 export async function buscarFicha(contexto: ContextoRh, id: string): Promise<Ficha | null> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<Ficha>(
-      `SELECT c.id, c.email, c.situacao = 'desligado' AS desligada, t.email_novo AS "emailNovo",
+      `SELECT c.id, c.email, c.matricula, c.situacao = 'desligado' AS desligada, t.email_novo AS "emailNovo",
               c.convite_em IS NOT NULL AND c.usuario_id IS NOT NULL AS "peloConvite"
          FROM colaborador c LEFT JOIN troca_de_email t ON t.colaborador_id = c.id AND t.empresa_id = c.empresa_id
         WHERE c.empresa_id = ctx_empresa() AND c.id::text = $1`,

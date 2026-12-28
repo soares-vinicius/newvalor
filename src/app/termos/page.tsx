@@ -36,7 +36,7 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
         <p role="alert">
           O texto mudou desde o seu aceite. {colaborador?.familiar
             ? "Leia de novo antes de continuar."
-            : "Agora ele também explica o convite de familiares. O RH continua vendo o que você escreve no perfil, e isso só acontece se você aceitar."}
+            : "Agora ele também explica a entrada com matrícula e senha. O RH continua vendo o que você escreve no perfil, e isso só acontece se você aceitar."}
         </p>
       )}
       {(colaborador?.familiar ? TERMOS_DO_FAMILIAR : TERMOS).map(({ titulo, itens }) => (
@@ -50,7 +50,7 @@ export default async function PaginaDosTermos({ searchParams }: { searchParams: 
         </section>
       ))}
       <p className={estilos.nota}>
-        Versão de {dataDaVersao(VERSAO_DOS_TERMOS)}. Texto de demonstração, ainda sem revisão jurídica.
+        Versão de {dataDaVersao(VERSAO_DOS_TERMOS)}. Site em teste. Texto ainda sem revisão jurídica.
       </p>
       {falta && (
         <form action={aceitar}>

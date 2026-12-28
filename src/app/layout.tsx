@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { emDemonstracao } from "@/config/demonstracao";
+import { entradaPorSenha } from "@/config/entrada";
 import { DESCRICAO, NOME_PRODUTO } from "@/config/produto";
 import "./globals.css";
 
@@ -13,8 +14,8 @@ const numero = Space_Grotesk({ subsets: ["latin"], variable: "--fonte-numero" })
 export const metadata: Metadata = {
   title: { default: NOME_PRODUTO, template: `%s | ${NOME_PRODUTO}` },
   description: DESCRICAO,
-  // Os dados são inventados: a demonstração não deve aparecer em buscadores.
-  robots: emDemonstracao() ? { index: false } : undefined,
+  // Fora dos buscadores: na demonstração e no site em teste, que ainda entra com senha, os dados são inventados.
+  robots: emDemonstracao() || entradaPorSenha() ? { index: false } : undefined,
 };
 
 export const viewport: Viewport = { themeColor: "#0f2942" };

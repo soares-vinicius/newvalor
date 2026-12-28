@@ -4,7 +4,8 @@ import { useActionState, useEffect, useRef } from "react";
 import { Campos } from "@/app/campos";
 import type { PessoaDaEquipe } from "@/equipe/equipe";
 import { BotaoComConfirmacao } from "../confirmar";
-import { dar, retirar, type EstadoDoAcesso } from "./acoes";
+import { LinkDeAcesso } from "../link-de-acesso";
+import { dar, gerarLink, retirar, type EstadoDoAcesso } from "./acoes";
 
 const INICIO: EstadoDoAcesso = { dados: { email: "" }, erros: {} };
 const CAMPOS = [{ nome: "email", rotulo: "E-mail da pessoa", tipo: "email" }] as const;
@@ -18,6 +19,21 @@ export function FormularioDeAcesso() {
         {enviando ? "Aguarde…" : "Dar acesso de Admin"}
       </button>
       <p role="status">{estado.aviso}</p>
+      <LinkDeAcesso link={estado.link} />
+    </form>
+  );
+}
+
+export function FormularioDoLink() {
+  const [estado, enviar, enviando] = useActionState(gerarLink, INICIO);
+  return (
+    <form action={enviar} className="formulario" noValidate>
+      <Campos campos={[{ nome: "email", rotulo: "E-mail da conta", tipo: "email" }]} dados={estado.dados} erros={estado.erros} />
+      <button className="botao botao-secundario" disabled={enviando}>
+        {enviando ? "Aguarde…" : "Criar link de senha"}
+      </button>
+      <p role="status">{estado.aviso}</p>
+      <LinkDeAcesso link={estado.link} />
     </form>
   );
 }

@@ -155,7 +155,7 @@ export default function PaginaInicial() {
           <p>
             <Link href="/termos">Como usamos seus dados</Link>
           </p>
-          <p>Projeto em construção. Marcas, empresas e pessoas são fictícias.</p>
+          <p>Projeto em construção e em teste. Marcas, empresas e pessoas são fictícias.</p>
         </div>
       </footer>
     </>

@@ -33,7 +33,7 @@ test("o RH liga o convite, imprime o cartaz, e quem não tem e-mail da empresa e
   const caminho = new URL(endereco).pathname;
   await lia.goto(caminho);
   await expect(lia.getByRole("heading", { name: "Entrar no clube da Empresa Aurora" })).toBeVisible();
-  await lia.getByLabel("CPF").fill("123");
+  await lia.getByLabel("CPF").fill("12a");
   await lia.keyboard.press("Enter");
   await expect(lia.getByText("O CPF não é válido.")).toBeVisible();
   await expect(lia.getByLabel("CPF")).toBeFocused();
@@ -50,7 +50,7 @@ test("o RH liga o convite, imprime o cartaz, e quem não tem e-mail da empresa e
 
   // O RH acha a pessoa pelo CPF e pode refazer a entrada.
   await page.goto("/rh/colaboradores");
-  await page.getByLabel("Buscar por nome, e-mail ou CPF completo").fill(cpf);
+  await page.getByLabel("Buscar por nome, e-mail, matrícula ou CPF completo").fill(cpf);
   await page.keyboard.press("Enter");
   await expect(page.getByText("1 pessoa encontrada.")).toBeVisible();
   expect(page.url()).not.toContain(cpf);

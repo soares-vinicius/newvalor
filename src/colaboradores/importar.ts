@@ -5,6 +5,7 @@ import { normalizarEmail } from "@/comum/email";
 import { semNulo } from "@/comum/texto";
 import { ERRO_DO_CPF, normalizarCpf, protegerCpf } from "./cpf";
 import { lerEnvioDaFolha, lerPlanilha, type LinhaComErro, type Planilha } from "./ler-planilha";
+import { ERRO_DA_MATRICULA, normalizarMatricula } from "./matricula";
 import { avisarTrocas } from "./troca-de-email";
 
 export type Resumo = {
@@ -14,6 +15,8 @@ export type Resumo = {
   /** Entre as novas, quem vai entrar pelo convite da empresa. */
   semEmail: number;
   semMudanca: number;
+  /** Matrículas novas ou trocadas, inclusive de quem não mudou em mais nada. */
+  matriculas: number;
   comErro: LinhaComErro[];
   colunasIgnoradas: number;
 };
@@ -23,6 +26,7 @@ type Situacao = "nova" | "atualizada" | "igual" | "desligada" | "email_em_uso" |
 type Funcao = "conferir_colaboradores" | "importar_colaboradores";
 
 const MUDOU = "A lista mudou durante a gravação, e nada foi salvo. Confira o arquivo de novo.";
+const MATRICULA_EM_USO = "Esta matrícula já é de outra pessoa da empresa.";
 const ERRO_DO_EMAIL = "Confira o e-mail. Exemplo: nome@empresa.com.br";
 
 const RECUSAS: Partial<Record<Situacao, string>> = {
@@ -88,9 +92,13 @@ export async function receberDaFolha(
 
 /** Null: a lista mudou no meio, e nada foi salvo. */
 async function gravar(contexto: QuemCuidaDaLista, planilha: Extract<Planilha, { ok: true }>, funcao: Funcao): Promise<Resumo | null> {
-  const { validas } = planilha;
-  const situacoes = await aplicar(contexto, validas.map(protegida(contexto)), funcao);
+  const lidas = planilha.validas.map((lida) => ({ ...lida, ...protegida(contexto)(lida) }));
+  const atuais = await compararMatriculas(contexto, lidas);
+  const validas = lidas.filter((_, i) => !atuais[i]!.emUso);
+  const comMatriculaEmUso = lidas.filter((_, i) => atuais[i]!.emUso).map(({ linha }) => ({ linha, motivo: MATRICULA_EM_USO }));
+  const situacoes = await aplicar(contexto, validas, funcao);
   if (!situacoes) return null;
+  const mudou = atuais.filter(({ emUso }) => !emUso).map(({ muda }) => muda);
 
   const contar = (situacao: Situacao) => situacoes.filter((atual) => atual === situacao).length;
   const recusadas = situacoes.flatMap((situacao, i) => {
@@ -103,14 +111,15 @@ async function gravar(contexto: QuemCuidaDaLista, planilha: Extract<Planilha, { 
     aConfirmar: contar("a_confirmar"),
     semEmail: situacoes.filter((situacao, i) => situacao === "nova" && !validas[i]!.email).length,
     semMudanca: contar("igual"),
-    comErro: [...planilha.comErro, ...recusadas].sort((a, b) => a.linha - b.linha),
+    matriculas: situacoes.filter((situacao, i) => mudou[i] && !RECUSAS[situacao]).length,
+    comErro: [...planilha.comErro, ...comMatriculaEmUso, ...recusadas].sort((a, b) => a.linha - b.linha),
     colunasIgnoradas: planilha.colunasIgnoradas,
   };
 }
 
-export type DadosDaPessoa = { email: string; cpf: string };
+export type DadosDaPessoa = { email: string; cpf: string; matricula?: string };
 export type ResultadoDaPessoa =
-  | { ok: true; situacao: "nova" | "atualizada" | "a_confirmar" | "igual" }
+  | { ok: true; situacao: "nova" | "atualizada" | "a_confirmar" | "igual" | "matricula" }
   | { ok: false; erros: Partial<Record<keyof DadosDaPessoa, string>> };
 
 /** Cadastra uma pessoa com as mesmas regras da planilha. E-mail em branco: ela entra pelo convite da empresa. */
@@ -118,19 +127,26 @@ export async function cadastrarColaborador(contexto: ContextoRh, dados: DadosDaP
   const email = normalizarEmail(dados.email);
   const cpf = normalizarCpf(dados.cpf);
   const emailErrado = !email && dados.email.trim() !== "";
-  if (emailErrado || !cpf) {
+  const digitada = dados.matricula ?? "";
+  const matricula = normalizarMatricula(digitada);
+  const matriculaErrada = !matricula && digitada.trim() !== "";
+  if (emailErrado || matriculaErrada || !cpf) {
     return {
       ok: false,
       erros: {
         ...(emailErrado && { email: ERRO_DO_EMAIL }),
         ...(!cpf && { cpf: ERRO_DO_CPF }),
+        ...(matriculaErrada && { matricula: ERRO_DA_MATRICULA }),
       },
     };
   }
-  const situacao = (await aplicar(contexto, [{ email, cpf }].map(protegida(contexto)), "importar_colaboradores"))?.[0];
+  const pessoa = protegida(contexto)({ email, cpf, matricula });
+  const [atual] = await compararMatriculas(contexto, [pessoa]);
+  if (atual!.emUso) return { ok: false, erros: { matricula: MATRICULA_EM_USO } };
+  const situacao = (await aplicar(contexto, [pessoa], "importar_colaboradores"))?.[0];
   if (!situacao || situacao === "email_em_uso") return { ok: false, erros: { email: RECUSAS.email_em_uso } };
   if (situacao === "desligada") return { ok: false, erros: { cpf: RECUSAS.desligada } };
-  return { ok: true, situacao };
+  return { ok: true, situacao: situacao === "igual" && atual!.muda ? "matricula" : situacao };
 }
 
 /**
@@ -150,17 +166,38 @@ export async function corrigirEmail(
     ]),
   );
   if (!rows[0]) return null;
-  const situacao = (await aplicar(contexto, [{ email, cpf: rows[0].cpf }], "importar_colaboradores"))?.[0];
+  const situacao = (await aplicar(contexto, [{ email, cpf: rows[0].cpf, matricula: null }], "importar_colaboradores"))?.[0];
   if (situacao === "atualizada" || situacao === "a_confirmar" || situacao === "igual") return { ok: true, situacao };
   return { ok: false, erro: RECUSAS[situacao ?? "email_em_uso"] ?? RECUSAS.email_em_uso! };
 }
 
-type PessoaProtegida = { email: string | null; cpf: Buffer };
+type PessoaProtegida = { email: string | null; cpf: Buffer; matricula: string | null };
 const protegida =
   (contexto: QuemCuidaDaLista) =>
-  ({ email, cpf }: { email: string | null; cpf: string }): PessoaProtegida => ({ email, cpf: protegerCpf(cpf, contexto.empresaId) });
+  ({ email, cpf, matricula }: Omit<PessoaProtegida, "cpf"> & { cpf: string }): PessoaProtegida => ({
+    email,
+    cpf: protegerCpf(cpf, contexto.empresaId),
+    matricula,
+  });
 
-/** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails, e nada foi salvo. */
+type Matricula = { emUso: boolean; muda: boolean };
+
+/** Na ordem recebida: se a matrícula já é de outra pessoa e se é diferente da que está gravada. Em branco, nada muda. */
+async function compararMatriculas(contexto: QuemCuidaDaLista, pessoas: PessoaProtegida[]): Promise<Matricula[]> {
+  const { rows } = await comContexto(contexto, (banco) =>
+    banco.query<Matricula>(
+      `SELECT EXISTS (SELECT 1 FROM colaborador o WHERE o.empresa_id = ctx_empresa() AND o.matricula = l.matricula AND o.cpf_hmac <> l.cpf) AS "emUso",
+              l.matricula IS NOT NULL AND l.matricula IS DISTINCT FROM c.matricula AS muda
+         FROM unnest($1::bytea[], $2::text[]) WITH ORDINALITY AS l (cpf, matricula, posicao)
+         LEFT JOIN colaborador c ON c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.titular_id IS NULL
+        ORDER BY l.posicao`,
+      [pessoas.map(({ cpf }) => cpf), pessoas.map(({ matricula }) => matricula)],
+    ),
+  );
+  return rows;
+}
+
+/** Devolve a situação de cada pessoa, na ordem recebida. Null: outra gravação usou um dos e-mails ou matrículas, e nada foi salvo. */
 async function aplicar(contexto: QuemCuidaDaLista, pessoas: PessoaProtegida[], funcao: Funcao): Promise<Situacao[] | null> {
   let situacoes: Situacao[];
   try {
@@ -171,6 +208,12 @@ async function aplicar(contexto: QuemCuidaDaLista, pessoas: PessoaProtegida[], f
       ]);
       const situacoes = rows.map(({ situacao }) => situacao);
       if (funcao === "importar_colaboradores") {
+        const comMatricula = pessoas.filter(({ matricula }, i) => matricula && !RECUSAS[situacoes[i]!]);
+        await banco.query(
+          `UPDATE colaborador c SET matricula = l.matricula FROM unnest($1::bytea[], $2::text[]) AS l (cpf, matricula)
+            WHERE c.empresa_id = ctx_empresa() AND c.cpf_hmac = l.cpf AND c.titular_id IS NULL AND c.matricula IS DISTINCT FROM l.matricula`,
+          [comMatricula.map(({ cpf }) => cpf), comMatricula.map(({ matricula }) => matricula)],
+        );
         const gravadas = situacoes.filter((situacao) => situacao === "nova" || situacao === "atualizada");
         await registrarImportacao(banco, gravadas.length);
       }

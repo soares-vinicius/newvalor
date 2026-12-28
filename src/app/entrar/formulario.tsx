@@ -93,7 +93,7 @@ export function FormularioDeEntrada({ autorizacao, falha }: { autorizacao: strin
 type PropsDoLogin = { email: string; autorizacao: string; enviar: (dados: FormData) => void; enviando: boolean };
 
 /** Antes de sair do site, a pessoa sabe para onde vai e o que a empresa consegue ver. */
-function LoginDaEmpresa({ email, autorizacao, enviar, enviando }: PropsDoLogin) {
+export function LoginDaEmpresa({ email, autorizacao, enviar, enviando }: PropsDoLogin) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => titulo.current?.focus(), []);
   return (

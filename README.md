@@ -2,7 +2,7 @@
 
 Clube de descontos e cupons que o RH oferece aos colaboradores.
 
-Projeto de portfólio em desenvolvimento e gestão de projetos. A demonstração usará marcas, empresas e pessoas fictícias.
+Projeto de portfólio em desenvolvimento e gestão de projetos. Marcas, empresas e pessoas são fictícias.
 
 **Situação:** em construção. A base do projeto existe; as funções do clube entram história por história.
 
@@ -40,9 +40,19 @@ npm run relatorio:fechar -- 2026-12
 
 Veja a [decisão](docs/decisoes/0013-folha-e-login-da-empresa.md).
 
+## Produção
+
+O site https://vantae-demo.vercel.app roda na Vercel com um banco Neon próprio, em fase de teste: só a equipe usa, com empresas e pessoas fictícias. As variáveis são as do `.env.example`, com `PRODUCAO=1`, `ENTRADA_POR_SENHA=1` e sem `DEMONSTRACAO`.
+
+- **Publicar:** cada merge na `main` aplica as mudanças do banco e publica o site. Os dados ficam. Quem muda `banco/esquema.sql` escreve também um arquivo em [`banco/migracoes`](banco/migracoes/README.md); sem ele, a publicação para.
+- **Entrar:** CPF ou matrícula e senha, sem e-mail. RH e Parceiro usam o CNPJ. A pessoa cria a senha pelo convite da empresa; RH, Parceiro e equipe, por um link que o Admin envia.
+- **Primeira conta da equipe:** `npm run producao:primeiro-acesso -- pessoa@exemplo.com.br` mostra o link. Exige `BANCO_URL_DONO` e `SITE_URL`.
+
+Veja as decisões sobre a [entrada](docs/decisoes/0016-entrada-com-senha.md) e a [publicação](docs/decisoes/0017-producao.md).
+
 ## Demonstração
 
-O site de demonstração roda na Vercel com um banco Neon próprio, e cada visita escolhe um perfil fictício, sem código. As variáveis são as do `.env.example`, com `DEMONSTRACAO=1`. A cada publicação, o banco é recriado se o esquema ou os exemplos mudaram. Veja a [decisão](docs/decisoes/0006-demonstracao-publica.md) e as [contas de teste](docs/contas-de-teste.md).
+A demonstração usa outro banco, e cada visita escolhe um perfil fictício, sem código. As variáveis são as do `.env.example`, com `DEMONSTRACAO=1`. A cada publicação, o banco é recriado se o esquema ou os exemplos mudaram. Veja a [decisão](docs/decisoes/0006-demonstracao-publica.md) e as [contas de teste](docs/contas-de-teste.md).
 
 Os dados voltam ao início sozinhos após 24 horas. Para voltar na hora, use a conexão do dono do banco da demonstração. O comando apaga o que as visitas criaram e recusa qualquer outro banco:
 

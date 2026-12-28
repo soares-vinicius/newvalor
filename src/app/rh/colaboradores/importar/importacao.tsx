@@ -100,6 +100,7 @@ export function Importacao() {
 
   const { resumo } = etapa;
   const aGravar = resumo.novas + resumo.atualizadas + resumo.aConfirmar;
+  const haMudanca = aGravar > 0 || resumo.matriculas > 0;
   const recomecar = () => setEtapa({ nome: "escolha" });
 
   if (etapa.nome === "pronto") {
@@ -128,9 +129,9 @@ export function Importacao() {
       )}
       {resumo.colunasIgnoradas > 0 && <p>As outras colunas do arquivo foram ignoradas e não serão guardadas.</p>}
       {resumo.comErro.length > 0 && <Erros resumo={resumo} />}
-      {aGravar > 0 ? (
+      {haMudanca ? (
         <button className="botao" disabled={ocupado} onClick={() => aoImportar(etapa.arquivo)}>
-          {ocupado ? "Importando…" : `Importar ${pessoas(aGravar)}`}
+          {ocupado ? "Importando…" : aGravar > 0 ? `Importar ${pessoas(aGravar)}` : "Gravar as matrículas"}
         </button>
       ) : (
         <p>Não há nada para importar.</p>
@@ -148,6 +149,7 @@ function Totais({ resumo }: { resumo: Resumo }) {
     ["Novas sem e-mail", resumo.semEmail],
     ["Com acesso criado", resumo.atualizadas],
     ["E-mail a confirmar", resumo.aConfirmar],
+    ["Matrículas a gravar", resumo.matriculas],
     ["Sem mudança", resumo.semMudanca],
     ["Linhas com erro", resumo.comErro.length],
   ] as const;

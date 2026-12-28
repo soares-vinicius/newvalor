@@ -49,7 +49,7 @@ it("confere o CPF digitado com o do cadastro, com ou sem pontuação, sem mudar 
   expect(await conferirCpf(RH, id, ANA.cpf)).toBe("confere");
   expect(await conferirCpf(RH, id, ANA.cpf.replace(/(...)(...)(...)(..)/, "$1.$2.$3-$4"))).toBe("confere");
   expect(await conferirCpf(RH, id, BIA.cpf)).toBe("diferente");
-  expect(await conferirCpf(RH, id, "123")).toBe("invalido");
+  expect(await conferirCpf(RH, id, "12a")).toBe("invalido");
   expect(await tudo()).toEqual(antes);
 });
 
@@ -58,7 +58,7 @@ it("corrige o CPF, registra quem mudou e recusa o de outra pessoa", async () => 
   expect(await corrigirCpf(RH, id, NOVO)).toBe("corrigido");
   expect(await conferirCpf(RH, id, NOVO)).toBe("confere");
   expect(await corrigirCpf(RH, id, BIA.cpf)).toBe("de_outra_pessoa");
-  expect(await corrigirCpf(RH, id, "123")).toBe("invalido");
+  expect(await corrigirCpf(RH, id, "12a")).toBe("invalido");
   expect(await conferirCpf(RH, id, NOVO)).toBe("confere");
   const { rows } = await dono.query("SELECT ator, acao, alvo_id FROM registro_auditoria");
   expect(rows).toEqual([{ ator: `rh:${AURORA.rh}`, acao: "colaborador.cpf_corrigido", alvo_id: id }]);

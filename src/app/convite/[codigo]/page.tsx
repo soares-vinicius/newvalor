@@ -6,8 +6,10 @@ import { obterSessao } from "@/acesso/sessao";
 import entrada from "@/app/entrar/entrar.module.css";
 import { Logo } from "@/app/logo";
 import { emDemonstracao } from "@/config/demonstracao";
+import { entradaPorSenha } from "@/config/entrada";
 import { SLOGAN } from "@/config/produto";
 import { buscarConvite } from "@/entrada/convite";
+import { PrimeiroAcesso } from "./com-senha";
 import { ConviteDeDemonstracao } from "./demonstracao";
 import { FormularioDoConvite } from "./formulario";
 
@@ -34,13 +36,15 @@ export default async function PaginaDoConvite({ params }: { params: Promise<{ co
           </div>
         ) : emDemonstracao() ? (
           <ConviteDeDemonstracao empresa={empresa.nome} tipo="funcionario" />
+        ) : entradaPorSenha() ? (
+          <PrimeiroAcesso convite={codigo} empresa={empresa.nome} />
         ) : (
           <FormularioDoConvite convite={codigo} empresa={empresa.nome} />
         )}
         <p className={entrada.outroCaminho}>
-          Já entrou antes ou a empresa cadastrou seu e-mail?{" "}
+          {entradaPorSenha() ? "Já criou sua senha?" : "Já entrou antes ou a empresa cadastrou seu e-mail?"}{" "}
           <Link href="/entrar" className="link">
-            Entrar com o e-mail
+            {entradaPorSenha() ? "Entrar" : "Entrar com o e-mail"}
           </Link>
         </p>
       </main>

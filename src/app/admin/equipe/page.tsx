@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { exigirPapel } from "@/acesso/exigir";
 import { Moldura } from "@/app/moldura";
 import { emDemonstracao } from "@/config/demonstracao";
+import { entradaPorSenha } from "@/config/entrada";
 import { listarEquipe } from "@/equipe/equipe";
 import estilos from "../admin.module.css";
-import { FormularioDeAcesso, ListaDaEquipe } from "./equipe";
+import { FormularioDeAcesso, FormularioDoLink, ListaDaEquipe } from "./equipe";
 
 export const metadata: Metadata = { title: "Equipe" };
 
@@ -25,6 +26,16 @@ export default async function PaginaDaEquipe() {
             <FormularioDeAcesso />
           )}
         </section>
+        {entradaPorSenha() && !demonstracao && (
+          <section className="cartao">
+            <h2>Alguém esqueceu a senha?</h2>
+            <p className={estilos.ajuda}>
+              Confirme antes que é a própria pessoa: quem abrir o link entra na conta dela. Serve para funcionário, RH, Parceiro e
+              equipe. A senha atual só deixa de valer quando a nova for criada.
+            </p>
+            <FormularioDoLink />
+          </section>
+        )}
         <section>
           <h2>Pessoas com acesso</h2>
           <ListaDaEquipe pessoas={pessoas} podeMudar={!demonstracao} />
