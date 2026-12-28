@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, inject, it, vi } from "vitest";
 import type { ContextoColaborador, ContextoRh } from "../../src/acesso/contexto";
 import { comContexto, encerrarBanco } from "../../src/banco/conexao";
 import { cadastrarColaborador, conferirPlanilha, importarPlanilha } from "../../src/colaboradores/importar";
@@ -71,6 +71,25 @@ it("a prévia não grava nada; a confirmação cria a pessoa e o acesso", async 
   );
   const { rows } = await dono.query("SELECT ator, acao, quantidade FROM registro_auditoria");
   expect(rows).toEqual([{ ator: `rh:${AURORA.rh}`, acao: "colaborador.importacao", quantidade: 2 }]);
+});
+
+it("anota cada aviso de troca assim que ele sai, antes de mandar o próximo", async () => {
+  await importarPlanilha(RH, planilha(ANA, BIA));
+  const anotados: number[] = [];
+  vi.stubEnv("RESEND_CHAVE", "re_teste");
+  vi.stubEnv("EMAIL_REMETENTE", "acesso@vantae.example");
+  vi.stubGlobal("fetch", async () => {
+    anotados.push((await dono.query("SELECT 1 FROM troca_de_email WHERE avisada_em IS NOT NULL AND email_novo NOT LIKE 'pessoa%'")).rowCount!);
+    return new Response("{}");
+  });
+  try {
+    await importarPlanilha(RH, planilha(["ana.nova@aurora.example", ANA[1]], ["bia.nova@aurora.example", BIA[1]]));
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+  expect(anotados).toEqual([0, 1]);
+  expect((await dono.query("SELECT 1 FROM troca_de_email WHERE avisada_em IS NULL")).rowCount).toBe(0);
 });
 
 it("reenviar o arquivo não duplica ninguém, nem com envios simultâneos", async () => {

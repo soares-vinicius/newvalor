@@ -10,7 +10,7 @@ WITH e AS (
   RETURNING id, email, papel, empresa_id
 )
 INSERT INTO colaborador (empresa_id, usuario_id, email, cpf_hmac, situacao, termos_aceitos_em, termos_versao)
-SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-28' FROM u WHERE papel = 'colaborador';
+SELECT empresa_id, id, email, '\x01', 'ativo', now(), '2026-12-28.2' FROM u WHERE papel = 'colaborador';
 
 WITH m AS (
   INSERT INTO marca (nome, cnpj) VALUES ('Cantina Exemplo', 'EXEMPLO0000154') RETURNING id

@@ -127,6 +127,9 @@ const ROTAS: Record<string, { proprio: Record<string, string>; alheio: Record<st
 /** Promoção é igual para todas as empresas, então a imagem dela tem um teste próprio, logo abaixo. */
 const DO_CATALOGO = ["api/imagens/[id]"];
 
+/** Recebe o aparelho no corpo do pedido, então tem um teste próprio, no fim. */
+const DO_APARELHO = ["api/aviso"];
+
 /** Sem sessão por cookie: o acesso vem do assistente de IA, e testes/banco/assistente.test.ts prova o isolamento. */
 const DO_ASSISTENTE = ["api/auth/[...caminho]", "mcp"];
 
@@ -140,7 +143,7 @@ describe("isolamento em toda rota", () => {
   });
 
   it("nenhuma rota fica sem teste de isolamento", () => {
-    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_CATALOGO, ...DO_ASSISTENTE].sort());
+    expect(rotas.sort()).toEqual([...Object.keys(ROTAS), ...DO_CATALOGO, ...DO_APARELHO, ...DO_ASSISTENTE].sort());
   });
 
   describe.each(Object.entries(ROTAS))("%s", (rota, { proprio, alheio }) => {
@@ -201,5 +204,21 @@ describe("api/imagens/[id]", () => {
   it.each([RH_AURORA, PESSOA_AURORA])("$papel não recebe a que a equipe ainda não aprovou", async (contexto) => {
     expect((await pedir(contexto, FECHADA)).status).toBe(200);
     expect((await pedir(contexto, EM_ANALISE)).status).toBe(404);
+  });
+});
+
+describe("api/aviso", () => {
+  async function pedir(contexto: Contexto | null, aparelho: string) {
+    sessao.atual = contexto;
+    const { POST } = await import("../../src/app/api/aviso/route");
+    const pedido = new NextRequest("http://localhost/", { method: "POST", body: `https://fcm.googleapis.com/${aparelho}` });
+    return (await POST(pedido, { params: Promise.resolve({}) })) as Response;
+  }
+
+  it("só responde à própria pessoa", async () => {
+    expect((await pedir(PESSOA_AURORA, "Aurora")).status).toBe(200);
+    expect((await pedir(PESSOA_AURORA, "Brisa")).status).toBe(404);
+    expect((await pedir(RH_AURORA, "Aurora")).status).toBe(403);
+    expect((await pedir(null, "Aurora")).status).toBe(401);
   });
 });
