@@ -6,6 +6,7 @@ import { CATEGORIAS } from "./categorias";
 import type { CidadeNoMapa } from "./mapa";
 import { ORDENS, type Ordem } from "./ordens";
 import type { FormaDeUso } from "./validar";
+import { colunasDaVantagem, textoDaVantagem, type Vantagem } from "./vantagem";
 
 export type Filtro = {
   /** Palavras do nome, da descrição ou das etiquetas da promoção, da loja ou da categoria. */
@@ -24,7 +25,6 @@ export type OfertaNoCatalogo = {
   titulo: string;
   marca: string;
   categoria: string;
-  desconto: number;
   fim: Date;
   imagemId: string | null;
   cidades: string[];
@@ -34,7 +34,7 @@ export type OfertaNoCatalogo = {
   situacao: "ativada" | "resgatada" | "usada" | null;
   /** Última conferência com a loja ou último cupom aceito. Null: ainda não aconteceu. */
   conferidaEm: Date | null;
-};
+} & Vantagem;
 export type Alternativa = Filtro & { total: number };
 export type Catalogo = {
   /** O filtro usado de fato: categoria que não existe é ignorada. */
@@ -57,7 +57,7 @@ export const VALIDAS = `
  WHERE o.situacao = 'publicada' AND o.suspensa_em IS NULL AND now() BETWEEN o.inicio AND o.fim AND o.emitidos < o.limite_total`;
 
 /** As colunas de OfertaNoCatalogo. */
-export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.imagem_id AS "imagemId",
+export const COLUNAS = `o.id, o.titulo, m.nome AS marca, o.categoria, ${colunasDaVantagem("o")}, o.fim, o.imagem_id AS "imagemId",
   ARRAY(SELECT min(l.cidade) FROM oferta_loja ol JOIN loja l ON l.id = ol.loja_id
          WHERE ol.oferta_id = o.id GROUP BY lower(l.cidade) ORDER BY 1) AS cidades,
   EXISTS (SELECT 1 FROM favorito_oferta f WHERE f.oferta_id = o.id AND f.colaborador_id = ctx_colaborador()) AS favorita,
@@ -81,7 +81,7 @@ const COM_FILTRO = `${VALIDAS}
    AND ($3::text IS NULL OR lower(m.nome) = lower($3))
    AND NOT EXISTS (
          SELECT 1 FROM unnest($4::text[]) palavra
-          WHERE strpos(${semAcentoNoBanco("concat_ws(' ', o.titulo, m.nome, o.categoria, o.descricao, array_to_string(o.etiquetas, ' '))")}, palavra) = 0)`;
+          WHERE strpos(${semAcentoNoBanco(`concat_ws(' ', o.titulo, m.nome, o.categoria, ${textoDaVantagem("o")}, o.descricao, array_to_string(o.etiquetas, ' '))`)}, palavra) = 0)`;
 
 /** Posição da cidade pedida mais próxima. Percorre as lojas de cada promoção: use só quando houver "perto". */
 const MAIS_PERTO = `(
@@ -89,11 +89,13 @@ const MAIS_PERTO = `(
     JOIN unnest($2::text[]) WITH ORDINALITY p (cidade, posicao) ON lower(p.cidade) = lower(l.cidade)
    WHERE ol.oferta_id = o.id)`;
 
+// Só porcentagens se comparam entre si. Os descontos em reais vêm depois, e por último os tipos sem número.
+const MAIOR_DESCONTO = "o.desconto_percent DESC NULLS LAST, o.desconto_centavos DESC NULLS LAST, o.inicio DESC";
 const ORDENACAO: Record<Ordem, string> = {
   novas: "o.inicio DESC",
   antigas: "o.inicio",
-  "maior-desconto": "o.desconto_percent DESC, o.inicio DESC",
-  "menor-desconto": "o.desconto_percent, o.inicio DESC",
+  "maior-desconto": MAIOR_DESCONTO,
+  "menor-desconto": "o.desconto_percent NULLS LAST, o.desconto_centavos NULLS LAST, o.inicio DESC",
   "a-z": semAcentoNoBanco("o.titulo"),
   "z-a": `${semAcentoNoBanco("o.titulo")} DESC`,
 };
@@ -161,17 +163,16 @@ export async function buscarNoMapa(contexto: ContextoDeEmpresa, filtro: Filtro):
   return comContexto(contexto, async (banco) => {
     const { rows } = await banco.query<CidadeNoMapa>(
       `WITH valida AS (
-         SELECT o.id, o.titulo, m.nome AS marca, o.desconto_percent AS desconto,
-                row_number() OVER (ORDER BY o.desconto_percent DESC, o.inicio DESC, o.id)::int AS numero ${COM_FILTRO}
+         SELECT o.id, o.titulo, m.nome AS marca, ${colunasDaVantagem("o")},
+                row_number() OVER (ORDER BY ${MAIOR_DESCONTO}, o.id)::int AS numero ${COM_FILTRO}
        ), na_cidade AS (
-         SELECT min(l.cidade) AS cidade, min(p.posicao) AS posicao, v.numero, v.id, v.titulo, v.marca, v.desconto
+         SELECT min(l.cidade) AS cidade, min(p.posicao) AS posicao, v.numero, to_jsonb(v) - 'numero' AS oferta
            FROM valida v JOIN oferta_loja ol ON ol.oferta_id = v.id JOIN loja l ON l.id = ol.loja_id
            JOIN unnest($2::text[]) WITH ORDINALITY p (nome, posicao) ON lower(p.nome) = lower(l.cidade)
-          GROUP BY lower(l.cidade), v.numero, v.id, v.titulo, v.marca, v.desconto
+          GROUP BY lower(l.cidade), v.numero, to_jsonb(v)
        )
        SELECT min(cidade) AS cidade, array_agg(numero ORDER BY numero) AS numeros,
-              to_json((array_agg(json_build_object('id', id, 'titulo', titulo, 'marca', marca, 'desconto', desconto)
-                                 ORDER BY numero))[1:${OFERTAS_POR_CIDADE}]) AS ofertas
+              to_json((array_agg(oferta ORDER BY numero))[1:${OFERTAS_POR_CIDADE}]) AS ofertas
          FROM na_cidade GROUP BY lower(cidade) ORDER BY min(posicao)`,
       parametros(filtro),
     );
@@ -244,7 +245,7 @@ export type OfertaPublica = Omit<OfertaNoCatalogo, "favorita" | "situacao" | "co
 export async function buscarPublica(ofertaId: string): Promise<OfertaPublica | null> {
   const { rows } = await comContexto(VISITANTE, (banco) =>
     banco.query<OfertaPublica>(
-      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, o.desconto_percent AS desconto, o.fim, o.descricao,
+      `SELECT o.id, o.titulo, m.nome AS marca, o.categoria, ${colunasDaVantagem("o")}, o.fim, o.descricao,
               o.nao_vale_para AS "naoValePara",
               o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao", o.etiquetas,
               o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",

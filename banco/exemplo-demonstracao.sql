@@ -136,6 +136,20 @@ SELECT m.id, n.titulo, n.categoria, n.desconto, now() - n.ha_dias * interval '1 
        CASE WHEN n.titulo LIKE '%on-line' THEN 'ESCRITA70' END
   FROM novas n JOIN marca m ON m.nome = n.marca;
 
+-- Uma de cada tipo sem porcentagem.
+WITH novas (marca, titulo, categoria, tipo, centavos, leve, pague, beneficio, ha_dias, descricao) AS (
+  VALUES ('Casa Modelo',      'Luminárias com desconto',      'casa',        'valor',        5000, NULL, NULL, NULL, 26, 'Vale para uma luminária por cupom.'),
+         ('Burger Exemplo',   'Milk-shake em dobro',          'alimentacao', 'leve_pague',   NULL, 2,    1,    NULL, 27, 'Os dois milk-shakes são do mesmo tamanho.'),
+         ('Livraria Exemplo', 'Presente na compra de um livro', 'educacao',  'brinde',       NULL, NULL, NULL, '1 caderno de bolso', 28, 'Um presente por compra, enquanto durar o estoque.'),
+         ('Farmácia Modelo',  'Entrega por nossa conta',      'saude',       'frete_gratis', NULL, NULL, NULL, NULL, 29, 'Para pedidos feitos na loja e entregues em Santos.'),
+         ('Academia Exemplo', 'Comece com um professor',      'saude',       'servico',      NULL, NULL, NULL, 'avaliação física sem custo', 30, 'Com hora marcada, só para quem é do clube.')
+)
+INSERT INTO oferta (marca_id, titulo, categoria, tipo, desconto_percent, desconto_centavos, leve, pague, beneficio, inicio, publicada_em,
+                    fim, limite_total, limite_por_pessoa, situacao, descricao)
+SELECT m.id, n.titulo, n.categoria, n.tipo::tipo_de_oferta, NULL, n.centavos::int, n.leve::int, n.pague::int, n.beneficio,
+       now() - n.ha_dias * interval '1 day', now() - n.ha_dias * interval '1 day', now() + interval '60 days', 300, 2, 'publicada', n.descricao
+  FROM novas n JOIN marca m ON m.nome = n.marca;
+
 -- As que NÃO aparecem para o funcionário. O título diz o motivo, menos na de utilidades, que volta ao ar quando a equipe confere.
 WITH novas (marca, titulo, categoria, desconto, comeca, termina, situacao, motivo) AS (
   VALUES ('Mercado Exemplo',    '14% em carnes (só começa daqui a 10 dias)', 'mercado', 14,  10, 40, 'publicada', NULL),
@@ -243,3 +257,11 @@ SELECT c.id, c.empresa_id, m.id, CASE m.nome WHEN 'Burger Exemplo' THEN now() - 
 INSERT INTO favorito_oferta (colaborador_id, empresa_id, oferta_id)
 SELECT c.id, c.empresa_id, o.id FROM colaborador c, oferta o
  WHERE c.email = 'bruno@aurora.example' AND o.titulo IN ('45% no passaporte de um dia', '30% em óculos de grau');
+
+-- Lojas pedidas em "Quero esta loja aqui". A última já está no clube, então a equipe não a vê na lista.
+INSERT INTO pedido_de_loja (colaborador_id, empresa_id, nome, cidade)
+SELECT c.id, c.empresa_id, v.nome, v.cidade
+  FROM (VALUES ('bruno@aurora.example', 'Sorveteria Imaginária', 'São Paulo'), ('fabio@boreal.example', 'sorveteria imaginaria', 'São Paulo'),
+               ('helena@cedro.example', 'Sorveteria Imaginária', 'Sao Paulo'), ('igor@cedro.example', 'Papelaria Inventada', 'Campinas'),
+               ('bruno@aurora.example', 'Papelaria Inventada', 'Campinas'), ('bruno@aurora.example', 'Pet Exemplo', 'Campinas'))
+         AS v (email, nome, cidade) JOIN colaborador c ON c.email = v.email;

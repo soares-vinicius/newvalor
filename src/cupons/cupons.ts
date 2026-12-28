@@ -1,6 +1,7 @@
 import type { ContextoColaborador } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import type { FormaDeUso } from "@/ofertas/validar";
+import type { Vantagem } from "@/ofertas/vantagem";
 
 export type Cupom = {
   id: string;
@@ -11,11 +12,10 @@ export type Cupom = {
   expiraEm: Date;
   titulo: string;
   marca: string;
-  desconto: number;
   lojas: string[];
   /** Fora do ar porque lojas recusaram cupons. O cupom ainda vale, mas a pessoa precisa saber. */
   suspensa: boolean;
-};
+} & Vantagem;
 
 const RECUSAS = ["oferta_indisponivel", "limite_por_pessoa", "oferta_esgotada", "colaborador_sem_acesso"] as const;
 export type Recusa = (typeof RECUSAS)[number];
@@ -43,13 +43,15 @@ export async function gerarCupom(contexto: ContextoColaborador, ofertaId: string
 export async function listarCupons(contexto: ContextoColaborador): Promise<Cupom[]> {
   const { rows } = await comContexto(contexto, (banco) =>
     banco.query<Cupom>(
-      `SELECT id, oferta_id AS "ofertaId", forma, codigo, expira_em AS "expiraEm", titulo, marca, desconto, lojas, suspensa FROM meus_cupons()`,
+      `SELECT id, oferta_id AS "ofertaId", forma, codigo, expira_em AS "expiraEm", titulo, marca,
+              tipo, desconto, desconto_centavos AS "descontoCentavos", leve, pague, beneficio, lojas, suspensa FROM meus_cupons()`,
     ),
   );
   return rows;
 }
 
-export type Uso = { id: string; usadoEm: Date; titulo: string; marca: string; loja: string; economia: number };
+/** Sem economia quando a vantagem não tem valor em reais, como um brinde. */
+export type Uso = { id: string; usadoEm: Date; titulo: string; marca: string; loja: string; economia: number | null };
 
 /** Só cupons usados, do mais recente para o mais antigo. O total é a soma exata do que aparece na lista. */
 export async function listarUsos(contexto: ContextoColaborador): Promise<{ usos: Uso[]; total: number }> {
@@ -58,7 +60,7 @@ export async function listarUsos(contexto: ContextoColaborador): Promise<{ usos:
       `SELECT id, usado_em AS "usadoEm", titulo, marca, loja, economia_centavos AS economia FROM meus_usos()`,
     ),
   );
-  return { usos, total: usos.reduce((soma, { economia }) => soma + economia, 0) };
+  return { usos, total: usos.reduce((soma, { economia }) => soma + (economia ?? 0), 0) };
 }
 
 /** "A1B2C3D4E5F6" vira "A1B2-C3D4-E5F6", mais fácil de ditar no caixa. */

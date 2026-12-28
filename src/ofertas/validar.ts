@@ -1,6 +1,7 @@
-import { hojeEmSaoPaulo } from "@/comum/formatar";
+import { hojeEmSaoPaulo, lerCentavos } from "@/comum/formatar";
 import { normalizarNome } from "@/comum/nome";
 import { CATEGORIAS } from "./categorias";
+import { TIPOS, type Vantagem } from "./vantagem";
 
 export type FormaDeUso = "cupom" | "codigo";
 
@@ -11,7 +12,15 @@ export type CamposDaOferta = {
   /** O que fica fora do desconto. Aparece em destaque ao lado do botão. */
   naoValePara: string;
   categoria: string;
+  /** Um de TIPOS. Só os campos do tipo escolhido são lidos. */
+  tipo: string;
+  /** Em %. */
   desconto: string;
+  descontoEmReais: string;
+  leve: string;
+  pague: string;
+  /** O brinde ou o serviço. */
+  beneficio: string;
   validade: string;
   /** "cupom" ou "codigo". */
   forma: string;
@@ -32,7 +41,6 @@ export type OfertaValida = {
   /** O que fica fora do desconto. Aparece em destaque ao lado do botão. */
   naoValePara: string;
   categoria: string;
-  desconto: number;
   /** Último dia em que vale, no horário de São Paulo, como "2027-01-05". */
   validade: string;
   forma: FormaDeUso;
@@ -44,13 +52,15 @@ export type OfertaValida = {
   publica: boolean;
   tituloBusca: string;
   descricaoBusca: string;
-};
-export type Motivo = "invalido" | "passado" | "acima_do_total" | "abaixo_dos_gerados";
+} & Vantagem;
+export type Motivo = "invalido" | "nao_menor" | "passado" | "acima_do_total" | "abaixo_dos_gerados";
 export type ErrosDaOferta = Partial<Record<keyof CamposDaOferta | "lojas" | "imagem", Motivo>>;
 
 export const LIMITES = {
   descricao: 1000,
   naoValePara: 300,
+  /** A mesma da coluna no banco. */
+  beneficio: 80,
   imagemDescricao: 200,
   tituloBusca: 60,
   descricaoBusca: 160,
@@ -66,7 +76,7 @@ export function validarOferta(
 ): { ok: true; oferta: OfertaValida } | { ok: false; erros: ErrosDaOferta } {
   const titulo = normalizarNome(digitado.titulo);
   const categoria = CATEGORIAS.find(({ valor }) => valor === digitado.categoria)?.valor;
-  const desconto = inteiro(digitado.desconto.replace("%", ""), 100);
+  const { vantagem, erros: errosDaVantagem } = lerVantagem(digitado);
   const forma = digitado.forma === "cupom" || digitado.forma === "codigo" ? digitado.forma : null;
   const limiteTotal = inteiro(digitado.limiteTotal, 1_000_000);
   // O código da marca é entregue uma vez só para cada pessoa.
@@ -81,12 +91,11 @@ export function validarOferta(
     umaLinha,
   ) as [string, string, string];
 
-  const erros: ErrosDaOferta = {};
+  const erros: ErrosDaOferta = { ...errosDaVantagem };
   if (!titulo) erros.titulo = "invalido";
   if (descricao.length > LIMITES.descricao) erros.descricao = "invalido";
   if (naoValePara.length > LIMITES.naoValePara) erros.naoValePara = "invalido";
   if (!categoria) erros.categoria = "invalido";
-  if (!desconto) erros.desconto = "invalido";
   if (!dataExiste(validade)) erros.validade = "invalido";
   else if (validade < hoje) erros.validade = "passado";
   if (!forma) erros.forma = "invalido";
@@ -101,7 +110,7 @@ export function validarOferta(
   if (tituloBusca.length > LIMITES.tituloBusca) erros.tituloBusca = "invalido";
   if (descricaoBusca.length > LIMITES.descricaoBusca) erros.descricaoBusca = "invalido";
 
-  if (!titulo || !categoria || !desconto || !forma || !limiteTotal || !limitePorPessoa || Object.keys(erros).length > 0) {
+  if (!titulo || !categoria || !vantagem || !forma || !limiteTotal || !limitePorPessoa || Object.keys(erros).length > 0) {
     return { ok: false, erros };
   }
   return {
@@ -111,7 +120,7 @@ export function validarOferta(
       descricao,
       naoValePara,
       categoria,
-      desconto,
+      ...vantagem,
       validade,
       forma,
       codigoPromocional,
@@ -124,6 +133,31 @@ export function validarOferta(
       descricaoBusca,
     },
   };
+}
+
+/** Dados de outro tipo, que ficaram digitados, são ignorados. */
+function lerVantagem(digitado: CamposDaOferta): { vantagem: Vantagem | null; erros: ErrosDaOferta } {
+  const tipo = TIPOS.find(({ valor }) => valor === digitado.tipo)?.valor;
+  if (!tipo) return { vantagem: null, erros: { tipo: "invalido" } };
+  const vantagem: Vantagem = { tipo, desconto: null, descontoCentavos: null, leve: null, pague: null, beneficio: null };
+  const erros: ErrosDaOferta = {};
+  if (tipo === "percentual") {
+    vantagem.desconto = inteiro(digitado.desconto.replace("%", ""), 100);
+    if (!vantagem.desconto) erros.desconto = "invalido";
+  } else if (tipo === "valor") {
+    vantagem.descontoCentavos = lerCentavos(digitado.descontoEmReais);
+    if (!vantagem.descontoCentavos) erros.descontoEmReais = "invalido";
+  } else if (tipo === "leve_pague") {
+    vantagem.leve = inteiro(digitado.leve, 99);
+    vantagem.pague = inteiro(digitado.pague, 99);
+    if (!vantagem.leve || vantagem.leve < 2) erros.leve = "invalido";
+    if (!vantagem.pague) erros.pague = "invalido";
+    else if (vantagem.leve && !erros.leve && vantagem.pague >= vantagem.leve) erros.pague = "nao_menor";
+  } else if (tipo === "brinde" || tipo === "servico") {
+    vantagem.beneficio = umaLinha(digitado.beneficio);
+    if (!vantagem.beneficio || vantagem.beneficio.length > LIMITES.beneficio) erros.beneficio = "invalido";
+  }
+  return { vantagem: Object.keys(erros).length > 0 ? null : vantagem, erros };
 }
 
 const umaLinha = (texto: string) => texto.trim().replace(/\s+/g, " ");

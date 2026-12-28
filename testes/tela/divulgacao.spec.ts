@@ -106,7 +106,7 @@ test("o Parceiro divulga com imagem e código, a pessoa pega o código, e a muda
   await equipe.goto("/admin/promocoes");
   const naFila = equipe.getByRole("listitem").filter({ has: equipe.getByRole("heading", { name: titulo }) });
   await expect(naFila).toContainText("Mudança em promoção já aprovada.");
-  await expect(naFila.getByText("Desconto: antes era")).toContainText("15%");
+  await expect(naFila.getByText("Vantagem: antes era")).toContainText("15%");
   await expect(naFila.getByText(/^Imagem: antes era/)).toBeVisible();
   await semRolagemLateral(equipe);
   await aprovar(equipe, titulo);

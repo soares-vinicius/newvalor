@@ -17,6 +17,7 @@ export const TERMOS = [
       "Os cupons que você gera e, quando usa um, a loja, a data e o valor economizado.",
       "Sua resposta sobre o cupom ter funcionado ou não e, se foi recusado, a loja, quando você disser.",
       "As promoções e lojas que você marca como favoritas, e de quais delas quer avisos.",
+      "As lojas que você pede para entrar no clube.",
       "Se você ligar os avisos no celular, o endereço que o navegador cria para o seu aparelho e a data dos dois últimos avisos.",
       "Quando você entrou e o que fez de importante na conta, como aceitar estes termos gerar um cupom ou consultar por um assistente de IA.",
     ],
@@ -29,6 +30,7 @@ export const TERMOS = [
       "Gerar seus cupons e impedir que alguém use o mesmo cupom duas vezes.",
       "Conferir com a loja os cupons recusados, tirar do ar a promoção que falha e dar outro cupom a quem teve a recusa.",
       "Mostrar seus favoritos e avisar aqui no site quando uma loja favorita publica uma promoção.",
+      "Procurar as lojas mais pedidas. Nossa equipe vê quantas pessoas pediram cada uma, sem saber quem pediu.",
       "Avisar no celular, só se você ligar, até duas vezes por semana. O aviso passa pelo serviço do seu navegador, como o do Google ou o da Apple, sem dizer qual é a promoção. Você desliga quando quiser.",
       "Somar o uso de todos e mostrar à empresa o resultado do benefício.",
     ],
@@ -40,7 +42,7 @@ export const TERMOS = [
       "Se o perfil está preenchido. Por isso, ela percebe que você usa o clube.",
       "Do uso do benefício, só totais do grupo, e só quando há pelo menos 10 pessoas.",
       "Seu e-mail. Se você trocar, ela vê o novo.",
-      "Ela não vê quais ofertas você abriu, o que marcou como favorito, se ligou os avisos, quais cupons gerou, quais foram recusados nem onde comprou.",
+      "Ela não vê quais ofertas você abriu, o que marcou como favorito, que lojas pediu, se ligou os avisos, quais cupons gerou, quais foram recusados nem onde comprou.",
     ],
   },
   {
@@ -68,7 +70,7 @@ export const TERMOS = [
     titulo: "Se você sair da empresa",
     itens: [
       `Seu acesso ao ${NOME_PRODUTO} termina, e os cupons não usados são cancelados.`,
-      "O que você escreveu no perfil, seus favoritos e os avisos no celular são apagados.",
+      "O que você escreveu no perfil, seus favoritos, seus pedidos de loja e os avisos no celular são apagados.",
     ],
   },
 ] as const;

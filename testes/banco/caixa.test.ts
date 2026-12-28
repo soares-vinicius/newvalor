@@ -50,7 +50,12 @@ it("aceita o cupom, calcula a economia em centavos e registra o uso sem dados da
   expect(await validarCupom(LOJA, cupom, 8499)).toEqual({
     ok: true,
     titulo: "10% na compra",
+    tipo: "percentual",
     desconto: 10,
+    descontoCentavos: null,
+    leve: null,
+    pague: null,
+    beneficio: null,
     compra: 8499,
     economia: 849, // fração de centavo fica com a loja
   });
@@ -110,7 +115,7 @@ it("a economia da pessoa soma só cupons usados e confere com o que o caixa regi
   for (const compra of [8499, 1000]) {
     const { codigo } = (await listarCupons(PESSOA))[0]!;
     const validacao = await validarCupom(LOJA, codigo, compra);
-    if (validacao.ok) economias.unshift(validacao.economia);
+    if (validacao.ok) economias.unshift(validacao.economia!);
     await gerarCupom(PESSOA, OFERTA);
   }
   await dono.query("UPDATE cupom SET situacao = 'cancelado' WHERE situacao = 'gerado'");
@@ -136,4 +141,55 @@ it("a conexão do caixa não lê pessoas nem empresas", async () => {
   }
   await expect(loja.query("SELECT colaborador_id FROM cupom")).rejects.toThrow("permission denied");
   await loja.end();
+});
+
+/** Troca a oferta de exemplo de tipo e devolve um cupom novo dela. */
+async function comTipo(colunas: string): Promise<string> {
+  await dono.query(`DELETE FROM cupom; UPDATE oferta SET desconto_percent = NULL, ${colunas}`);
+  await gerarCupom(PESSOA, OFERTA);
+  return (await listarCupons(PESSOA))[0]!.codigo;
+}
+
+it("desconto em reais nunca passa do valor da compra", async () => {
+  const daCompra = await comTipo("tipo = 'valor', desconto_centavos = 2000, limite_por_pessoa = 2");
+  expect(await validarCupom(LOJA, daCompra, 8499)).toMatchObject({ ok: true, descontoCentavos: 2000, economia: 2000 });
+  await gerarCupom(PESSOA, OFERTA);
+  expect(await validarCupom(LOJA, (await listarCupons(PESSOA))[0]!.codigo, 1500)).toMatchObject({ ok: true, economia: 1500 });
+  expect((await listarUsos(PESSOA)).total).toBe(3500);
+});
+
+it.each([
+  "tipo = 'leve_pague', leve = 2, pague = 1",
+  "tipo = 'brinde', beneficio = '1 café'",
+  "tipo = 'frete_gratis'",
+  "tipo = 'servico', beneficio = 'Avaliação física'",
+])("%s: aceita sem valor, uma vez só, e conta o uso sem economia", async (colunas) => {
+  const codigo = await comTipo(colunas);
+  const respostas = await Promise.all(Array.from({ length: 5 }, () => validarCupom(LOJA, codigo, null)));
+  expect(respostas.filter(({ ok }) => ok)).toMatchObject([{ compra: null, economia: null }]);
+  expect(await listarUsos(PESSOA)).toMatchObject({ usos: [{ titulo: "10% na compra", economia: null }], total: 0 });
+});
+
+it("valor digitado à toa em um brinde não vira economia", async () => {
+  expect(await validarCupom(LOJA, await comTipo("tipo = 'brinde', beneficio = '1 café'"), 5000)).toMatchObject({ ok: true, economia: null });
+});
+
+it("desconto que depende da compra pede o valor, e o cupom continua valendo", async () => {
+  expect(await validarCupom(LOJA, cupom, null)).toEqual({ ok: false, motivo: "valor_invalido" });
+  const emReais = await comTipo("tipo = 'valor', desconto_centavos = 2000");
+  expect(await validarCupom(LOJA, emReais, null)).toEqual({ ok: false, motivo: "valor_invalido" });
+  expect(await validarCupom(LOJA, emReais, 5000)).toMatchObject({ ok: true });
+});
+
+it("mudar o tipo da promoção não muda o cupom já gerado", async () => {
+  await dono.query("UPDATE oferta SET tipo = 'brinde', desconto_percent = NULL, beneficio = '1 café'");
+  expect(await listarCupons(PESSOA)).toMatchObject([{ tipo: "percentual", desconto: 10, beneficio: null }]);
+  expect(await validarCupom(LOJA, cupom, 1000)).toMatchObject({ ok: true, tipo: "percentual", economia: 100 });
+});
+
+it("o banco recusa oferta com dados de outro tipo ou sem os do seu", async () => {
+  for (const colunas of ["tipo = 'valor'", "tipo = 'brinde', desconto_percent = NULL", "beneficio = '1 café'", "leve = 3, pague = 2",
+    "tipo = 'leve_pague', desconto_percent = NULL, leve = 2, pague = 2", "tipo = 'leve_pague', desconto_percent = NULL, leve = 2"]) {
+    await expect(dono.query(`UPDATE oferta SET ${colunas}`), colunas).rejects.toMatchObject({ code: "23514" });
+  }
 });

@@ -10,7 +10,12 @@ const INICIO: EstadoDoCaixa = { dados: { loja: "", cupom: "", compra: "" }, erro
 const CAMPOS = [
   { nome: "loja", rotulo: "Código da loja" },
   { nome: "cupom", rotulo: "Código do cupom" },
-  { nome: "compra", rotulo: "Valor da compra, em reais", teclado: "decimal" },
+  {
+    nome: "compra",
+    rotulo: "Valor da compra, em reais",
+    ajuda: "Para desconto em % ou em reais. Nos outros cupons, deixe vazio.",
+    teclado: "decimal",
+  },
 ] as const;
 
 export function Caixa() {
@@ -42,17 +47,23 @@ export function Caixa() {
               Cupom aceito
             </h2>
             <p>
-              {aceito.titulo}, {aceito.desconto}% de desconto
+              {aceito.titulo}, {aceito.vantagem}
             </p>
-            <dl>
-              <dt>Valor da compra</dt>
-              <dd>{aceito.compra}</dd>
-              <dt>Economia declarada</dt>
-              <dd>{aceito.economia}</dd>
-              <dt>Cobrar</dt>
-              <dd className={estilos.cobrar}>{aceito.cobrar}</dd>
-            </dl>
-            <p className={estilos.nota}>A economia usa o valor digitado aqui. Ela não é conferida com a nota.</p>
+            {aceito.valores ? (
+              <>
+                <dl>
+                  <dt>Valor da compra</dt>
+                  <dd>{aceito.valores.compra}</dd>
+                  <dt>Economia declarada</dt>
+                  <dd>{aceito.valores.economia}</dd>
+                  <dt>Cobrar</dt>
+                  <dd className={estilos.cobrar}>{aceito.valores.cobrar}</dd>
+                </dl>
+                <p className={estilos.nota}>A economia usa o valor digitado aqui. Ela não é conferida com a nota.</p>
+              </>
+            ) : (
+              <p className={estilos.nota}>Aplique esta vantagem na compra. O uso já foi registrado, sem valor em reais.</p>
+            )}
           </div>
         )}
       </div>

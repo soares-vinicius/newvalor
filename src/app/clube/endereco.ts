@@ -11,3 +11,11 @@ export function endereco({ busca: palavras, marca, categoria, cidade, perto = []
   if (pagina > 1) busca.set("pagina", String(pagina));
   return busca.size > 0 ? `/clube?${busca}` : "/clube";
 }
+
+/** A página de pedir uma loja, com o que já se sabe preenchido. */
+export function enderecoDoPedido(sabido: { nome?: string; cidade?: string }): string {
+  const busca = new URLSearchParams();
+  if (sabido.nome) busca.set("nome", sabido.nome);
+  if (sabido.cidade) busca.set("cidade", sabido.cidade);
+  return busca.size > 0 ? `/clube/pedir-loja?${busca}` : "/clube/pedir-loja";
+}

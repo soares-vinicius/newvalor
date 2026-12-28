@@ -3,6 +3,7 @@ import type { ContextoAdmin, ContextoParceiro } from "@/acesso/contexto";
 import { comContexto } from "@/banco/conexao";
 import { semNulo } from "@/comum/texto";
 import { guardarImagem, imagemAceita, type MudancaDaImagem } from "./imagem";
+import { colunasDaVantagem, type Vantagem } from "./vantagem";
 import { validarOferta, type CamposDaOferta, type ErrosDaOferta, type FormaDeUso, type OfertaValida } from "./validar";
 
 export type SituacaoDaOferta = "em_analise" | "devolvida" | "publicada" | "pausada" | "encerrada";
@@ -12,7 +13,6 @@ export type ConteudoDaOferta = {
   descricao: string;
   naoValePara: string;
   categoria: string;
-  desconto: number;
   fim: Date;
   limiteTotal: number;
   limitePorPessoa: number;
@@ -25,7 +25,7 @@ export type ConteudoDaOferta = {
   tituloBusca: string;
   descricaoBusca: string;
   lojas: string[];
-};
+} & Vantagem;
 export type OfertaNaLista = ConteudoDaOferta & {
   id: string;
   vencida: boolean;
@@ -41,7 +41,7 @@ export type ResultadoDoEnvio = { ok: true } | { ok: false; erros: ErrosDaOferta 
 
 /** Colunas de OfertaNaLista, para consultas em que a oferta se chama "o". */
 export const COLUNAS_DA_LISTA = `
-  o.id, o.titulo, o.descricao, o.nao_vale_para AS "naoValePara", o.categoria, o.desconto_percent AS desconto, o.fim, o.fim <= now() AS vencida,
+  o.id, o.titulo, o.descricao, o.nao_vale_para AS "naoValePara", o.categoria, ${colunasDaVantagem("o")}, o.fim, o.fim <= now() AS vencida,
   o.limite_total AS "limiteTotal", o.limite_por_pessoa AS "limitePorPessoa",
   o.forma, o.codigo_promocional AS "codigoPromocional", o.imagem_id AS "imagemId", o.imagem_descricao AS "imagemDescricao",
   o.etiquetas, o.publica, o.titulo_busca AS "tituloBusca", o.descricao_busca AS "descricaoBusca",
@@ -55,14 +55,19 @@ const FIM_DO_DIA = (parametro: string) =>
 
 /** Colunas que o Parceiro escreve e o valor de cada uma, na mesma ordem. */
 const COLUNAS = [
-  "titulo", "categoria", "desconto_percent", "fim", "limite_total", "limite_por_pessoa", "descricao", "nao_vale_para", "etiquetas",
+  "titulo", "categoria", "tipo", "desconto_percent", "desconto_centavos", "leve", "pague", "beneficio", "fim", "limite_total", "limite_por_pessoa", "descricao", "nao_vale_para", "etiquetas",
   "forma", "codigo_promocional", "imagem_descricao", "publica", "titulo_busca", "descricao_busca", "imagem_id",
 ];
 const PARAMETROS = COLUNAS.map((coluna, posicao) => (coluna === "fim" ? FIM_DO_DIA(`$${posicao + 1}`) : `$${posicao + 1}`));
 const valores = (oferta: OfertaValida, imagemId: string | null) => [
   oferta.titulo,
   oferta.categoria,
+  oferta.tipo,
   oferta.desconto,
+  oferta.descontoCentavos,
+  oferta.leve,
+  oferta.pague,
+  oferta.beneficio,
   oferta.validade,
   oferta.limiteTotal,
   oferta.limitePorPessoa,
@@ -276,7 +281,10 @@ export async function buscarParaEditar(
 ): Promise<OfertaParaEditar | null> {
   const { rows } = await naMarcaDaOferta(contexto, ofertaId, (banco) =>
     banco.query<CamposDaOferta & Omit<OfertaParaEditar, "campos">>(
-      `SELECT v.titulo, v.descricao, v.nao_vale_para AS "naoValePara", v.categoria, v.desconto_percent::text AS desconto,
+      `SELECT v.titulo, v.descricao, v.nao_vale_para AS "naoValePara", v.categoria, v.tipo,
+              coalesce(v.desconto_percent::text, '') AS desconto,
+              coalesce(replace((v.desconto_centavos / 100.0)::numeric(12, 2)::text, '.', ','), '') AS "descontoEmReais",
+              coalesce(v.leve::text, '') AS leve, coalesce(v.pague::text, '') AS pague, coalesce(v.beneficio, '') AS beneficio,
               to_char(v.fim AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS validade,
               v.forma, coalesce(v.codigo_promocional, '') AS "codigoPromocional",
               v.limite_total::text AS "limiteTotal", v.limite_por_pessoa::text AS "limitePorPessoa",

@@ -59,6 +59,17 @@
   line-height: 1.3;
 }
 
+/* Texto, e não só um número: na coluna estreita, quebraria no meio da palavra. */
+.larga {
+  grid-column: 1 / -1;
+}
+
+.regras .beneficio {
+  color: var(--verde);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .regras .desconto {
   font-family: var(--fonte-numero), sans-serif;
   color: var(--verde);

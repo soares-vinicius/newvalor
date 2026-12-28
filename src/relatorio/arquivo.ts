@@ -22,7 +22,7 @@ export async function montarRelatorio(banco: PoolClient, mes: string): Promise<s
     ["Categoria", "Pessoas", "Cupons usados", "Economia declarada em reais"],
     ...linhas.map(({ categoria, pessoas, cupons, economia }) => [nomeDaCategoria(categoria), pessoas, cupons, reais(economia)]),
     ["Total", "", total.cupons, reais(total.economia)],
-    ["Cada linha reúne pelo menos 10 pessoas. As lojas informam os valores, que não são conferidos com a nota."],
+    ["Cada linha reúne pelo menos 10 pessoas. As lojas informam os valores, que não são conferidos com a nota. Brinde, frete grátis e outras vantagens sem valor em reais contam como cupom usado, mas não somam na economia."],
   ];
   // A marca no início faz o Excel reconhecer os acentos.
   return `\uFEFF${tabela.map((linha) => linha.map(celula).join(";")).join("\r\n")}\r\n`;

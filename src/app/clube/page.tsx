@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigirTermos } from "@/acesso/exigir";
 import { obterSessao } from "@/acesso/sessao";
@@ -8,6 +9,7 @@ import { comContexto } from "@/banco/conexao";
 import { buscarEmpresa } from "@/empresas/buscar-empresa";
 import { buscarNoMapa, buscarOfertas } from "@/ofertas/buscar";
 import { Catalogo, POR_PAGINA } from "./catalogo";
+import { enderecoDoPedido } from "./endereco";
 import estilos from "./clube.module.css";
 
 export const metadata: Metadata = { title: "Promoções" };
@@ -54,6 +56,18 @@ export default async function PaginaDoClube({ searchParams }: Props) {
         <h1>Explorar</h1>
       )}
       <Catalogo dados={catalogo} noMapa={noMapa} pagina={pagina} favoritar={contexto.papel === "colaborador"} />
+      {contexto.papel === "colaborador" && (
+        <p className={estilos.pedirLoja}>
+          Não achou a loja que queria?{" "}
+          {/* O que a pessoa buscou sem achar já vai escrito no pedido. */}
+          <Link
+            href={enderecoDoPedido({ nome: catalogo.total === 0 ? catalogo.filtro.busca : undefined, cidade: catalogo.filtro.cidade })}
+            className="link"
+          >
+            Quero esta loja aqui
+          </Link>
+        </p>
+      )}
     </Moldura>
   );
 }

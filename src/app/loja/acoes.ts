@@ -2,13 +2,15 @@
 
 import { formatarCentavos, formatarDataEHora, lerCentavos } from "@/comum/formatar";
 import { campo } from "@/comum/formulario";
+import { descreverVantagem } from "@/ofertas/vantagem";
 import { validarCupom, type RecusaDoCaixa } from "@/cupons/validar";
 
 type Dados = Record<"loja" | "cupom" | "compra", string>;
 export type EstadoDoCaixa = {
   dados: Dados;
   erros: Partial<Dados>;
-  aceito?: { titulo: string; desconto: number; compra: string; economia: string; cobrar: string };
+  /** Sem valores quando a vantagem não é um desconto em dinheiro. */
+  aceito?: { titulo: string; vantagem: string; valores: { compra: string; economia: string; cobrar: string } | null };
 };
 
 const TEXTOS: Record<RecusaDoCaixa, string> = {
@@ -19,35 +21,40 @@ const TEXTOS: Record<RecusaDoCaixa, string> = {
   cupom_cancelado: "Este cupom foi cancelado e não vale mais.",
   loja_nao_participa: "Este cupom não vale nesta loja.",
   cupom_inexistente: "Não encontramos este cupom. Confira o código.",
+  valor_invalido: "Digite o valor da compra. Exemplo: 84,90",
 };
+
+const CAMPO_DO_ERRO: Partial<Record<RecusaDoCaixa, keyof Dados>> = { loja_desconhecida: "loja", valor_invalido: "compra" };
 
 export async function validar(_: EstadoDoCaixa, formulario: FormData): Promise<EstadoDoCaixa> {
   const dados = { loja: campo(formulario, "loja"), cupom: campo(formulario, "cupom"), compra: campo(formulario, "compra") };
+  const semCompra = !dados.compra.trim();
   const compra = lerCentavos(dados.compra);
   const erros: Partial<Dados> = {
     ...(!dados.loja.trim() && { loja: "Digite o código da loja." }),
     ...(!dados.cupom.trim() && { cupom: "Digite o código do cupom." }),
-    ...(compra === null && { compra: "Digite o valor da compra. Exemplo: 84,90" }),
+    ...(!semCompra && compra === null && { compra: TEXTOS.valor_invalido }),
   };
-  if (compra === null || Object.keys(erros).length > 0) return { dados, erros };
+  if (Object.keys(erros).length > 0) return { dados, erros };
 
   const resultado = await validarCupom(dados.loja, dados.cupom, compra);
   if (!resultado.ok) {
     const { motivo, usadoEm } = resultado;
     const texto = motivo === "cupom_usado" ? `${TEXTOS[motivo]}${usadoEm ? ` em ${formatarDataEHora(usadoEm)}` : ""}.` : TEXTOS[motivo];
-    return { dados, erros: { [motivo === "loja_desconhecida" ? "loja" : "cupom"]: texto } };
+    return { dados, erros: { [CAMPO_DO_ERRO[motivo] ?? "cupom"]: texto } };
   }
-  const { titulo, desconto, economia } = resultado;
+  const { titulo, economia } = resultado;
   return {
     // O código da loja fica no campo para o próximo cliente.
     dados: { loja: dados.loja, cupom: "", compra: "" },
     erros: {},
     aceito: {
       titulo,
-      desconto,
-      compra: formatarCentavos(compra),
-      economia: formatarCentavos(economia),
-      cobrar: formatarCentavos(compra - economia),
+      vantagem: descreverVantagem(resultado),
+      valores:
+        compra === null || economia === null
+          ? null
+          : { compra: formatarCentavos(compra), economia: formatarCentavos(economia), cobrar: formatarCentavos(compra - economia) },
     },
   };
 }

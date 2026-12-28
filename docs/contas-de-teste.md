@@ -23,7 +23,7 @@ As quatro primeiras aparecem direto na entrada. As outras ficam em "Mais contas 
 
 ## Filtros
 
-São 25 promoções visíveis, em duas páginas, com pelo menos duas em cada categoria.
+São 30 promoções visíveis, em duas páginas, com pelo menos duas em cada categoria.
 
 | Teste | Resultado esperado logo depois de os dados voltarem ao início |
 | --- | --- |
@@ -36,5 +36,19 @@ São 25 promoções visíveis, em duas páginas, com pelo menos duas em cada cat
 | Menor desconto | Começa por 5%, do Mercado Exemplo |
 | Próximo a mim | Encontra promoção perto de qualquer capital |
 | Buscar "carnes", "refrigerantes", "congelados", "jaquetas" ou "utilidades" | Nenhuma: futura, vencida, esgotada, pausada e com cupons recusados não aparecem |
+
+## Tipos de oferta
+
+| Buscar | Tipo |
+| --- | --- |
+| "luminarias" | Desconto de R$ 50,00 |
+| "milk" | Leve 2, pague 1 |
+| "brinde" | Brinde: 1 caderno de bolso |
+| "frete" | Frete grátis |
+| "servico exclusivo" | Serviço exclusivo: avaliação física sem custo |
+
+## Quero esta loja aqui
+
+O link fica no fim das promoções. O Bruno já tem três pedidos, e um deles aparece como "Já está no clube". A equipe vê o total em Marcas, "Ver as lojas mais pedidas": Sorveteria Imaginária com 3 pessoas e Papelaria Inventada com 2.
 
 Para usar um cupom no caixa, entre como Parceiro, troque o código da loja e digite o código novo em "Validar cupom".
